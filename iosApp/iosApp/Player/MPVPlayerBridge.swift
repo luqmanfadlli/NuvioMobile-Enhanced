@@ -906,7 +906,6 @@ final class MPVPlayerViewController: UIViewController {
         setSetupOption("vulkan-queue-count", "1")
         setSetupOption("vulkan-async-compute", "no")
         setSetupOption("vulkan-async-transfer", "no")
-        setSetupOption("vulkan-disable-interop", "yes")
         setSetupOption("video-rotate", "no")
         setSetupOption("subs-match-os-language", "yes")
         setSetupOption("subs-fallback", "yes")
