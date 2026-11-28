@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_background_per_line">Background per line</string>
+    <string name="subtitle_background_per_line_description">Fit the background to each line of text instead of one box around the whole subtitle.</string>
+</resources>

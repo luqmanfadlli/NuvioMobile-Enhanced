@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_background_per_line">Background per baris</string>
+    <string name="subtitle_background_per_line_description">Sesuaikan background dengan setiap baris teks, bukan satu kotak untuk seluruh subtitle.</string>
+</resources>

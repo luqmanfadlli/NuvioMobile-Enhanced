@@ -216,15 +216,32 @@ internal fun StyledSubtitleText(
                 .semantics { this.text = text },
         ) {
             Canvas(Modifier.fillMaxSize()) {
-                drawRoundRect(
-                    color = style.backgroundColor,
-                    topLeft = Offset(edgePaddingPx, edgePaddingPx),
-                    size = androidx.compose.ui.geometry.Size(
-                        contentWidth,
-                        (size.height - edgePaddingPx * 2).coerceAtLeast(0f),
-                    ),
-                    cornerRadius = CornerRadius(radius),
-                )
+                if (style.appearance.backgroundPerLine) {
+                    val lastLine = layout.lineCount - 1
+                    for (line in 0..lastLine) {
+                        val start = layout.getLineLeft(line)
+                        val end = layout.getLineRight(line)
+                        if (end <= start) continue
+                        val top = origin.y + layout.getLineTop(line) - if (line == 0) paddingY else 0f
+                        val bottom = origin.y + layout.getLineBottom(line) + if (line == lastLine) paddingY else 0f
+                        drawRoundRect(
+                            color = style.backgroundColor,
+                            topLeft = Offset(origin.x + start - paddingX, top),
+                            size = androidx.compose.ui.geometry.Size(end - start + paddingX * 2, bottom - top),
+                            cornerRadius = CornerRadius(radius),
+                        )
+                    }
+                } else {
+                    drawRoundRect(
+                        color = style.backgroundColor,
+                        topLeft = Offset(edgePaddingPx, edgePaddingPx),
+                        size = androidx.compose.ui.geometry.Size(
+                            contentWidth,
+                            (size.height - edgePaddingPx * 2).coerceAtLeast(0f),
+                        ),
+                        cornerRadius = CornerRadius(radius),
+                    )
+                }
             }
 
             if (style.appearance.shadowEnabled && shadowOpacity > 0f) {

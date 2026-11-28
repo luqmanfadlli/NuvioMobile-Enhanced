@@ -98,6 +98,11 @@ internal fun SubtitleAppearanceControls(
             stringResource(Res.string.subtitle_background_roundness), style.appearance.backgroundRadius, 0..24, 2,
             enabled = backgroundOpacity > 0,
         ) { onStyleChanged(style.copy(appearance = style.appearance.copy(backgroundRadius = it))) }
+        if (backgroundOpacity > 0) {
+            SubtitleToggleControl(stringResource(Res.string.subtitle_background_per_line), style.appearance.backgroundPerLine) {
+                onStyleChanged(style.copy(appearance = style.appearance.copy(backgroundPerLine = it)))
+            }
+        }
         SubtitleToggleControl(stringResource(Res.string.compose_player_outline), style.outlineEnabled) {
             onStyleChanged(style.copy(outlineEnabled = it))
         }

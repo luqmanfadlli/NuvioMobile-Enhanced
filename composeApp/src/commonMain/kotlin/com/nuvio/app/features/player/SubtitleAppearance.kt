@@ -14,6 +14,7 @@ data class SubtitleAppearance(
     val shadowSize: Int = 2,
     val outlineBlur: Int = 0,
     val customizeAss: Boolean = false,
+    val backgroundPerLine: Boolean = true,
 ) {
     // Keep the existing constructor used by Swift callers.
     constructor(
