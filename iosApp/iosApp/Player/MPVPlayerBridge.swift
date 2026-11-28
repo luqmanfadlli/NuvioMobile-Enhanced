@@ -487,6 +487,7 @@ final class MPVPlayerViewController: UIViewController {
     private var lastAudioOutput: String?
     private var nightModeEnabled = false
     private var nightModeFilter: (filter: String, label: String)?
+    private var isNightModeFilterAttached = false
     private var lastResizeMode: Int?
     private var lastVideoZoom: Double?
     private var lastSubtitleDelayMs: Int?
@@ -925,6 +926,7 @@ final class MPVPlayerViewController: UIViewController {
         setSetupOption("demuxer-lavf-o", Self.baseDemuxerLavfOptions)
 
         checkError(mpv_initialize(mpv))
+        isNightModeFilterAttached = false
         applyNightModeFilter()
 
         mpv_observe_property(mpv, 0, "pause", MPV_FORMAT_FLAG)
@@ -1747,9 +1749,13 @@ final class MPVPlayerViewController: UIViewController {
 
     private func applyNightModeFilter() {
         guard mpv != nil, let nightModeFilter, Self.nightModeSupported else { return }
-        command("af", args: ["remove", nightModeFilter.label], checkForErrors: false)
+        if isNightModeFilterAttached {
+            command("af", args: ["remove", nightModeFilter.label], checkForErrors: false)
+            isNightModeFilterAttached = false
+        }
         if nightModeEnabled {
             command("af", args: ["add", nightModeFilter.filter])
+            isNightModeFilterAttached = true
         }
         InAppLogBridge.shared.info(tag: "MPV/iOS", message: "night mode \(nightModeEnabled ? "on" : "off")")
     }
