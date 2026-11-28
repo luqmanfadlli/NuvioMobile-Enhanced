@@ -19,6 +19,7 @@ import com.nuvio.app.features.player.IosAudioOutputMode
 import com.nuvio.app.features.player.NightMode
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.effectiveDownmixEnabled
+import com.nuvio.app.features.player.nightModeStrength
 import com.nuvio.app.features.player.languageLabelForCode
 import com.nuvio.app.isIos
 import nuvio.composeapp.generated.resources.*
@@ -70,24 +71,22 @@ internal fun PlaybackAudioSettings(
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setNightModeButtonEnabled,
                 )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_playback_night_mode),
+                    description = stringResource(Res.string.settings_playback_night_mode_description),
+                    enabled = !settings.externalPlayerEnabled && settings.nightModeButtonEnabled,
+                    isTablet = isTablet,
+                    trailingContent = {
+                        Text(
+                            text = nightModeLabel(settings.nightModeStrength),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.nuvio.colors.textSecondary,
+                        )
+                    },
+                    onClick = { showNightModeDialog = true },
+                )
                 if (!isIos) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    // The night mode processor sits in ExoPlayer's audio sink.
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.settings_playback_night_mode),
-                        description = stringResource(Res.string.settings_playback_night_mode_description),
-                        enabled = !settings.externalPlayerEnabled &&
-                            settings.androidPlaybackEngine != AndroidPlaybackEngine.Libmpv,
-                        isTablet = isTablet,
-                        trailingContent = {
-                            Text(
-                                text = nightModeLabel(settings.nightMode),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.nuvio.colors.textSecondary,
-                            )
-                        },
-                        onClick = { showNightModeDialog = true },
-                    )
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_playback_remember_audio_delay),
@@ -176,8 +175,8 @@ internal fun PlaybackAudioSettings(
     if (showNightModeDialog) {
         SettingsChoiceDialog(
             title = stringResource(Res.string.settings_playback_night_mode),
-            options = NightMode.entries,
-            selected = settings.nightMode,
+            options = NightMode.entries - NightMode.OFF,
+            selected = settings.nightModeStrength,
             label = { nightModeLabel(it) },
             description = {
                 when (it) {

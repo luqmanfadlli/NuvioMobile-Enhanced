@@ -523,11 +523,11 @@ actual fun PlatformPlayerSurface(
         bridge.applyIosVideoOutputSettings(playerSettings)
     }
 
-    val nightModeActive = playerSettings.nightModeActive
-    LaunchedEffect(bridge, nightModeActive) {
+    val nightMode = playerSettings.effectiveNightMode
+    LaunchedEffect(bridge, nightMode) {
         bridge.setNightMode(
-            enabled = nightModeActive,
-            filter = PlayerNightMode.MPV_FILTER,
+            enabled = nightMode != NightMode.OFF,
+            filter = PlayerNightMode.mpvFilter(nightMode),
             label = PlayerNightMode.MPV_FILTER_LABEL,
         )
     }
