@@ -45,10 +45,19 @@ import kotlin.math.roundToInt
 internal fun SubtitleAppearanceControls(
     style: SubtitleStyleState,
     spacing: Dp,
+    supportsAssStyleCustomization: Boolean = false,
     onStyleChanged: (SubtitleStyleState) -> Unit,
 ) {
     var showFonts by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+        if (supportsAssStyleCustomization) {
+            SubtitleToggleControl(
+                stringResource(Res.string.subtitle_customize_ass),
+                style.appearance.customizeAss,
+            ) { enabled ->
+                onStyleChanged(style.copy(appearance = style.appearance.copy(customizeAss = enabled)))
+            }
+        }
         SubtitleStyleSection(stringResource(Res.string.subtitle_font)) {
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
@@ -89,6 +98,11 @@ internal fun SubtitleAppearanceControls(
             stringResource(Res.string.subtitle_background_roundness), style.appearance.backgroundRadius, 0..24, 2,
             enabled = backgroundOpacity > 0,
         ) { onStyleChanged(style.copy(appearance = style.appearance.copy(backgroundRadius = it))) }
+        if (backgroundOpacity > 0) {
+            SubtitleToggleControl(stringResource(Res.string.subtitle_background_per_line), style.appearance.backgroundPerLine) {
+                onStyleChanged(style.copy(appearance = style.appearance.copy(backgroundPerLine = it)))
+            }
+        }
         SubtitleToggleControl(stringResource(Res.string.compose_player_outline), style.outlineEnabled) {
             onStyleChanged(style.copy(outlineEnabled = it))
         }

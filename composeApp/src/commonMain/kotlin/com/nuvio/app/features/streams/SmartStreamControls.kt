@@ -48,6 +48,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -79,6 +80,8 @@ internal data class SmartStreamsState(
     val device: SmartDeviceProfile,
 )
 
+private const val SmartStreamsLoadingDebounceMs = 150L
+
 @Composable
 internal fun rememberSmartStreams(
     listState: StreamsUiState,
@@ -92,12 +95,13 @@ internal fun rememberSmartStreams(
     DisposableEffect(Unit) {
         onDispose { SmartStreamSettingsRepository.onStreamsScreenClosed() }
     }
-    val result by produceState<SmartStreamsResult?>(
+    val computed by produceState<Pair<String?, SmartStreamsResult>?>(
         initialValue = null,
         listState, allState, settings, device, debridEnabled, isEpisode,
     ) {
+        if (allState.isAnyLoading) delay(SmartStreamsLoadingDebounceMs)
         value = withContext(SmartStreamRanking.dispatcher) {
-            SmartStreamRanking.compute(
+            listState.selectedFilter to SmartStreamRanking.compute(
                 listState = listState,
                 allState = allState,
                 settings = settings,
@@ -107,6 +111,7 @@ internal fun rememberSmartStreams(
             )
         }
     }
+    val result = computed?.takeIf { it.first == listState.selectedFilter }?.second
     return SmartStreamsState(result, settings, device)
 }
 

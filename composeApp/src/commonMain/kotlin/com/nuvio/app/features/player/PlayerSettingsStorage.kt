@@ -52,6 +52,8 @@ internal expect object PlayerSettingsStorage {
     fun savePlayerControlGlassEnabled(enabled: Boolean)
     fun loadShowSkipButtons(): Boolean?
     fun saveShowSkipButtons(enabled: Boolean)
+    fun loadShowEndTime(): Boolean?
+    fun saveShowEndTime(enabled: Boolean)
     fun saveSwipeToSeekEnabled(enabled: Boolean)
     fun loadSeekPreviewEnabled(): Boolean?
     fun saveSeekPreviewEnabled(enabled: Boolean)
@@ -83,6 +85,8 @@ internal expect object PlayerSettingsStorage {
     fun saveSubtitleBackgroundColor(colorHex: String)
     fun loadSubtitleAppearance(): String?
     fun saveSubtitleAppearance(value: String)
+    fun loadAssSubtitleStyle(): String?
+    fun saveAssSubtitleStyle(value: String)
     fun loadSubtitleOutlineColor(): String?
     fun saveSubtitleOutlineColor(colorHex: String)
     fun loadSubtitleOutlineEnabled(): Boolean?
@@ -135,6 +139,8 @@ internal expect object PlayerSettingsStorage {
     fun saveMaintainOriginalAudioOnDownmix(enabled: Boolean)
     fun loadCenterMixLevelDb(): Int?
     fun saveCenterMixLevelDb(db: Int)
+    fun loadNightMode(): String?
+    fun saveNightMode(value: String)
     fun loadDecoderPriority(): Int?
     fun saveDecoderPriority(priority: Int)
     fun loadMapDV7ToHevc(): Boolean?
