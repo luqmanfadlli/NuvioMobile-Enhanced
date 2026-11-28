@@ -39,6 +39,7 @@ actual object PlayerSettingsStorage {
     private const val swipeToSeekEnabledKey = "swipe_to_seek_enabled"
     private const val playerControlGlassEnabledKey = "player_glass_effect_enabled"
     private const val showSkipButtonsKey = "player_show_skip_buttons"
+    private const val showEndTimeKey = "player_show_end_time"
     private const val seekPreviewEnabledKey = "seek_preview_enabled"
     private const val movieRecommendationsEnabledKey = "movie_recommendations_enabled"
     private const val autoShowSubtitlesOnRewindEnabledKey = "auto_show_subtitles_on_rewind_enabled"
@@ -431,6 +432,12 @@ actual object PlayerSettingsStorage {
 
     actual fun saveShowSkipButtons(enabled: Boolean) {
         saveBoolean(showSkipButtonsKey, enabled)
+    }
+
+    actual fun loadShowEndTime(): Boolean? = loadBoolean(showEndTimeKey)
+
+    actual fun saveShowEndTime(enabled: Boolean) {
+        saveBoolean(showEndTimeKey, enabled)
     }
 
     actual fun loadSeekPreviewEnabled(): Boolean? = loadBoolean(seekPreviewEnabledKey)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_show_end_time">Show End Time</string>
+    <string name="settings_playback_show_end_time_description">Show when the video will finish, under the timeline.</string>
+</resources>

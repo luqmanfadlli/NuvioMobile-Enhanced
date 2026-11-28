@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
@@ -27,7 +28,8 @@ internal fun PlayerEndTimeLabel(
     metrics: PlayerLayoutMetrics,
     modifier: Modifier = Modifier,
 ) {
-    if (durationMs <= 0L) return
+    val playerSettings by PlayerSettingsRepository.uiState.collectAsState()
+    if (!playerSettings.showEndTime || durationMs <= 0L) return
     val pausedTick by produceState(0, isPlaying) {
         if (!isPlaying) {
             while (true) {
