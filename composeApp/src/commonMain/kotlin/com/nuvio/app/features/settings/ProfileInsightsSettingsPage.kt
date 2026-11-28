@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
@@ -150,7 +152,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -195,15 +204,10 @@ private fun ProfileInsightsBody(
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
-    val watchProgressState by remember {
+    remember {
         WatchProgressRepository.ensureLoaded()
-        WatchProgressRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val watchedState by remember {
         WatchedRepository.ensureLoaded()
-        WatchedRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
+    }
     val libraryState by remember {
         LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
@@ -242,10 +246,6 @@ private fun ProfileInsightsBody(
     val core by produceState(
         ProfileInsightsSnapshotCache.coreFor(activeProfileIndex),
         activeProfileIndex,
-        watchProgressState,
-        watchedState,
-        fullyWatchedSeriesKeys,
-        libraryState,
         todayIsoDate,
         continueTitle,
         watchedTitle,
@@ -255,37 +255,46 @@ private fun ProfileInsightsBody(
         upcomingTitle,
     ) {
         val profileIndex = activeProfileIndex
-        val progressSnapshot = watchProgressState
-        val watchedSnapshot = watchedState
-        val fullyWatchedSnapshot = fullyWatchedSeriesKeys
-        val librarySnapshot = libraryState
-        val computed = withContext(Dispatchers.Default) {
-            try {
-                buildProfileInsightsCore(
-                    profileIndex = profileIndex,
-                    watchProgressState = progressSnapshot,
-                    watchedState = watchedSnapshot,
-                    fullyWatchedSeriesKeys = fullyWatchedSnapshot,
-                    libraryState = librarySnapshot,
-                    todayIsoDate = todayIsoDate,
-                    continueTitle = continueTitle,
-                    watchedTitle = watchedTitle,
-                    completedTitle = completedTitle,
-                    ongoingTitle = ongoingTitle,
-                    libraryTitle = libraryTitle,
-                    upcomingTitle = upcomingTitle,
-                )
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                profileInsightsLog.e(error) { "Failed to build profile insights profile=$profileIndex" }
-                null
+        combine(
+            WatchProgressRepository.uiState.map { it.entries }.distinctUntilChanged { old, new -> old === new },
+            WatchedRepository.uiState.map { it.items }.distinctUntilChanged { old, new -> old === new },
+            WatchedRepository.fullyWatchedSeriesKeys.distinctUntilChanged { old, new -> old === new },
+            LibraryRepository.uiState.map { it.items }.distinctUntilChanged { old, new -> old === new },
+        ) { progressEntries, watchedItems, fullyWatchedKeys, libraryItems ->
+            ProfileInsightsCoreInputs(progressEntries, watchedItems, fullyWatchedKeys, libraryItems)
+        }
+            .debounce(ProfileInsightsCoreDebounceMs)
+            .mapLatest { inputs ->
+                withContext(Dispatchers.Default) {
+                    try {
+                        buildProfileInsightsCore(
+                            profileIndex = profileIndex,
+                            watchProgressState = WatchProgressUiState(entries = inputs.progressEntries),
+                            watchedState = WatchedUiState(items = inputs.watchedItems),
+                            fullyWatchedSeriesKeys = inputs.fullyWatchedSeriesKeys,
+                            libraryState = LibraryUiState(items = inputs.libraryItems),
+                            todayIsoDate = todayIsoDate,
+                            continueTitle = continueTitle,
+                            watchedTitle = watchedTitle,
+                            completedTitle = completedTitle,
+                            ongoingTitle = ongoingTitle,
+                            libraryTitle = libraryTitle,
+                            upcomingTitle = upcomingTitle,
+                        )
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Throwable) {
+                        profileInsightsLog.e(error) { "Failed to build profile insights profile=$profileIndex" }
+                        null
+                    }
+                }
             }
-        }
-        if (computed != null) {
-            ProfileInsightsSnapshotCache.rememberCore(computed)
-            value = computed
-        }
+            .collect { computed ->
+                if (computed != null) {
+                    ProfileInsightsSnapshotCache.rememberCore(computed)
+                    value = computed
+                }
+            }
     }
     val activeCore = core?.takeIf { snapshot -> snapshot.profileIndex == activeProfileIndex }
     val titleFacts by ProfileTitleFactsStore.facts.collectAsStateWithLifecycle()
@@ -1692,12 +1701,13 @@ private class ProfileInsightsCore(
     private val watchedDurationRefs: List<ProfileWatchedDurationRef>,
     val hydrationRequest: ProfileTitleHydrationRequest,
 ) {
-    fun resolveStats(facts: Map<String, ProfileTitleFacts>): ProfileInsightsStats {
+    suspend fun resolveStats(facts: Map<String, ProfileTitleFacts>): ProfileInsightsStats {
         val watchTime = profileWatchTimeSplit(
             progressDurationByKey = progressDurationByKey,
             watchedDurationRefs = watchedDurationRefs,
             facts = facts,
         )
+        currentCoroutineContext().ensureActive()
         val segments = buildProfileWatchedTitleGenreSegments(
             titleKeys = typeBalance.titleKeys,
             libraryGenresByKey = libraryGenresByKey,
@@ -1740,7 +1750,16 @@ private object ProfileInsightsSnapshotCache {
     }
 }
 
-private fun buildProfileInsightsCore(
+private class ProfileInsightsCoreInputs(
+    val progressEntries: List<WatchProgressEntry>,
+    val watchedItems: List<WatchedItem>,
+    val fullyWatchedSeriesKeys: Set<String>,
+    val libraryItems: List<LibraryItem>,
+)
+
+private const val ProfileInsightsCoreDebounceMs = 300L
+
+private suspend fun buildProfileInsightsCore(
     profileIndex: Int,
     watchProgressState: WatchProgressUiState,
     watchedState: WatchedUiState,
@@ -1768,6 +1787,7 @@ private fun buildProfileInsightsCore(
                 entry.episodeNumber,
             ).joinToString("|")
         }
+    currentCoroutineContext().ensureActive()
     val continueEntries = progressEntries.profileInsightContinueWatchingEntries()
     val libraryItems = libraryState.items.filter(LibraryItem::isProfileInsightContent)
     val watchedItems = watchedState.items.filter(WatchedItem::isProfileInsightContent)
@@ -1777,6 +1797,7 @@ private fun buildProfileInsightsCore(
         libraryItems = libraryItems,
         progressEntries = progressEntries,
     )
+    currentCoroutineContext().ensureActive()
     val completedContentItems = watchedBuckets.completedItems
     val watchedMovieItems = watchedBuckets.watchedMovieItems
     val ongoingSeriesItems = watchedBuckets.ongoingSeriesItems
@@ -1788,6 +1809,7 @@ private fun buildProfileInsightsCore(
         progressEntries = progressEntries,
         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
     )
+    currentCoroutineContext().ensureActive()
     val movieSeriesTotal = typeBalance.titleTotal
     val movieShare = typeBalance.movieShare
     val libraryGenresByKey = profileLibraryGenresByKey(libraryItems)
@@ -1799,6 +1821,7 @@ private fun buildProfileInsightsCore(
         progressEntries = progressEntries,
         recentCutoff = recentCutoff,
     )
+    currentCoroutineContext().ensureActive()
     val upcomingLibraryCount = libraryItems.count { item ->
         item.profileReleaseIsoDate()?.let { releaseDate -> releaseDate >= todayIsoDate } == true
     }
