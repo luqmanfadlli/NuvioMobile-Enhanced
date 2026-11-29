@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ import org.jetbrains.compose.resources.stringResource
 
 private const val ALL_FILTER_VALUE = "__all__"
 private const val MAX_DISPLAYED_LOG_LINES = 500
+private const val MAX_DISPLAYED_LINE_CHARS = 300
 
 internal fun LazyListScope.debugLogsSettingsContent(
     isTablet: Boolean,
@@ -68,27 +70,36 @@ private fun DebugLogsSection(isTablet: Boolean) {
     var selectedCategory by rememberSaveable { mutableStateOf(ALL_FILTER_VALUE) }
     var selectedLevel by rememberSaveable { mutableStateOf(ALL_FILTER_VALUE) }
 
-    val categoryOptions = buildList {
-        add(ALL_FILTER_VALUE)
-        addAll(logEntries.map { it.category }.distinct().sorted())
-        if (selectedCategory != ALL_FILTER_VALUE && selectedCategory !in this) {
-            add(selectedCategory)
+    val categoryOptions = remember(logEntries, selectedCategory) {
+        buildList {
+            add(ALL_FILTER_VALUE)
+            addAll(logEntries.mapTo(HashSet()) { it.category }.sorted())
+            if (selectedCategory != ALL_FILTER_VALUE && selectedCategory !in this) {
+                add(selectedCategory)
+            }
         }
     }
     val levelOptions = buildList {
         add(ALL_FILTER_VALUE)
         addAll(InAppLogLevel.values().map { it.label })
     }
-    val filteredEntries = logEntries.filter { entry ->
-        (selectedCategory == ALL_FILTER_VALUE || entry.category == selectedCategory) &&
-            (selectedLevel == ALL_FILTER_VALUE || entry.level.label == selectedLevel)
+    val filteredEntries = remember(logEntries, selectedCategory, selectedLevel) {
+        logEntries.filter { entry ->
+            (selectedCategory == ALL_FILTER_VALUE || entry.category == selectedCategory) &&
+                (selectedLevel == ALL_FILTER_VALUE || entry.level.label == selectedLevel)
+        }
     }
-    val displayedEntries = filteredEntries.takeLast(MAX_DISPLAYED_LOG_LINES)
-    val logText = displayedEntries.joinToString(separator = "\n") { it.line }
+    val displayedEntries = remember(filteredEntries) { filteredEntries.takeLast(MAX_DISPLAYED_LOG_LINES) }
+    val logText = remember(displayedEntries) { displayedEntries.joinToString(separator = "\n") { it.line } }
+    val displayedText = remember(displayedEntries) {
+        displayedEntries.joinToString(separator = "\n") { entry ->
+            if (entry.line.length <= MAX_DISPLAYED_LINE_CHARS) entry.line else entry.line.take(MAX_DISPLAYED_LINE_CHARS) + "…"
+        }
+    }
     val viewerText = when {
         logEntries.isEmpty() -> stringResource(Res.string.settings_advanced_debugging_empty)
         filteredEntries.isEmpty() -> stringResource(Res.string.settings_advanced_debugging_no_filter_matches)
-        else -> logText
+        else -> displayedText
     }
 
     SettingsSection(
