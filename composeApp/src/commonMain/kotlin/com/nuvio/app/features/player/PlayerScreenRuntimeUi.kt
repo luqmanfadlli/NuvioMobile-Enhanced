@@ -324,7 +324,16 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             key(playbackKey) {
                 val active = remember { mutableStateOf(true) }
                 DisposableEffect(Unit) {
-                    onDispose { active.value = false }
+                    InAppLogger.info(
+                        "Player",
+                        "Surface attached runtime=${this@RenderPlayerRuntimeUi.hashCode()} " +
+                            "video=${playbackKey.videoId} s=${playbackKey.seasonNumber} e=${playbackKey.episodeNumber} " +
+                            "engine=${playbackKey.playbackEngine} source=${playbackKey.sourceIdentity.hashCode()}",
+                    )
+                    onDispose {
+                        active.value = false
+                        InAppLogger.info("Player", "Surface detached runtime=${this@RenderPlayerRuntimeUi.hashCode()}")
+                    }
                 }
                 val animeContentState = remember { mutableStateOf(false) }
                 if (isAnimePlayback && !animeContentState.value) animeContentState.value = true
