@@ -1232,6 +1232,7 @@ object WatchProgressRepository {
             if (locallyRemovedEntries.isNotEmpty()) persist()
             publish()
             if (entriesToRemove.isNotEmpty()) {
+                pushDeleteToServer(entriesToRemove)
                 syncScope.launch {
                     removeProviderProgress(provider, entriesToRemove, "clear playback progress")
                 }
@@ -1275,6 +1276,7 @@ object WatchProgressRepository {
             provider.applyOptimisticRemoval(entriesToRemove)
             if (locallyRemovedEntries.isNotEmpty()) persist()
             publish()
+            pushDeleteToServer(entriesToRemove)
             syncScope.launch {
                 removeProviderProgress(provider, entriesToRemove, "remove playback progress")
             }
@@ -1507,7 +1509,6 @@ object WatchProgressRepository {
     }
 
     private fun pushDeleteToServer(entries: Collection<WatchProgressEntry>) {
-        if (activeSource.providerId != null) return
         val entries = entries.filterNot { ServerItemRef.isServerId(it.parentMetaId) }
         val profileId = currentProfileId
         accountScopeSnapshot().launch {
