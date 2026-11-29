@@ -1,5 +1,15 @@
 package com.nuvio.app.features.livetv
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import com.nuvio.app.core.ui.NuvioToastController
+import nuvio.composeapp.generated.resources.live_tv_refresh_channels_done
+import nuvio.composeapp.generated.resources.live_tv_refresh_done
+import nuvio.composeapp.generated.resources.live_tv_refresh_failed
+import org.jetbrains.compose.resources.getString
 import com.nuvio.app.core.ui.nuvioScreenSideBleed
 import androidx.compose.ui.input.pointer.pointerInput
 import com.nuvio.app.core.ui.background.appBackgroundCover
@@ -358,6 +368,52 @@ fun LiveTvScreen(
         if (section == LiveTvSection.OnDemand && hasVodProvider) LiveTvOnDemandRepository.ensureLoaded(vodKind)
     }
     val vodCatalog = onDemandState.catalog(vodKind)
+    val isSectionRefreshing = when (section) {
+        LiveTvSection.Channels -> uiState.isLoading
+        LiveTvSection.Guide -> uiState.isEpgLoading
+        LiveTvSection.Sports -> sportsState.isLoading
+        LiveTvSection.OnDemand -> vodCatalog.isLoading
+    }
+    val sectionRefreshError = when (section) {
+        LiveTvSection.Channels -> uiState.errorMessage
+        LiveTvSection.Guide -> uiState.epgErrorMessage
+        LiveTvSection.Sports -> sportsState.errorMessage
+        LiveTvSection.OnDemand -> vodCatalog.errorMessage
+    }
+    var pendingRefreshSection by remember { mutableStateOf<LiveTvSection?>(null) }
+    var sawRefreshLoading by remember { mutableStateOf(false) }
+    LaunchedEffect(section) {
+        if (pendingRefreshSection != section) pendingRefreshSection = null
+    }
+    LaunchedEffect(pendingRefreshSection, isSectionRefreshing) {
+        if (pendingRefreshSection == null) return@LaunchedEffect
+        if (isSectionRefreshing) {
+            sawRefreshLoading = true
+            return@LaunchedEffect
+        }
+        if (!sawRefreshLoading) return@LaunchedEffect
+        pendingRefreshSection = null
+        sawRefreshLoading = false
+        val message = when {
+            !sectionRefreshError.isNullOrBlank() -> getString(Res.string.live_tv_refresh_failed, sectionRefreshError)
+            section == LiveTvSection.Channels -> getString(Res.string.live_tv_refresh_channels_done, uiState.channels.size)
+            else -> getString(Res.string.live_tv_refresh_done)
+        }
+        NuvioToastController.show(message)
+    }
+    val refreshSpin = remember { Animatable(0f) }
+    LaunchedEffect(isSectionRefreshing) {
+        if (isSectionRefreshing) {
+            refreshSpin.snapTo(0f)
+            refreshSpin.animateTo(
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(tween(durationMillis = 900, easing = LinearEasing)),
+            )
+        } else {
+            refreshSpin.snapTo(0f)
+        }
+    }
+    val refreshRotation: () -> Float = { refreshSpin.value }
     val vodChipCounts = remember(vodCatalog.catalog.items, searchQuery) {
         val searched = filterLiveTvVodItems(vodCatalog.catalog.items, null, searchQuery)
         searched.groupingBy { it.categoryId.orEmpty() }.eachCount() + (LIVE_TV_VOD_COUNT_ALL to searched.size)
@@ -479,7 +535,11 @@ fun LiveTvScreen(
                                 NuvioIconActionButton(
                                     icon = Icons.Rounded.Refresh,
                                     contentDescription = stringResource(Res.string.action_retry),
+                                    modifier = Modifier.graphicsLayer { rotationZ = refreshRotation() },
                                     onClick = {
+                                        if (isSectionRefreshing) return@NuvioIconActionButton
+                                        pendingRefreshSection = section
+                                        sawRefreshLoading = false
                                         when (section) {
                                             LiveTvSection.Channels -> LiveTvRepository.refresh()
                                             LiveTvSection.Guide -> LiveTvRepository.reloadEpg()
