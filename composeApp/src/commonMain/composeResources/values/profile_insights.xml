@@ -74,4 +74,5 @@
     <string name="profile_insights_taste_chip_collector">Collector</string>
     <string name="profile_insights_taste_chip_radar">Release radar</string>
     <string name="profile_insights_taste_chip_completionist">Completionist</string>
+    <string name="profile_insights_details_progress_paused">Loading title details · %1$d of %2$d · continues in %3$d min</string>
 </resources>

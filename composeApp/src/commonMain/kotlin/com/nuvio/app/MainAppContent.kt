@@ -795,6 +795,7 @@ internal fun MainAppContent(
                     AppVisibility.Foreground -> {
                         InAppLogger.debug("App/Foreground", "foreground event: refreshing network status")
                         UsenetRepository.onAppForegrounded()
+                        com.nuvio.app.features.settings.resumeProfileInsightTitleFacts()
                         NetworkStatusRepository.requestForegroundRefresh()
                         DeviceSessionRegistration.registerIfAuthenticated()
                         MemberAccessRepository.refreshIfStale()

@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.FlowPreview::class, kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package com.nuvio.app.features.settings
 
 import com.nuvio.app.core.ui.background.LocalAppBackgroundActive
@@ -117,6 +119,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaLookupOutcome
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.downloads.DownloadNetworkGuard
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LibraryUiState
@@ -150,7 +153,14 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -195,15 +205,10 @@ private fun ProfileInsightsBody(
 ) {
     val profileState by ProfileRepository.state.collectAsStateWithLifecycle()
     val avatars by AvatarRepository.avatars.collectAsStateWithLifecycle()
-    val watchProgressState by remember {
+    remember {
         WatchProgressRepository.ensureLoaded()
-        WatchProgressRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val watchedState by remember {
         WatchedRepository.ensureLoaded()
-        WatchedRepository.uiState
-    }.collectAsStateWithLifecycle()
-    val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
+    }
     val libraryState by remember {
         LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
@@ -242,10 +247,6 @@ private fun ProfileInsightsBody(
     val core by produceState(
         ProfileInsightsSnapshotCache.coreFor(activeProfileIndex),
         activeProfileIndex,
-        watchProgressState,
-        watchedState,
-        fullyWatchedSeriesKeys,
-        libraryState,
         todayIsoDate,
         continueTitle,
         watchedTitle,
@@ -255,37 +256,46 @@ private fun ProfileInsightsBody(
         upcomingTitle,
     ) {
         val profileIndex = activeProfileIndex
-        val progressSnapshot = watchProgressState
-        val watchedSnapshot = watchedState
-        val fullyWatchedSnapshot = fullyWatchedSeriesKeys
-        val librarySnapshot = libraryState
-        val computed = withContext(Dispatchers.Default) {
-            try {
-                buildProfileInsightsCore(
-                    profileIndex = profileIndex,
-                    watchProgressState = progressSnapshot,
-                    watchedState = watchedSnapshot,
-                    fullyWatchedSeriesKeys = fullyWatchedSnapshot,
-                    libraryState = librarySnapshot,
-                    todayIsoDate = todayIsoDate,
-                    continueTitle = continueTitle,
-                    watchedTitle = watchedTitle,
-                    completedTitle = completedTitle,
-                    ongoingTitle = ongoingTitle,
-                    libraryTitle = libraryTitle,
-                    upcomingTitle = upcomingTitle,
-                )
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                profileInsightsLog.e(error) { "Failed to build profile insights profile=$profileIndex" }
-                null
+        combine(
+            WatchProgressRepository.uiState.map { it.entries }.distinctUntilChanged { old, new -> old === new },
+            WatchedRepository.uiState.map { it.items }.distinctUntilChanged { old, new -> old === new },
+            WatchedRepository.fullyWatchedSeriesKeys.distinctUntilChanged { old, new -> old === new },
+            LibraryRepository.uiState.map { it.items }.distinctUntilChanged { old, new -> old === new },
+        ) { progressEntries, watchedItems, fullyWatchedKeys, libraryItems ->
+            ProfileInsightsCoreInputs(progressEntries, watchedItems, fullyWatchedKeys, libraryItems)
+        }
+            .debounce(ProfileInsightsCoreDebounceMs)
+            .mapLatest { inputs ->
+                withContext(Dispatchers.Default) {
+                    try {
+                        buildProfileInsightsCore(
+                            profileIndex = profileIndex,
+                            watchProgressState = WatchProgressUiState(entries = inputs.progressEntries),
+                            watchedState = WatchedUiState(items = inputs.watchedItems),
+                            fullyWatchedSeriesKeys = inputs.fullyWatchedSeriesKeys,
+                            libraryState = LibraryUiState(items = inputs.libraryItems),
+                            todayIsoDate = todayIsoDate,
+                            continueTitle = continueTitle,
+                            watchedTitle = watchedTitle,
+                            completedTitle = completedTitle,
+                            ongoingTitle = ongoingTitle,
+                            libraryTitle = libraryTitle,
+                            upcomingTitle = upcomingTitle,
+                        )
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Throwable) {
+                        profileInsightsLog.e(error) { "Failed to build profile insights profile=$profileIndex" }
+                        null
+                    }
+                }
             }
-        }
-        if (computed != null) {
-            ProfileInsightsSnapshotCache.rememberCore(computed)
-            value = computed
-        }
+            .collect { computed ->
+                if (computed != null) {
+                    ProfileInsightsSnapshotCache.rememberCore(computed)
+                    value = computed
+                }
+            }
     }
     val activeCore = core?.takeIf { snapshot -> snapshot.profileIndex == activeProfileIndex }
     val titleFacts by ProfileTitleFactsStore.facts.collectAsStateWithLifecycle()
@@ -1692,12 +1702,13 @@ private class ProfileInsightsCore(
     private val watchedDurationRefs: List<ProfileWatchedDurationRef>,
     val hydrationRequest: ProfileTitleHydrationRequest,
 ) {
-    fun resolveStats(facts: Map<String, ProfileTitleFacts>): ProfileInsightsStats {
+    suspend fun resolveStats(facts: Map<String, ProfileTitleFacts>): ProfileInsightsStats {
         val watchTime = profileWatchTimeSplit(
             progressDurationByKey = progressDurationByKey,
             watchedDurationRefs = watchedDurationRefs,
             facts = facts,
         )
+        currentCoroutineContext().ensureActive()
         val segments = buildProfileWatchedTitleGenreSegments(
             titleKeys = typeBalance.titleKeys,
             libraryGenresByKey = libraryGenresByKey,
@@ -1740,7 +1751,16 @@ private object ProfileInsightsSnapshotCache {
     }
 }
 
-private fun buildProfileInsightsCore(
+private class ProfileInsightsCoreInputs(
+    val progressEntries: List<WatchProgressEntry>,
+    val watchedItems: List<WatchedItem>,
+    val fullyWatchedSeriesKeys: Set<String>,
+    val libraryItems: List<LibraryItem>,
+)
+
+private const val ProfileInsightsCoreDebounceMs = 300L
+
+private suspend fun buildProfileInsightsCore(
     profileIndex: Int,
     watchProgressState: WatchProgressUiState,
     watchedState: WatchedUiState,
@@ -1768,6 +1788,7 @@ private fun buildProfileInsightsCore(
                 entry.episodeNumber,
             ).joinToString("|")
         }
+    currentCoroutineContext().ensureActive()
     val continueEntries = progressEntries.profileInsightContinueWatchingEntries()
     val libraryItems = libraryState.items.filter(LibraryItem::isProfileInsightContent)
     val watchedItems = watchedState.items.filter(WatchedItem::isProfileInsightContent)
@@ -1777,6 +1798,7 @@ private fun buildProfileInsightsCore(
         libraryItems = libraryItems,
         progressEntries = progressEntries,
     )
+    currentCoroutineContext().ensureActive()
     val completedContentItems = watchedBuckets.completedItems
     val watchedMovieItems = watchedBuckets.watchedMovieItems
     val ongoingSeriesItems = watchedBuckets.ongoingSeriesItems
@@ -1788,6 +1810,7 @@ private fun buildProfileInsightsCore(
         progressEntries = progressEntries,
         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
     )
+    currentCoroutineContext().ensureActive()
     val movieSeriesTotal = typeBalance.titleTotal
     val movieShare = typeBalance.movieShare
     val libraryGenresByKey = profileLibraryGenresByKey(libraryItems)
@@ -1799,6 +1822,7 @@ private fun buildProfileInsightsCore(
         progressEntries = progressEntries,
         recentCutoff = recentCutoff,
     )
+    currentCoroutineContext().ensureActive()
     val upcomingLibraryCount = libraryItems.count { item ->
         item.profileReleaseIsoDate()?.let { releaseDate -> releaseDate >= todayIsoDate } == true
     }
@@ -2628,6 +2652,8 @@ private data class StoredProfileTitleFacts(
     @SerialName("f") val failures: Map<String, Long> = emptyMap(),
     @SerialName("u") val refreshedAtByProfile: Map<String, Long> = emptyMap(),
     @SerialName("s") val fullSnapshotAtByProfile: Map<String, Long> = emptyMap(),
+    @SerialName("b") val budgetWindowStartedAtEpochMs: Long = 0L,
+    @SerialName("n") val fetchesInWindow: Int = 0,
 )
 
 @Serializable
@@ -2685,7 +2711,8 @@ private object ProfileTitleFactsStore {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private const val FETCH_BUDGET_PER_WINDOW = 150
+    private const val FETCH_BUDGET_PER_WINDOW_WIFI = 500
+    private const val FETCH_BUDGET_PER_WINDOW_CELLULAR = 150
     private const val FETCH_BUDGET_WINDOW_MS = 60L * 60_000L
     private var budgetWindowStartedAtEpochMs = 0L
     private var fetchesInWindow = 0
@@ -2693,6 +2720,12 @@ private object ProfileTitleFactsStore {
     private var lastRequest: ProfileTitleHydrationRequest? = null
     private var resumeJob: Job? = null
     private val fullSnapshotAtByProfile = mutableMapOf<Int, Long>()
+
+    private val _resumeAtEpochMs = MutableStateFlow<Long?>(null)
+    val resumeAtEpochMs: StateFlow<Long?> = _resumeAtEpochMs.asStateFlow()
+
+    private fun fetchBudgetPerWindow(): Int =
+        if (DownloadNetworkGuard.isOnWifi()) FETCH_BUDGET_PER_WINDOW_WIFI else FETCH_BUDGET_PER_WINDOW_CELLULAR
 
     private val _facts = MutableStateFlow<Map<String, ProfileTitleFacts>>(emptyMap())
     val facts: StateFlow<Map<String, ProfileTitleFacts>> = _facts.asStateFlow()
@@ -2732,6 +2765,17 @@ private object ProfileTitleFactsStore {
             val index = profileId.toIntOrNull() ?: return@forEach
             if (index !in fullSnapshotAtByProfile) fullSnapshotAtByProfile[index] = snapshotAt
         }
+        if (stored.budgetWindowStartedAtEpochMs > budgetWindowStartedAtEpochMs) {
+            budgetWindowStartedAtEpochMs = stored.budgetWindowStartedAtEpochMs
+            fetchesInWindow = maxOf(fetchesInWindow, stored.fetchesInWindow)
+        }
+    }
+
+    fun onAppForegrounded() {
+        val resumeAt = _resumeAtEpochMs.value ?: return
+        resumeJob?.cancel()
+        resumeJob = null
+        scheduleResume(resumeAt)
     }
 
     fun fullSnapshotAt(profileId: Int): Long? = fullSnapshotAtByProfile[profileId]
@@ -2745,6 +2789,7 @@ private object ProfileTitleFactsStore {
         ensureLoaded()
         resumeJob?.cancel()
         resumeJob = null
+        _resumeAtEpochMs.value = null
         _facts.value = emptyMap()
         failures.clear()
         attemptedFetchKeys.clear()
@@ -2812,8 +2857,11 @@ private object ProfileTitleFactsStore {
                 _facts.value[key].needsFetch(now) &&
                 failures[key]?.let { failedAt -> now - failedAt < FAILURE_RETRY_AFTER_MS } != true
         }
-        if (candidates.isEmpty()) return
-        val remainingBudget = FETCH_BUDGET_PER_WINDOW - fetchesInWindow
+        if (candidates.isEmpty()) {
+            _resumeAtEpochMs.value = null
+            return
+        }
+        val remainingBudget = fetchBudgetPerWindow() - fetchesInWindow
         if (remainingBudget <= 0) {
             scheduleResume(budgetWindowStartedAtEpochMs + FETCH_BUDGET_WINDOW_MS)
             return
@@ -2863,17 +2911,21 @@ private object ProfileTitleFactsStore {
         } finally {
             publish(pending)
         }
+        scheduleSave()
         val afterRun = WatchedClock.nowEpochMs()
         when {
             pausedUntilEpochMs > afterRun -> scheduleResume(pausedUntilEpochMs)
             candidates.size > targets.size -> scheduleResume(budgetWindowStartedAtEpochMs + FETCH_BUDGET_WINDOW_MS)
+            else -> _resumeAtEpochMs.value = null
         }
     }
 
     private fun scheduleResume(atEpochMs: Long) {
         if (resumeJob?.isActive == true) return
+        _resumeAtEpochMs.value = atEpochMs
         resumeJob = mainScope.launch {
             delay((atEpochMs - WatchedClock.nowEpochMs()).coerceAtLeast(1_000L))
+            _resumeAtEpochMs.value = null
             lastRequest?.let { request -> hydrate(request) }
         }
     }
@@ -2897,10 +2949,12 @@ private object ProfileTitleFactsStore {
         val failuresSnapshot = failures.toMap()
         val refreshedSnapshot = _refreshedAtByProfile.value
         val fullSnapshotTimes = fullSnapshotAtByProfile.toMap()
+        val budgetStartedAt = budgetWindowStartedAtEpochMs
+        val budgetUsed = fetchesInWindow
         saveJob?.cancel()
         saveJob = ioScope.launch {
             delay(SAVE_DEBOUNCE_MS)
-            writeToDisk(factsSnapshot, failuresSnapshot, refreshedSnapshot, fullSnapshotTimes)
+            writeToDisk(factsSnapshot, failuresSnapshot, refreshedSnapshot, fullSnapshotTimes, budgetStartedAt, budgetUsed)
         }
     }
 
@@ -2920,6 +2974,8 @@ private object ProfileTitleFactsStore {
         failuresSnapshot: Map<String, Long>,
         refreshedSnapshot: Map<Int, Long>,
         fullSnapshotTimes: Map<Int, Long>,
+        budgetStartedAt: Long,
+        budgetUsed: Int,
     ) {
         val now = WatchedClock.nowEpochMs()
         val stored = StoredProfileTitleFacts(
@@ -2927,6 +2983,8 @@ private object ProfileTitleFactsStore {
             failures = failuresSnapshot.filterValues { failedAt -> now - failedAt < FAILURE_RETRY_AFTER_MS },
             refreshedAtByProfile = refreshedSnapshot.mapKeys { (profileId, _) -> profileId.toString() },
             fullSnapshotAtByProfile = fullSnapshotTimes.mapKeys { (profileId, _) -> profileId.toString() },
+            budgetWindowStartedAtEpochMs = budgetStartedAt,
+            fetchesInWindow = budgetUsed,
         )
         try {
             ProfileTitleFactsStorage.save(json.encodeToString(StoredProfileTitleFacts.serializer(), stored))
@@ -2968,6 +3026,10 @@ private fun profileTitleFactsProgress(
 
 internal suspend fun clearProfileInsightTitleFacts() {
     ProfileTitleFactsStore.clearAll()
+}
+
+internal fun resumeProfileInsightTitleFacts() {
+    ProfileTitleFactsStore.onAppForegrounded()
 }
 
 private class ProfileInsightsRefreshContext(
@@ -3083,6 +3145,7 @@ private fun ProfileInsightsRefreshStatusRow(
     onRefresh: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val resumeAtEpochMs by ProfileTitleFactsStore.resumeAtEpochMs.collectAsStateWithLifecycle()
     val now by produceState(WatchedClock.nowEpochMs()) {
         while (true) {
             delay(60_000L)
@@ -3119,12 +3182,24 @@ private fun ProfileInsightsRefreshStatusRow(
                 overflow = TextOverflow.Ellipsis,
             )
             if (factsProgress != null && factsProgress.detailsPending) {
+                val resumeInMinutes = resumeAtEpochMs
+                    ?.let { resumeAt -> ((resumeAt - now + ProfileInsightsMinuteMs - 1) / ProfileInsightsMinuteMs).toInt() }
+                    ?.takeIf { minutes -> minutes > 0 }
                 Text(
-                    text = stringResource(
-                        Res.string.profile_insights_details_progress,
-                        factsProgress.detailsResolved,
-                        factsProgress.detailsTotal,
-                    ),
+                    text = if (resumeInMinutes != null) {
+                        stringResource(
+                            Res.string.profile_insights_details_progress_paused,
+                            factsProgress.detailsResolved,
+                            factsProgress.detailsTotal,
+                            resumeInMinutes,
+                        )
+                    } else {
+                        stringResource(
+                            Res.string.profile_insights_details_progress,
+                            factsProgress.detailsResolved,
+                            factsProgress.detailsTotal,
+                        )
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.colors.textMuted,
                     maxLines = 1,

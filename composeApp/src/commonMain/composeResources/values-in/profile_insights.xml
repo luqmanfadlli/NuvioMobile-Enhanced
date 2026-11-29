@@ -65,4 +65,5 @@
     <string name="profile_insights_taste_chip_collector">Kolektor</string>
     <string name="profile_insights_taste_chip_radar">Radar rilis</string>
     <string name="profile_insights_taste_chip_completionist">Penuntas</string>
+    <string name="profile_insights_details_progress_paused">Memuat detail judul · %1$d dari %2$d · lanjut dalam %3$d mnt</string>
 </resources>
