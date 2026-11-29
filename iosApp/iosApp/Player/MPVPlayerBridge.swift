@@ -266,6 +266,13 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
     func getMediaInfoJson() -> String { playerVC?.getMediaInfoJson() ?? "{}" }
     func getProperty(name: String) -> String { playerVC?.getString(name) ?? "" }
 
+    func releaseForExit() {
+        guard let playerVC, !playerVC.isPictureInPictureActive() else { return }
+        InAppLogBridge.shared.info(tag: "MPV/iOS", message: "Releasing the player before leaving it")
+        playerVC.systemControlHandler = nil
+        playerVC.destroyPlayer()
+    }
+
     func destroy() {
         playerVC?.systemControlHandler = nil
         playerVC?.destroyPlayer()

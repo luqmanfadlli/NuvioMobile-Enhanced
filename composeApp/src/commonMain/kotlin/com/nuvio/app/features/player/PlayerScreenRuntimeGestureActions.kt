@@ -251,8 +251,7 @@ internal fun PlayerScreenRuntime.handleKeyboardShortcut(shortcut: PlayerKeyboard
         PlayerKeyboardShortcut.VolumeUp -> changeVolumeBy(PlayerKeyVolumeStep)
         PlayerKeyboardShortcut.VolumeDown -> changeVolumeBy(-PlayerKeyVolumeStep)
         PlayerKeyboardShortcut.Exit -> {
-            flushWatchProgress()
-            args.onBack()
+            exitPlayer()
         }
     }
 }

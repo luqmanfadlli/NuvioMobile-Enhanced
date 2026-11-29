@@ -418,6 +418,12 @@ internal fun PlayerScreenRuntime.resendAddonPlayerStateAfterSeek() {
     emitAddonPlayerEvent(action)
 }
 
+internal fun PlayerScreenRuntime.exitPlayer() {
+    flushWatchProgress()
+    playerController?.releaseForExit()
+    args.onBack()
+}
+
 internal fun PlayerScreenRuntime.flushWatchProgress(
     scrobbleAction: TrackingScrobbleAction = TrackingScrobbleAction.STOP,
 ) {
