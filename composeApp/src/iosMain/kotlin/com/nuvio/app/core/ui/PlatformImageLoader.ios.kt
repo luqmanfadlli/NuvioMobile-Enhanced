@@ -55,5 +55,11 @@ fun trimImageMemoryForPlayback() {
 @OptIn(kotlin.native.runtime.NativeRuntimeApi::class)
 fun collectAfterPlayback() {
     kotlin.native.runtime.GC.collect()
-    resumeAnimatedImagesAfterPlayback()
+    platform.darwin.dispatch_after(
+        platform.darwin.dispatch_time(platform.darwin.DISPATCH_TIME_NOW, 600_000_000L),
+        platform.darwin.dispatch_get_main_queue(),
+    ) {
+        kotlin.native.runtime.GC.collect()
+        resumeAnimatedImagesAfterPlayback()
+    }
 }
