@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watchprogress
 
+import com.nuvio.app.features.watching.sync.isNuvioSyncEligible
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -1493,6 +1494,7 @@ object WatchProgressRepository {
 
     private fun pushScrobbleToServer(entry: WatchProgressEntry, profileId: Int) {
         if (ServerItemRef.isServerId(entry.parentMetaId)) return
+        if (!entry.isNuvioSyncEligible()) return
         val operationGeneration = profileGeneration.takeIf { profileId == currentProfileId }
         accountScopeSnapshot().launch {
             runCatching {
@@ -1509,7 +1511,7 @@ object WatchProgressRepository {
     }
 
     private fun pushDeleteToServer(entries: Collection<WatchProgressEntry>) {
-        val entries = entries.filterNot { ServerItemRef.isServerId(it.parentMetaId) }
+        val entries = entries.filter { !ServerItemRef.isServerId(it.parentMetaId) && it.isNuvioSyncEligible() }
         val profileId = currentProfileId
         accountScopeSnapshot().launch {
             runCatching {

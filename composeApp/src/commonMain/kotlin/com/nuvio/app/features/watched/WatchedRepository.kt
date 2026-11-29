@@ -1,5 +1,6 @@
 package com.nuvio.app.features.watched
 
+import com.nuvio.app.features.watching.sync.isNuvioSyncEligible
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -1337,7 +1338,8 @@ object WatchedRepository {
         var nuvioSyncSucceeded = false
         val succeededTrackerProviderIds = linkedSetOf<TrackingProviderId>()
         try {
-            syncAdapter.push(profileId = profileId, items = items)
+            val nuvioItems = items.filter { it.isNuvioSyncEligible() }
+            if (nuvioItems.isNotEmpty()) syncAdapter.push(profileId = profileId, items = nuvioItems)
             nuvioSyncSucceeded = true
         } catch (error: CancellationException) {
             throw error
@@ -1372,7 +1374,8 @@ object WatchedRepository {
         ServerWatched.apply(serverItems, played = false)
         if (items.isEmpty()) return
         try {
-            syncAdapter.delete(profileId = profileId, items = items)
+            val nuvioItems = items.filter { it.isNuvioSyncEligible() }
+            if (nuvioItems.isNotEmpty()) syncAdapter.delete(profileId = profileId, items = nuvioItems)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
