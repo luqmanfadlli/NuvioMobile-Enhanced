@@ -1336,15 +1336,13 @@ object WatchedRepository {
         if (items.isEmpty()) return WatchedPushOutcome(nuvioSyncSucceeded = true)
         var nuvioSyncSucceeded = false
         val succeededTrackerProviderIds = linkedSetOf<TrackingProviderId>()
-        if (source.providerId == null) {
-            try {
-                syncAdapter.push(profileId = profileId, items = items)
-                nuvioSyncSucceeded = true
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                log.e(error) { "Failed to push watched items to Nuvio Sync" }
-            }
+        try {
+            syncAdapter.push(profileId = profileId, items = items)
+            nuvioSyncSucceeded = true
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            log.e(error) { "Failed to push watched items to Nuvio Sync" }
         }
 
         if (trackerHistorySync == WatchedTrackerHistorySync.Mirror) {
@@ -1373,14 +1371,12 @@ object WatchedRepository {
         val (serverItems, items) = items.partition(ServerWatched::isServerItem)
         ServerWatched.apply(serverItems, played = false)
         if (items.isEmpty()) return
-        if (source.providerId == null) {
-            try {
-                syncAdapter.delete(profileId = profileId, items = items)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                log.e(error) { "Failed to delete watched items from Nuvio Sync" }
-            }
+        try {
+            syncAdapter.delete(profileId = profileId, items = items)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            log.e(error) { "Failed to delete watched items from Nuvio Sync" }
         }
 
         TrackingProviderRegistry.connectedWatchedProviders().forEach { provider ->
