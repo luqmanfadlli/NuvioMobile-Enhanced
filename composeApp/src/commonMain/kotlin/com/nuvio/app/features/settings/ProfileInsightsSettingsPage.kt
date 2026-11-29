@@ -119,6 +119,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaLookupOutcome
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.downloads.DownloadNetworkGuard
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LibraryUiState
@@ -2651,6 +2652,8 @@ private data class StoredProfileTitleFacts(
     @SerialName("f") val failures: Map<String, Long> = emptyMap(),
     @SerialName("u") val refreshedAtByProfile: Map<String, Long> = emptyMap(),
     @SerialName("s") val fullSnapshotAtByProfile: Map<String, Long> = emptyMap(),
+    @SerialName("b") val budgetWindowStartedAtEpochMs: Long = 0L,
+    @SerialName("n") val fetchesInWindow: Int = 0,
 )
 
 @Serializable
@@ -2708,7 +2711,8 @@ private object ProfileTitleFactsStore {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    private const val FETCH_BUDGET_PER_WINDOW = 150
+    private const val FETCH_BUDGET_PER_WINDOW_WIFI = 500
+    private const val FETCH_BUDGET_PER_WINDOW_CELLULAR = 150
     private const val FETCH_BUDGET_WINDOW_MS = 60L * 60_000L
     private var budgetWindowStartedAtEpochMs = 0L
     private var fetchesInWindow = 0
@@ -2716,6 +2720,12 @@ private object ProfileTitleFactsStore {
     private var lastRequest: ProfileTitleHydrationRequest? = null
     private var resumeJob: Job? = null
     private val fullSnapshotAtByProfile = mutableMapOf<Int, Long>()
+
+    private val _resumeAtEpochMs = MutableStateFlow<Long?>(null)
+    val resumeAtEpochMs: StateFlow<Long?> = _resumeAtEpochMs.asStateFlow()
+
+    private fun fetchBudgetPerWindow(): Int =
+        if (DownloadNetworkGuard.isOnWifi()) FETCH_BUDGET_PER_WINDOW_WIFI else FETCH_BUDGET_PER_WINDOW_CELLULAR
 
     private val _facts = MutableStateFlow<Map<String, ProfileTitleFacts>>(emptyMap())
     val facts: StateFlow<Map<String, ProfileTitleFacts>> = _facts.asStateFlow()
@@ -2755,6 +2765,17 @@ private object ProfileTitleFactsStore {
             val index = profileId.toIntOrNull() ?: return@forEach
             if (index !in fullSnapshotAtByProfile) fullSnapshotAtByProfile[index] = snapshotAt
         }
+        if (stored.budgetWindowStartedAtEpochMs > budgetWindowStartedAtEpochMs) {
+            budgetWindowStartedAtEpochMs = stored.budgetWindowStartedAtEpochMs
+            fetchesInWindow = maxOf(fetchesInWindow, stored.fetchesInWindow)
+        }
+    }
+
+    fun onAppForegrounded() {
+        val resumeAt = _resumeAtEpochMs.value ?: return
+        resumeJob?.cancel()
+        resumeJob = null
+        scheduleResume(resumeAt)
     }
 
     fun fullSnapshotAt(profileId: Int): Long? = fullSnapshotAtByProfile[profileId]
@@ -2768,6 +2789,7 @@ private object ProfileTitleFactsStore {
         ensureLoaded()
         resumeJob?.cancel()
         resumeJob = null
+        _resumeAtEpochMs.value = null
         _facts.value = emptyMap()
         failures.clear()
         attemptedFetchKeys.clear()
@@ -2835,8 +2857,11 @@ private object ProfileTitleFactsStore {
                 _facts.value[key].needsFetch(now) &&
                 failures[key]?.let { failedAt -> now - failedAt < FAILURE_RETRY_AFTER_MS } != true
         }
-        if (candidates.isEmpty()) return
-        val remainingBudget = FETCH_BUDGET_PER_WINDOW - fetchesInWindow
+        if (candidates.isEmpty()) {
+            _resumeAtEpochMs.value = null
+            return
+        }
+        val remainingBudget = fetchBudgetPerWindow() - fetchesInWindow
         if (remainingBudget <= 0) {
             scheduleResume(budgetWindowStartedAtEpochMs + FETCH_BUDGET_WINDOW_MS)
             return
@@ -2886,17 +2911,21 @@ private object ProfileTitleFactsStore {
         } finally {
             publish(pending)
         }
+        scheduleSave()
         val afterRun = WatchedClock.nowEpochMs()
         when {
             pausedUntilEpochMs > afterRun -> scheduleResume(pausedUntilEpochMs)
             candidates.size > targets.size -> scheduleResume(budgetWindowStartedAtEpochMs + FETCH_BUDGET_WINDOW_MS)
+            else -> _resumeAtEpochMs.value = null
         }
     }
 
     private fun scheduleResume(atEpochMs: Long) {
         if (resumeJob?.isActive == true) return
+        _resumeAtEpochMs.value = atEpochMs
         resumeJob = mainScope.launch {
             delay((atEpochMs - WatchedClock.nowEpochMs()).coerceAtLeast(1_000L))
+            _resumeAtEpochMs.value = null
             lastRequest?.let { request -> hydrate(request) }
         }
     }
@@ -2920,10 +2949,12 @@ private object ProfileTitleFactsStore {
         val failuresSnapshot = failures.toMap()
         val refreshedSnapshot = _refreshedAtByProfile.value
         val fullSnapshotTimes = fullSnapshotAtByProfile.toMap()
+        val budgetStartedAt = budgetWindowStartedAtEpochMs
+        val budgetUsed = fetchesInWindow
         saveJob?.cancel()
         saveJob = ioScope.launch {
             delay(SAVE_DEBOUNCE_MS)
-            writeToDisk(factsSnapshot, failuresSnapshot, refreshedSnapshot, fullSnapshotTimes)
+            writeToDisk(factsSnapshot, failuresSnapshot, refreshedSnapshot, fullSnapshotTimes, budgetStartedAt, budgetUsed)
         }
     }
 
@@ -2943,6 +2974,8 @@ private object ProfileTitleFactsStore {
         failuresSnapshot: Map<String, Long>,
         refreshedSnapshot: Map<Int, Long>,
         fullSnapshotTimes: Map<Int, Long>,
+        budgetStartedAt: Long,
+        budgetUsed: Int,
     ) {
         val now = WatchedClock.nowEpochMs()
         val stored = StoredProfileTitleFacts(
@@ -2950,6 +2983,8 @@ private object ProfileTitleFactsStore {
             failures = failuresSnapshot.filterValues { failedAt -> now - failedAt < FAILURE_RETRY_AFTER_MS },
             refreshedAtByProfile = refreshedSnapshot.mapKeys { (profileId, _) -> profileId.toString() },
             fullSnapshotAtByProfile = fullSnapshotTimes.mapKeys { (profileId, _) -> profileId.toString() },
+            budgetWindowStartedAtEpochMs = budgetStartedAt,
+            fetchesInWindow = budgetUsed,
         )
         try {
             ProfileTitleFactsStorage.save(json.encodeToString(StoredProfileTitleFacts.serializer(), stored))
@@ -2991,6 +3026,10 @@ private fun profileTitleFactsProgress(
 
 internal suspend fun clearProfileInsightTitleFacts() {
     ProfileTitleFactsStore.clearAll()
+}
+
+internal fun resumeProfileInsightTitleFacts() {
+    ProfileTitleFactsStore.onAppForegrounded()
 }
 
 private class ProfileInsightsRefreshContext(
@@ -3106,6 +3145,7 @@ private fun ProfileInsightsRefreshStatusRow(
     onRefresh: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
+    val resumeAtEpochMs by ProfileTitleFactsStore.resumeAtEpochMs.collectAsStateWithLifecycle()
     val now by produceState(WatchedClock.nowEpochMs()) {
         while (true) {
             delay(60_000L)
@@ -3142,12 +3182,24 @@ private fun ProfileInsightsRefreshStatusRow(
                 overflow = TextOverflow.Ellipsis,
             )
             if (factsProgress != null && factsProgress.detailsPending) {
+                val resumeInMinutes = resumeAtEpochMs
+                    ?.let { resumeAt -> ((resumeAt - now + ProfileInsightsMinuteMs - 1) / ProfileInsightsMinuteMs).toInt() }
+                    ?.takeIf { minutes -> minutes > 0 }
                 Text(
-                    text = stringResource(
-                        Res.string.profile_insights_details_progress,
-                        factsProgress.detailsResolved,
-                        factsProgress.detailsTotal,
-                    ),
+                    text = if (resumeInMinutes != null) {
+                        stringResource(
+                            Res.string.profile_insights_details_progress_paused,
+                            factsProgress.detailsResolved,
+                            factsProgress.detailsTotal,
+                            resumeInMinutes,
+                        )
+                    } else {
+                        stringResource(
+                            Res.string.profile_insights_details_progress,
+                            factsProgress.detailsResolved,
+                            factsProgress.detailsTotal,
+                        )
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = tokens.colors.textMuted,
                     maxLines = 1,
