@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.downloads.SmartDownloadsManager
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.p2p.P2pStreamRequest
 import com.nuvio.app.features.p2p.P2pStreamingEngine
@@ -487,24 +488,17 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
     }
 
-    DisposableEffect(playbackSession.videoId, activeSourceUrl, activeSourceAudioUrl) {
-        val effectVideoId = playbackSession.videoId
-        val effectSourceUrl = activeSourceUrl
-        val effectSourceAudioUrl = activeSourceAudioUrl
-        onDispose {
-            if (
-                playbackSession.videoId == effectVideoId &&
-                activeSourceUrl == effectSourceUrl &&
-                activeSourceAudioUrl == effectSourceAudioUrl
-            ) {
-                flushWatchProgress()
-            }
-        }
-    }
-
     DisposableEffect(Unit) {
+        SmartDownloadsManager.onPlayerEntered(
+            sourceUrl = activeSourceUrl,
+            parentMetaId = playbackSession.parentMetaId,
+            season = activeSeasonNumber,
+            episode = activeEpisodeNumber,
+            videoId = playbackSession.videoId,
+        )
         PlayerStreamsRepository.pauseSearchForPlayback()
         onDispose {
+            SmartDownloadsManager.scheduleExitFlush()
             args.launchId?.let { launchId ->
                 PlayerLaunchStore.update(launchId) { currentLaunch(it) }
                 // The player is gone: release the launch payload once the restore window has
@@ -516,6 +510,23 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             P2pStreamingEngine.shutdown()
             cancelNextEpisodePreload()
             PlayerStreamsRepository.clearAll()
+        }
+    }
+
+    DisposableEffect(playbackSession.videoId, activeSourceUrl, activeSourceAudioUrl) {
+        val effectVideoId = playbackSession.videoId
+        val effectSourceUrl = activeSourceUrl
+        val effectSourceAudioUrl = activeSourceAudioUrl
+        onDispose {
+            if (
+                playbackSession.videoId == effectVideoId &&
+                activeSourceUrl == effectSourceUrl &&
+                activeSourceAudioUrl == effectSourceAudioUrl
+            ) {
+                flushWatchProgress()
+            } else if (playbackSession.videoId != effectVideoId) {
+                SmartDownloadsManager.flushPendingWatchedDeletions()
+            }
         }
     }
 }

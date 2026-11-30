@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_continue_watching_card_show_title_title">Show Title on Cards</string>
+    <string name="settings_continue_watching_card_show_title_description">Show the title, episode and episode name over the artwork. The progress bar stays visible.</string>
+    <string name="settings_continue_watching_card_show_badge_title">Show Status Badge</string>
+    <string name="settings_continue_watching_card_show_badge_description">Show the watched percentage, Next Up and air date badge on cards.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_continue_watching_card_show_title_title">Tampilkan Judul di Kartu</string>
+    <string name="settings_continue_watching_card_show_title_description">Tampilkan judul, nomor episode, dan nama episode di atas gambar. Bilah progres tetap terlihat.</string>
+    <string name="settings_continue_watching_card_show_badge_title">Tampilkan Lencana Status</string>
+    <string name="settings_continue_watching_card_show_badge_description">Tampilkan lencana persentase ditonton, Next Up, dan tanggal tayang di kartu.</string>
+</resources>

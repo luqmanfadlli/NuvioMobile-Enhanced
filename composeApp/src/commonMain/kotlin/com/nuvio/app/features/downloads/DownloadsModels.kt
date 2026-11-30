@@ -58,6 +58,27 @@ enum class DownloadConcurrencyLimit(
 }
 
 @Serializable
+data class SmartDownloadsSettings(
+    val autoDeleteWatched: Boolean = false,
+    val autoDownloadNext: Boolean = false,
+    val autoDownloadTriggerPercent: Int = DEFAULT_TRIGGER_PERCENT,
+) {
+    val isEnabled: Boolean
+        get() = autoDeleteWatched || autoDownloadNext
+
+    companion object {
+        const val START_TRIGGER_PERCENT = 5
+        const val DEFAULT_TRIGGER_PERCENT = 25
+        val TRIGGER_PERCENT_OPTIONS: List<Int> = listOf(5, 10, 25, 50, 75, 90)
+
+        fun normalizeTriggerPercent(percent: Int): Int {
+            if (percent in TRIGGER_PERCENT_OPTIONS) return percent
+            return TRIGGER_PERCENT_OPTIONS.minByOrNull { kotlin.math.abs(it - percent) } ?: DEFAULT_TRIGGER_PERCENT
+        }
+    }
+}
+
+@Serializable
 data class DownloadItem(
     val id: String,
     val contentType: String,

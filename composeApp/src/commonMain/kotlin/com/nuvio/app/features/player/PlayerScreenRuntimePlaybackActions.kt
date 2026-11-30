@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import com.nuvio.app.features.addons.AddonEventDispatcher
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.features.addons.AddonPlayerEventTarget
+import com.nuvio.app.features.downloads.SmartDownloadsManager
 import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.servers.ServerStreams
 import com.nuvio.app.features.tmdb.TmdbService
@@ -421,13 +422,30 @@ internal fun PlayerScreenRuntime.resendAddonPlayerStateAfterSeek() {
 internal fun PlayerScreenRuntime.exitPlayer() {
     flushWatchProgress()
     playerController?.releaseForExit()
+    SmartDownloadsManager.flushPendingWatchedDeletions()
     args.onBack()
+}
+
+internal fun PlayerScreenRuntime.notifySmartDownloadsProgress() {
+    SmartDownloadsManager.onPlaybackProgress(
+        sourceUrl = activeSourceUrl,
+        videoId = playbackSession.videoId,
+        parentMetaId = playbackSession.parentMetaId,
+        contentType = playbackSession.contentType,
+        season = activeSeasonNumber,
+        episode = activeEpisodeNumber,
+        positionMs = playbackSnapshot.positionMs,
+        durationMs = playbackSnapshot.durationMs,
+        isEnded = playbackSnapshot.isEnded,
+        fallbackNextEpisode = nextEpisodeInfo,
+    )
 }
 
 internal fun PlayerScreenRuntime.flushWatchProgress(
     scrobbleAction: TrackingScrobbleAction = TrackingScrobbleAction.STOP,
 ) {
     if (!shouldTrackWatchProgress) return
+    notifySmartDownloadsProgress()
     when (scrobbleAction) {
         TrackingScrobbleAction.PAUSE -> emitTrackingScrobblePause()
         TrackingScrobbleAction.STOP -> emitStopScrobbleForCurrentProgress()
@@ -455,6 +473,7 @@ internal fun PlayerScreenRuntime.scheduleProgressSyncAfterSeek() {
             session = playbackSession,
             snapshot = playbackSnapshot,
         )
+        notifySmartDownloadsProgress()
         resendAddonPlayerStateAfterSeek()
 
         val progressPercent = currentPlaybackProgressPercent()
@@ -501,6 +520,7 @@ internal fun PlayerScreenRuntime.scheduleProgressSyncAfterSeek() {
 
 internal fun PlayerScreenRuntime.persistPlaybackProgressTick() {
     if (!shouldTrackWatchProgress) return
+    notifySmartDownloadsProgress()
     val now = WatchProgressClock.nowEpochMs()
     if (now - lastProgressPersistEpochMs < PlaybackProgressPersistIntervalMs) return
     lastProgressPersistEpochMs = now
