@@ -1,15 +1,20 @@
 package com.nuvio.app.features.downloads
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Settings
@@ -27,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
@@ -65,6 +71,15 @@ import nuvio.composeapp.generated.resources.downloads_titles
 import nuvio.composeapp.generated.resources.downloads_watched_count
 import nuvio.composeapp.generated.resources.episodes_season
 import nuvio.composeapp.generated.resources.episodes_specials
+import nuvio.composeapp.generated.resources.smart_downloads_auto_delete_description
+import nuvio.composeapp.generated.resources.smart_downloads_auto_delete_title
+import nuvio.composeapp.generated.resources.smart_downloads_auto_next_description
+import nuvio.composeapp.generated.resources.smart_downloads_auto_next_title
+import nuvio.composeapp.generated.resources.smart_downloads_title
+import nuvio.composeapp.generated.resources.smart_downloads_trigger_description
+import nuvio.composeapp.generated.resources.smart_downloads_trigger_option_percent
+import nuvio.composeapp.generated.resources.smart_downloads_trigger_option_start
+import nuvio.composeapp.generated.resources.smart_downloads_trigger_title
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -200,6 +215,9 @@ private fun LazyListScope.downloadsRootContent(
     onOpenActions: (DownloadItem) -> Unit,
 ) {
     if (items.isEmpty()) {
+        item(key = "smart_downloads") {
+            SmartDownloadsCard()
+        }
         item(key = "empty") {
             DownloadsEmptyState(
                 title = stringResource(Res.string.downloads_empty_title),
@@ -211,6 +229,10 @@ private fun LazyListScope.downloadsRootContent(
 
     val activeItems = items.filter { it.status != DownloadStatus.Completed }
     val entries = items.downloadedEntries()
+
+    item(key = "smart_downloads") {
+        SmartDownloadsCard()
+    }
 
     item(key = "summary") {
         val titleCount = items.distinctBy { it.parentMetaId }.size
@@ -496,5 +518,130 @@ private fun DownloadItem.toggleTransfer() {
         DownloadStatus.Downloading, DownloadStatus.Queued -> DownloadsRepository.pauseDownload(id)
         DownloadStatus.Paused, DownloadStatus.Failed -> DownloadsRepository.resumeDownload(id)
         DownloadStatus.Completed -> Unit
+    }
+}
+
+@Composable
+private fun SmartDownloadsCard() {
+    val settings by remember { SmartDownloadsManager.settings }.collectAsStateWithLifecycle()
+    val tokens = MaterialTheme.nuvio
+    val accentColor = MaterialTheme.colorScheme.primary
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(tokens.shapes.compactCard)
+            .background(tokens.colors.textPrimary.copy(alpha = tokens.opacity.subtle))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.smart_downloads_title),
+            style = MaterialTheme.typography.titleSmall,
+            color = tokens.colors.textPrimary,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    text = stringResource(Res.string.smart_downloads_auto_delete_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.colors.textPrimary,
+                )
+                Text(
+                    text = stringResource(Res.string.smart_downloads_auto_delete_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textSecondary,
+                )
+            }
+            androidx.compose.material3.Switch(
+                checked = settings.autoDeleteWatched,
+                onCheckedChange = SmartDownloadsManager::setAutoDeleteWatched,
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(
+                    text = stringResource(Res.string.smart_downloads_auto_next_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.colors.textPrimary,
+                )
+                Text(
+                    text = stringResource(Res.string.smart_downloads_auto_next_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textSecondary,
+                )
+            }
+            androidx.compose.material3.Switch(
+                checked = settings.autoDownloadNext,
+                onCheckedChange = SmartDownloadsManager::setAutoDownloadNext,
+            )
+        }
+        if (settings.autoDownloadNext) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.smart_downloads_trigger_title),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.colors.textPrimary,
+                )
+                Text(
+                    text = stringResource(Res.string.smart_downloads_trigger_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textSecondary,
+                )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    SmartDownloadsSettings.TRIGGER_PERCENT_OPTIONS.forEach { option ->
+                        val selected = option == settings.autoDownloadTriggerPercent
+                        val chipShape = RoundedCornerShape(999.dp)
+                        val label = if (option == SmartDownloadsSettings.START_TRIGGER_PERCENT) {
+                            stringResource(Res.string.smart_downloads_trigger_option_start)
+                        } else {
+                            stringResource(Res.string.smart_downloads_trigger_option_percent, option)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+                                .clip(chipShape)
+                                .background(
+                                    if (selected) accentColor.copy(alpha = 0.22f)
+                                    else tokens.colors.textPrimary.copy(alpha = 0.06f),
+                                )
+                                .border(
+                                    width = 1.dp,
+                                    color = if (selected) accentColor
+                                    else tokens.colors.textPrimary.copy(alpha = 0.14f),
+                                    shape = chipShape,
+                                )
+                                .selectable(
+                                    selected = selected,
+                                    role = Role.RadioButton,
+                                    onClick = { SmartDownloadsManager.setAutoDownloadTriggerPercent(option) },
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (selected) accentColor else tokens.colors.textPrimary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
