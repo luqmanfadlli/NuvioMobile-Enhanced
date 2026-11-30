@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 object DownloadsSettingsRepository {
     private const val PREFERRED_RESOLUTION_KEY = "preferred_download_resolution"
     private const val LEGACY_DOWNLOADS_KEY = "legacy_ios_downloads"
+    private const val SMART_ENABLED_KEY = "smart_downloads_enabled"
     private const val SMART_AUTO_DELETE_KEY = "smart_downloads_auto_delete_watched"
     private const val SMART_AUTO_NEXT_KEY = "smart_downloads_auto_download_next"
     private const val SMART_AUTO_NEXT_TRIGGER_PERCENT_KEY = "smart_downloads_auto_download_trigger_percent"
@@ -35,6 +36,9 @@ object DownloadsSettingsRepository {
     private val _legacyDownloads = MutableStateFlow(false)
     val legacyDownloads: StateFlow<Boolean> = _legacyDownloads.asStateFlow()
 
+    private val _smartDownloadsPreferences = MutableStateFlow(SmartDownloadsSettings())
+    val smartDownloadsPreferences: StateFlow<SmartDownloadsSettings> = _smartDownloadsPreferences.asStateFlow()
+
     private val _smartDownloads = MutableStateFlow(SmartDownloadsSettings())
     val smartDownloads: StateFlow<SmartDownloadsSettings> = _smartDownloads.asStateFlow()
 
@@ -51,41 +55,66 @@ object DownloadsSettingsRepository {
         }
         _downloadLocationUri.value = DownloadsStorage.getDownloadLocationUri()
         _legacyDownloads.value = DownloadsSettingsStorage.loadString(LEGACY_DOWNLOADS_KEY) == "true"
-        _smartDownloads.value = SmartDownloadsSettings(
-            autoDeleteWatched = DownloadsSettingsStorage.loadString(SMART_AUTO_DELETE_KEY) == "true",
-            autoDownloadNext = DownloadsSettingsStorage.loadString(SMART_AUTO_NEXT_KEY) == "true",
+        val autoDeleteWatched = DownloadsSettingsStorage.loadString(SMART_AUTO_DELETE_KEY) == "true"
+        val autoDownloadNext = DownloadsSettingsStorage.loadString(SMART_AUTO_NEXT_KEY) == "true"
+        val preferences = SmartDownloadsSettings(
+            enabled = DownloadsSettingsStorage.loadString(SMART_ENABLED_KEY)?.let { it == "true" }
+                ?: (autoDeleteWatched || autoDownloadNext),
+            autoDeleteWatched = autoDeleteWatched,
+            autoDownloadNext = autoDownloadNext,
             autoDownloadTriggerPercent = DownloadsSettingsStorage.loadInt(SMART_AUTO_NEXT_TRIGGER_PERCENT_KEY)
                 ?.let(SmartDownloadsSettings::normalizeTriggerPercent)
                 ?: SmartDownloadsSettings.DEFAULT_TRIGGER_PERCENT,
         )
+        _smartDownloadsPreferences.value = preferences
+        _smartDownloads.value = preferences.effective()
+    }
+
+    private fun SmartDownloadsSettings.effective(): SmartDownloadsSettings = copy(
+        autoDeleteWatched = enabled && autoDeleteWatched,
+        autoDownloadNext = enabled && autoDownloadNext,
+    )
+
+    private fun applySmartPreferences(preferences: SmartDownloadsSettings) {
+        val previous = _smartDownloads.value
+        _smartDownloadsPreferences.value = preferences
+        val effective = preferences.effective()
+        _smartDownloads.value = effective
+        if (previous.autoDeleteWatched && !effective.autoDeleteWatched) {
+            SmartDownloadsManager.onAutoDeleteWatchedDisabled()
+        }
+        if (previous.autoDownloadNext && !effective.autoDownloadNext) {
+            SmartDownloadsManager.onAutoDownloadNextDisabled()
+        }
+    }
+
+    fun setSmartDownloadsEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (_smartDownloadsPreferences.value.enabled == enabled) return
+        DownloadsSettingsStorage.saveString(SMART_ENABLED_KEY, enabled.toString())
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(enabled = enabled))
     }
 
     fun setSmartAutoDeleteWatched(enabled: Boolean) {
         ensureLoaded()
-        if (_smartDownloads.value.autoDeleteWatched == enabled) return
-        _smartDownloads.value = _smartDownloads.value.copy(autoDeleteWatched = enabled)
+        if (_smartDownloadsPreferences.value.autoDeleteWatched == enabled) return
         DownloadsSettingsStorage.saveString(SMART_AUTO_DELETE_KEY, enabled.toString())
-        if (!enabled) {
-            SmartDownloadsManager.onAutoDeleteWatchedDisabled()
-        }
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(autoDeleteWatched = enabled))
     }
 
     fun setSmartAutoDownloadNext(enabled: Boolean) {
         ensureLoaded()
-        if (_smartDownloads.value.autoDownloadNext == enabled) return
-        _smartDownloads.value = _smartDownloads.value.copy(autoDownloadNext = enabled)
+        if (_smartDownloadsPreferences.value.autoDownloadNext == enabled) return
         DownloadsSettingsStorage.saveString(SMART_AUTO_NEXT_KEY, enabled.toString())
-        if (!enabled) {
-            SmartDownloadsManager.onAutoDownloadNextDisabled()
-        }
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(autoDownloadNext = enabled))
     }
 
     fun setSmartAutoDownloadTriggerPercent(percent: Int) {
         ensureLoaded()
         val normalized = SmartDownloadsSettings.normalizeTriggerPercent(percent)
-        if (_smartDownloads.value.autoDownloadTriggerPercent == normalized) return
-        _smartDownloads.value = _smartDownloads.value.copy(autoDownloadTriggerPercent = normalized)
+        if (_smartDownloadsPreferences.value.autoDownloadTriggerPercent == normalized) return
         DownloadsSettingsStorage.saveInt(SMART_AUTO_NEXT_TRIGGER_PERCENT_KEY, normalized)
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(autoDownloadTriggerPercent = normalized))
     }
 
     fun setAllowMobileDataDownloads(enabled: Boolean) {

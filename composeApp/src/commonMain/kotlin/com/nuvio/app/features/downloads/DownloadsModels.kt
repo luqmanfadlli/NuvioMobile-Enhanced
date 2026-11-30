@@ -59,6 +59,7 @@ enum class DownloadConcurrencyLimit(
 
 @Serializable
 data class SmartDownloadsSettings(
+    val enabled: Boolean = false,
     val autoDeleteWatched: Boolean = false,
     val autoDownloadNext: Boolean = false,
     val autoDownloadTriggerPercent: Int = DEFAULT_TRIGGER_PERCENT,
