@@ -507,6 +507,7 @@ final class MPVPlayerViewController: UIViewController {
     private var hasGivenUpOnDeviceLossRecovery = false
     private var isPlayerDestroyed = false
     private var softwareDecodeMemoryLimitsApplied = false
+    private var highResolutionMemoryGuardApplied = false
     private var deviceLossRecoveryAttempts = 0
     private var lastDeviceLossRecoveryTime: CFTimeInterval = 0
     private var deviceLossDetectedAt: CFTimeInterval = 0
@@ -2823,6 +2824,7 @@ final class MPVPlayerViewController: UIViewController {
                         }
                         self.logCurrentAudioOutput()
                         self.performDeviceLossResume()
+                        self.applyHighResolutionMemoryGuardIfNeeded()
                     }
                 case MPV_EVENT_PLAYBACK_RESTART:
                     DispatchQueue.main.async {
@@ -2947,6 +2949,25 @@ final class MPVPlayerViewController: UIViewController {
             mpv_set_property(ctx, name, MPV_FORMAT_FLAG, &data)
         }
     }
+
+    private func applyHighResolutionMemoryGuardIfNeeded() {
+        guard mpv != nil, !isPlayerDestroyed, !isEmbeddedPreviewMode, !highResolutionMemoryGuardApplied else { return }
+        let width = getInt("current-tracks/video/demux-w")
+        let height = getInt("current-tracks/video/demux-h")
+        guard width * height >= Self.highResolutionPixelThreshold else { return }
+        let availableBytes = Int(os_proc_available_memory())
+        guard availableBytes < Self.highResolutionMinimumAvailableBytes else { return }
+        highResolutionMemoryGuardApplied = true
+        setStringProperty("demuxer-max-bytes", "\(Self.lowMemoryDemuxerMaxBytes)")
+        setStringProperty("demuxer-max-back-bytes", "0")
+        PlaybackMemoryGuard.shared.onLowMemoryHighResolutionPlayback(availableMb: Int32(availableBytes / (1024 * 1024)))
+    }
+
+    private static let highResolutionPixelThreshold = 3200 * 1600
+
+    private static let highResolutionMinimumAvailableBytes = 700 * 1024 * 1024
+
+    private static let lowMemoryDemuxerMaxBytes = 16 * 1024 * 1024
 
     private func applySoftwareDecodeMemoryLimitsIfNeeded() {
         guard mpv != nil, !isPlayerDestroyed, !softwareDecodeMemoryLimitsApplied, !Self.isMemoryConstrained else { return }
