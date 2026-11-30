@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.player.MiniPlayerController
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
@@ -259,6 +260,7 @@ object SmartDownloadsManager {
     }
 
     private fun flushPendingWatchedDeletionsOnMain(cancelScheduledJob: Boolean) {
+        if (MiniPlayerController.isActive) return
         val autoDeleteEnabled = DownloadsSettingsRepository.smartDownloads.value.autoDeleteWatched
         val idsToDelete = synchronized(lock) {
             if (cancelScheduledJob) {
