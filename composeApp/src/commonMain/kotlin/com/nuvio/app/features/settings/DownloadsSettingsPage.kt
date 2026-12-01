@@ -1,5 +1,21 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.enabledAddons
+import com.nuvio.app.features.plugins.PluginRepository
+import com.nuvio.app.features.streams.StreamAutoPlaySource
+import org.jetbrains.compose.resources.StringResource
+import nuvio.composeapp.generated.resources.smart_downloads_source_scope_title
+import nuvio.composeapp.generated.resources.settings_playback_allowed_addons
+import nuvio.composeapp.generated.resources.settings_playback_allowed_plugins
+import nuvio.composeapp.generated.resources.settings_playback_all_addons
+import nuvio.composeapp.generated.resources.settings_playback_all_plugins
+import nuvio.composeapp.generated.resources.settings_playback_selected_count
+import com.nuvio.app.features.downloads.SmartDownloadsSettings
+import nuvio.composeapp.generated.resources.smart_downloads_trigger_title
+import nuvio.composeapp.generated.resources.smart_downloads_trigger_option_start
+import nuvio.composeapp.generated.resources.smart_downloads_trigger_option_percent
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -10,10 +26,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.downloads.DownloadConcurrencyLimit
 import com.nuvio.app.features.downloads.DownloadPreferredResolution
 import com.nuvio.app.features.downloads.DownloadsSettingsRepository
-import com.nuvio.app.features.downloads.SmartDownloadsSettings
 import com.nuvio.app.isIos
-import nuvio.composeapp.generated.resources.downloads_legacy_mode_description
-import nuvio.composeapp.generated.resources.downloads_legacy_mode_title
+import nuvio.composeapp.generated.resources.smart_downloads_description
+import nuvio.composeapp.generated.resources.smart_downloads_title
+import nuvio.composeapp.generated.resources.smart_downloads_auto_next_title
+import nuvio.composeapp.generated.resources.smart_downloads_auto_delete_title
+import nuvio.composeapp.generated.resources.downloads_background_mode_description
+import nuvio.composeapp.generated.resources.downloads_background_mode_title
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
 import nuvio.composeapp.generated.resources.settings_downloads_location_private
@@ -28,12 +47,7 @@ import nuvio.composeapp.generated.resources.settings_downloads_location_title
 import nuvio.composeapp.generated.resources.downloads_max_concurrent_title
 import nuvio.composeapp.generated.resources.downloads_max_series_episode_concurrent_title
 import nuvio.composeapp.generated.resources.smart_downloads_auto_delete_description
-import nuvio.composeapp.generated.resources.smart_downloads_auto_delete_settings_title
 import nuvio.composeapp.generated.resources.smart_downloads_auto_next_description
-import nuvio.composeapp.generated.resources.smart_downloads_auto_next_settings_title
-import nuvio.composeapp.generated.resources.smart_downloads_trigger_option_percent
-import nuvio.composeapp.generated.resources.smart_downloads_trigger_option_start
-import nuvio.composeapp.generated.resources.smart_downloads_trigger_title
 import org.jetbrains.compose.resources.pluralStringResource
 import nuvio.composeapp.generated.resources.downloads_count
 import nuvio.composeapp.generated.resources.downloads_episodes_count
@@ -50,19 +64,15 @@ internal fun LazyListScope.downloadsSettingsContent(
         val showDownloadButton by DownloadsSettingsRepository.showDownloadButton.collectAsStateWithLifecycle()
         val preferredResolution by DownloadsSettingsRepository.preferredResolution.collectAsStateWithLifecycle()
         val concurrencyLimits by DownloadsSettingsRepository.concurrencyLimits.collectAsStateWithLifecycle()
-        val legacyDownloads by DownloadsSettingsRepository.legacyDownloads.collectAsStateWithLifecycle()
-        val smartDownloads by DownloadsSettingsRepository.smartDownloads.collectAsStateWithLifecycle()
+        val backgroundDownloads by DownloadsSettingsRepository.backgroundDownloads.collectAsStateWithLifecycle()
+        val smartDownloads by DownloadsSettingsRepository.smartDownloadsPreferences.collectAsStateWithLifecycle()
         var showPicker by remember { mutableStateOf(false) }
         var showResolutionDialog by remember { mutableStateOf(false) }
         var showSmartTriggerDialog by remember { mutableStateOf(false) }
-
-        val formatTriggerLabel: @Composable (Int) -> String = { percent ->
-            if (percent == SmartDownloadsSettings.START_TRIGGER_PERCENT) {
-                stringResource(Res.string.smart_downloads_trigger_option_start)
-            } else {
-                stringResource(Res.string.smart_downloads_trigger_option_percent, percent)
-            }
-        }
+        var showSmartScopeDialog by remember { mutableStateOf(false) }
+        var showSmartAddonsDialog by remember { mutableStateOf(false) }
+        var showSmartPluginsDialog by remember { mutableStateOf(false) }
+        val pluginsEnabled = AppFeaturePolicy.pluginsEnabled
 
         SettingsSection(
             title = stringResource(Res.string.compose_settings_root_downloads_title),
@@ -70,27 +80,62 @@ internal fun LazyListScope.downloadsSettingsContent(
         ) {
             SettingsGroup(isTablet = isTablet) {
                 SettingsSwitchRow(
-                    title = stringResource(Res.string.smart_downloads_auto_delete_settings_title),
-                    description = stringResource(Res.string.smart_downloads_auto_delete_description),
-                    checked = smartDownloads.autoDeleteWatched,
+                    title = stringResource(Res.string.smart_downloads_title),
+                    description = stringResource(Res.string.smart_downloads_description),
+                    checked = smartDownloads.enabled,
                     isTablet = isTablet,
-                    onCheckedChange = DownloadsSettingsRepository::setSmartAutoDeleteWatched,
+                    onCheckedChange = DownloadsSettingsRepository::setSmartDownloadsEnabled,
                 )
-                SettingsGroupDivider(isTablet = isTablet)
-                SettingsSwitchRow(
-                    title = stringResource(Res.string.smart_downloads_auto_next_settings_title),
-                    description = stringResource(Res.string.smart_downloads_auto_next_description),
-                    checked = smartDownloads.autoDownloadNext,
-                    isTablet = isTablet,
-                    onCheckedChange = DownloadsSettingsRepository::setSmartAutoDownloadNext,
-                )
-                if (smartDownloads.autoDownloadNext) {
+                if (smartDownloads.enabled) {
                     SettingsGroupDivider(isTablet = isTablet)
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.smart_downloads_trigger_title),
-                        description = formatTriggerLabel(smartDownloads.autoDownloadTriggerPercent),
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.smart_downloads_auto_next_title),
+                        description = stringResource(Res.string.smart_downloads_auto_next_description),
+                        checked = smartDownloads.autoDownloadNext,
                         isTablet = isTablet,
-                        onClick = { showSmartTriggerDialog = true },
+                        onCheckedChange = DownloadsSettingsRepository::setSmartAutoDownloadNext,
+                    )
+                    if (smartDownloads.autoDownloadNext) {
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = stringResource(Res.string.smart_downloads_trigger_title),
+                            description = smartTriggerLabel(smartDownloads.autoDownloadTriggerPercent),
+                            isTablet = isTablet,
+                            onClick = { showSmartTriggerDialog = true },
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = stringResource(Res.string.smart_downloads_source_scope_title),
+                            description = stringResource(smartDownloads.sourceScope.labelRes(pluginsEnabled)),
+                            isTablet = isTablet,
+                            onClick = { showSmartScopeDialog = true },
+                        )
+                        if (smartDownloads.sourceScope != StreamAutoPlaySource.ENABLED_PLUGINS_ONLY) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsNavigationRow(
+                                title = stringResource(Res.string.settings_playback_allowed_addons),
+                                description = smartSelectionLabel(smartDownloads.selectedAddons, Res.string.settings_playback_all_addons),
+                                isTablet = isTablet,
+                                onClick = { showSmartAddonsDialog = true },
+                            )
+                        }
+                        if (pluginsEnabled && smartDownloads.sourceScope != StreamAutoPlaySource.INSTALLED_ADDONS_ONLY) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsNavigationRow(
+                                title = stringResource(Res.string.settings_playback_allowed_plugins),
+                                description = smartSelectionLabel(smartDownloads.selectedPlugins, Res.string.settings_playback_all_plugins),
+                                isTablet = isTablet,
+                                onClick = { showSmartPluginsDialog = true },
+                            )
+                        }
+                    }
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.smart_downloads_auto_delete_title),
+                        description = stringResource(Res.string.smart_downloads_auto_delete_description),
+                        checked = smartDownloads.autoDeleteWatched,
+                        isTablet = isTablet,
+                        onCheckedChange = DownloadsSettingsRepository::setSmartAutoDeleteWatched,
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
@@ -131,11 +176,11 @@ internal fun LazyListScope.downloadsSettingsContent(
                 if (isIos) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
-                        title = stringResource(Res.string.downloads_legacy_mode_title),
-                        description = stringResource(Res.string.downloads_legacy_mode_description),
-                        checked = legacyDownloads,
+                        title = stringResource(Res.string.downloads_background_mode_title),
+                        description = stringResource(Res.string.downloads_background_mode_description),
+                        checked = backgroundDownloads,
                         isTablet = isTablet,
-                        onCheckedChange = DownloadsSettingsRepository::setLegacyDownloads,
+                        onCheckedChange = DownloadsSettingsRepository::setBackgroundDownloads,
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
@@ -156,12 +201,67 @@ internal fun LazyListScope.downloadsSettingsContent(
             }
         }
 
+
+        if (showSmartScopeDialog) {
+            StreamAutoPlaySourceDialog(
+                pluginsEnabled = pluginsEnabled,
+                title = stringResource(Res.string.smart_downloads_source_scope_title),
+                selectedSource = smartDownloads.sourceScope,
+                onSourceSelected = {
+                    DownloadsSettingsRepository.setSmartSourceScope(it)
+                    showSmartScopeDialog = false
+                },
+                onDismiss = { showSmartScopeDialog = false },
+            )
+        }
+
+        if (showSmartAddonsDialog) {
+            val addonUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
+            val addonNames = addonUiState.addons
+                .enabledAddons()
+                .filter { addon -> addon.manifest?.resources?.any { it.name == "stream" } == true }
+                .mapNotNull { addon -> addon.displayTitle.ifBlank { addon.manifest?.name.orEmpty() }.takeIf { it.isNotBlank() } }
+                .distinct()
+                .sorted()
+            StreamAutoPlayProviderSelectionDialog(
+                title = stringResource(Res.string.settings_playback_allowed_addons),
+                allLabel = stringResource(Res.string.settings_playback_all_addons),
+                items = addonNames,
+                selectedItems = smartDownloads.selectedAddons,
+                onSelectionSaved = {
+                    DownloadsSettingsRepository.setSmartSelectedAddons(it)
+                    showSmartAddonsDialog = false
+                },
+                onDismiss = { showSmartAddonsDialog = false },
+            )
+        }
+
+        if (pluginsEnabled && showSmartPluginsDialog) {
+            val pluginUiState by PluginRepository.uiState.collectAsStateWithLifecycle()
+            val pluginNames = pluginUiState.scrapers
+                .filter { it.enabled }
+                .map { it.name }
+                .distinct()
+                .sorted()
+            StreamAutoPlayProviderSelectionDialog(
+                title = stringResource(Res.string.settings_playback_allowed_plugins),
+                allLabel = stringResource(Res.string.settings_playback_all_plugins),
+                items = pluginNames,
+                selectedItems = smartDownloads.selectedPlugins,
+                onSelectionSaved = {
+                    DownloadsSettingsRepository.setSmartSelectedPlugins(it)
+                    showSmartPluginsDialog = false
+                },
+                onDismiss = { showSmartPluginsDialog = false },
+            )
+        }
+
         if (showSmartTriggerDialog) {
             SettingsChoiceDialog(
                 title = stringResource(Res.string.smart_downloads_trigger_title),
                 options = SmartDownloadsSettings.TRIGGER_PERCENT_OPTIONS,
                 selected = smartDownloads.autoDownloadTriggerPercent,
-                label = formatTriggerLabel,
+                label = { smartTriggerLabel(it) },
                 onSelect = {
                     DownloadsSettingsRepository.setSmartAutoDownloadTriggerPercent(it)
                     showSmartTriggerDialog = false
@@ -246,3 +346,19 @@ private fun ConcurrencyLimitRow(
         )
     }
 }
+
+@Composable
+private fun smartTriggerLabel(percent: Int): String =
+    if (percent == SmartDownloadsSettings.START_TRIGGER_PERCENT) {
+        stringResource(Res.string.smart_downloads_trigger_option_start)
+    } else {
+        stringResource(Res.string.smart_downloads_trigger_option_percent, percent)
+    }
+
+@Composable
+private fun smartSelectionLabel(selected: Set<String>, allLabel: StringResource): String =
+    if (selected.isEmpty()) {
+        stringResource(allLabel)
+    } else {
+        stringResource(Res.string.settings_playback_selected_count, selected.size)
+    }
