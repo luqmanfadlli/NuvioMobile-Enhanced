@@ -11,7 +11,7 @@ on:
         options:
           - full
           - minified
-        default: full
+        default: minified
 
 permissions:
   contents: read
@@ -39,31 +39,33 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Create minimal local.properties (no signing)
+      - name: Create minimal local.properties with dummy keystore
         run: |
           touch local.properties
           echo "sdk.dir=/opt/android-sdk" >> local.properties
+          # Create a dummy keystore for unsigned release build (password must be >= 6 chars)
+          keytool -genkey -v -keystore dummy-release.jks -alias dummy -keyalg RSA -keysize 2048 -validity 10000 -storepass dummypass -keypass dummypass -dname "CN=Dummy, OU=Dummy, O=Dummy, L=Dummy, S=Dummy, C=US" -noprompt
+          echo "NUVIO_RELEASE_STORE_FILE=$(pwd)/dummy-release.jks" >> local.properties
+          echo "NUVIO_RELEASE_STORE_PASSWORD=dummypass" >> local.properties
+          echo "NUVIO_RELEASE_KEY_ALIAS=dummy" >> local.properties
+          echo "NUVIO_RELEASE_KEY_PASSWORD=dummypass" >> local.properties
 
       - name: Set up Rust
         run: |
           rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked
 
-      - name: Build unsigned release APK
+      - name: Build unsigned release APK (minified)
         run: |
-          ./gradlew :androidApp:assemble${{ github.event.inputs.target }}Release \
-            -Pnuvio.android.distribution=full \
+          ./gradlew :androidApp:assembleMinifiedRelease \
+            -Pnuvio.android.distribution=minified \
             -Pnuvio.ios.distribution=appstore \
-            -Pandroid.injected.signing.store.file= \
-            -Pandroid.injected.signing.store.password= \
-            -Pandroid.injected.signing.key.alias= \
-            -Pandroid.injected.signing.key.password= \
             --stacktrace
 
       - name: Upload unsigned APK
         uses: actions/upload-artifact@v7
         with:
-          name: nuvio-unsigned-${{ github.event.inputs.target }}-release
-          path: androidApp/build/outputs/apk/full/release/*.apk
+          name: nuvio-unsigned-minified-release
+          path: androidApp/build/outputs/apk/minified/release/*.apk
           if-no-files-found: error
           retention-days: 7
