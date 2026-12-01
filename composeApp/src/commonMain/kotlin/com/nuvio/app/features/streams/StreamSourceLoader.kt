@@ -256,6 +256,8 @@ internal object StreamSourceLoader {
         episode: Int?,
         embeddedStreams: List<StreamItem>,
         timeoutMs: Long,
+        includeAddon: (addonName: String) -> Boolean = { true },
+        includePlugin: (scraperName: String) -> Boolean = { true },
     ): List<StreamItem> {
         val streamBadgeRules = StreamBadgeSettingsRepository.snapshot()
         val debridSettings = DebridSettingsRepository.snapshot()
@@ -268,13 +270,13 @@ internal object StreamSourceLoader {
 
         val targets = resolveTargets(type = type, videoId = videoId, season = season, episode = episode)
         val sources =
-            targets.streamAddons.map { addon ->
+            targets.streamAddons.filter { includeAddon(it.addonName) }.map { addon ->
                 StreamSource(addon.addonName, addon.addonId) {
                     val group = fetchAddonGroup(addon, type, videoId, forceRefresh = false)
                     checkDebridCache(group, targets.streamAddonIds)
                 }
             } + targets.pluginProviderGroups.flatMap { providerGroup ->
-                providerGroup.scrapers.map { scraper ->
+                providerGroup.scrapers.filter { includePlugin(it.name) }.map { scraper ->
                     StreamSource(providerGroup.addonName, providerGroup.addonId) {
                         val completion = executePluginScraper(scraper, providerGroup, type, videoId, season, episode)
                         AddonStreamGroup(
@@ -285,7 +287,7 @@ internal object StreamSourceLoader {
                         )
                     }
                 }
-            } + targets.serverSources.map { source ->
+            } + targets.serverSources.filter { includeAddon(it.addonName) }.map { source ->
                 StreamSource(source.addonName, source.addonId) { source.load() }
             }
         if (sources.isEmpty()) return emptyList()
