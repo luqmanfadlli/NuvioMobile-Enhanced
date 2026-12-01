@@ -1,5 +1,6 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.features.downloads.DownloadsSettingsRepository
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -84,10 +85,20 @@ internal fun PlaybackUpNextSettings(
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
+                val smartDownloads by remember {
+                    DownloadsSettingsRepository.ensureLoaded()
+                    DownloadsSettingsRepository.smartDownloads
+                }.collectAsStateWithLifecycle()
+                val preloadHandledBySmartDownloads = smartDownloads.autoDownloadNext
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_preload_next_episode),
-                    description = stringResource(Res.string.settings_playback_preload_next_episode_description),
-                    checked = settings.preloadNextEpisodeSources,
+                    description = if (preloadHandledBySmartDownloads) {
+                        stringResource(Res.string.settings_playback_preload_next_episode_smart_downloads)
+                    } else {
+                        stringResource(Res.string.settings_playback_preload_next_episode_description)
+                    },
+                    checked = settings.preloadNextEpisodeSources && !preloadHandledBySmartDownloads,
+                    enabled = !preloadHandledBySmartDownloads,
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setPreloadNextEpisodeSources,
                 )
