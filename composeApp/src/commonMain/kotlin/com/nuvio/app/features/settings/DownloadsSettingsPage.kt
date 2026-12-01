@@ -19,8 +19,8 @@ import nuvio.composeapp.generated.resources.smart_downloads_description
 import nuvio.composeapp.generated.resources.smart_downloads_title
 import nuvio.composeapp.generated.resources.smart_downloads_auto_next_title
 import nuvio.composeapp.generated.resources.smart_downloads_auto_delete_title
-import nuvio.composeapp.generated.resources.downloads_legacy_mode_description
-import nuvio.composeapp.generated.resources.downloads_legacy_mode_title
+import nuvio.composeapp.generated.resources.downloads_background_mode_description
+import nuvio.composeapp.generated.resources.downloads_background_mode_title
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_settings_root_downloads_title
 import nuvio.composeapp.generated.resources.settings_downloads_location_private
@@ -52,7 +52,7 @@ internal fun LazyListScope.downloadsSettingsContent(
         val showDownloadButton by DownloadsSettingsRepository.showDownloadButton.collectAsStateWithLifecycle()
         val preferredResolution by DownloadsSettingsRepository.preferredResolution.collectAsStateWithLifecycle()
         val concurrencyLimits by DownloadsSettingsRepository.concurrencyLimits.collectAsStateWithLifecycle()
-        val legacyDownloads by DownloadsSettingsRepository.legacyDownloads.collectAsStateWithLifecycle()
+        val backgroundDownloads by DownloadsSettingsRepository.backgroundDownloads.collectAsStateWithLifecycle()
         val smartDownloads by DownloadsSettingsRepository.smartDownloadsPreferences.collectAsStateWithLifecycle()
         var showPicker by remember { mutableStateOf(false) }
         var showResolutionDialog by remember { mutableStateOf(false) }
@@ -135,11 +135,11 @@ internal fun LazyListScope.downloadsSettingsContent(
                 if (isIos) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
-                        title = stringResource(Res.string.downloads_legacy_mode_title),
-                        description = stringResource(Res.string.downloads_legacy_mode_description),
-                        checked = legacyDownloads,
+                        title = stringResource(Res.string.downloads_background_mode_title),
+                        description = stringResource(Res.string.downloads_background_mode_description),
+                        checked = backgroundDownloads,
                         isTablet = isTablet,
-                        onCheckedChange = DownloadsSettingsRepository::setLegacyDownloads,
+                        onCheckedChange = DownloadsSettingsRepository::setBackgroundDownloads,
                     )
                 }
                 SettingsGroupDivider(isTablet = isTablet)
