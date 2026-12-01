@@ -13,6 +13,27 @@
         android:name="android.hardware.wifi"
         android:required="false" />
 
+    <!-- Android 11+ (API 30+) package visibility: external players must be
+         declared here for PackageManager.getPackageInfo() to find them.
+         Keep in sync with androidExternalPlayerSpecs in ExternalPlayerPlatform.android.kt. -->
+    <queries>
+        <package android:name="dev.anilbeesetti.nextplayer" />
+        <package android:name="com.mxtech.videoplayer.ad" />
+        <package android:name="com.mxtech.videoplayer.pro" />
+        <package android:name="org.videolan.vlc" />
+        <package android:name="org.videolan.vlc.debug" />
+        <package android:name="com.vimu.player" />
+        <package android:name="is.xyz.mpv" />
+        <package android:name="com.github.ksoichiro.mpv" />
+        <package android:name="com.jeffmony.justplayer" />
+        <package android:name="com.jeffmony.justplayer.debug" />
+        <package android:name="com.nova.video.player" />
+        <package android:name="org.xbmc.kodi" />
+        <package android:name="com.plexapp.android" />
+        <package android:name="org.jellyfin.androidtv" />
+        <package android:name="com.daedalic.jellyfin" />
+    </queries>
+
     <application
         android:name="com.nuvio.app.NuvioApplication"
         android:allowBackup="false"
