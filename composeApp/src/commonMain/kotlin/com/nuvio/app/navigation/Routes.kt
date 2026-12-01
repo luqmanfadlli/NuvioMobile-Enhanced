@@ -91,6 +91,9 @@ data class PartyRoute(
 data class DownloadsRoute(override val title: String = "") : AppRoute {
     override val preferredTabName: String
         get() = "Library"
+
+    override val hidesNavigationBar: Boolean
+        get() = true
 }
 
 @Serializable
@@ -103,7 +106,10 @@ data class DownloadsSettingsRoute(override val title: String = "") : SettingsDes
 data class DownloadShowRoute(
     val showId: String,
     override val title: String,
-) : AppRoute
+) : AppRoute {
+    override val hidesNavigationBar: Boolean
+        get() = true
+}
 
 @Serializable
 data class AddonsSettingsRoute(override val title: String = "") : SettingsDestinationRoute
