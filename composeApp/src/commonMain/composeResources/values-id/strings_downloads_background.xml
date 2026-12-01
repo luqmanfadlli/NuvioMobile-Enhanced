@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_background_mode_title">Lanjutkan unduhan di latar belakang</string>
+    <string name="downloads_background_mode_description">Unduhan berjalan dengan kecepatan penuh selama Nuvio terbuka. Saat aplikasi ditangguhkan, unduhan dilanjutkan oleh pengunduh sistem alih-alih dijeda. Unduhan tetap berhenti jika Nuvio ditutup dari daftar aplikasi terbaru.</string>
+</resources>

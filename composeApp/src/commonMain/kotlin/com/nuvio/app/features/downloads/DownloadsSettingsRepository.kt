@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object DownloadsSettingsRepository {
     private const val PREFERRED_RESOLUTION_KEY = "preferred_download_resolution"
-    private const val LEGACY_DOWNLOADS_KEY = "legacy_ios_downloads"
+    private const val BACKGROUND_DOWNLOADS_KEY = "ios_background_downloads"
     private const val SMART_ENABLED_KEY = "smart_downloads_enabled"
     private const val SMART_AUTO_DELETE_KEY = "smart_downloads_auto_delete_watched"
     private const val SMART_AUTO_NEXT_KEY = "smart_downloads_auto_download_next"
@@ -33,8 +33,8 @@ object DownloadsSettingsRepository {
     )
     val concurrencyLimits: StateFlow<Map<DownloadConcurrencyLimit, Int>> = _concurrencyLimits.asStateFlow()
 
-    private val _legacyDownloads = MutableStateFlow(false)
-    val legacyDownloads: StateFlow<Boolean> = _legacyDownloads.asStateFlow()
+    private val _backgroundDownloads = MutableStateFlow(false)
+    val backgroundDownloads: StateFlow<Boolean> = _backgroundDownloads.asStateFlow()
 
     private val _smartDownloadsPreferences = MutableStateFlow(SmartDownloadsSettings())
     val smartDownloadsPreferences: StateFlow<SmartDownloadsSettings> = _smartDownloadsPreferences.asStateFlow()
@@ -54,7 +54,7 @@ object DownloadsSettingsRepository {
             DownloadsSettingsStorage.loadInt(limit.storageKey)?.let(limit::clamp) ?: limit.defaultValue
         }
         _downloadLocationUri.value = DownloadsStorage.getDownloadLocationUri()
-        _legacyDownloads.value = DownloadsSettingsStorage.loadString(LEGACY_DOWNLOADS_KEY) == "true"
+        _backgroundDownloads.value = DownloadsSettingsStorage.loadString(BACKGROUND_DOWNLOADS_KEY) == "true"
         val autoDeleteWatched = DownloadsSettingsStorage.loadString(SMART_AUTO_DELETE_KEY) == "true"
         val autoDownloadNext = DownloadsSettingsStorage.loadString(SMART_AUTO_NEXT_KEY) == "true"
         val preferences = SmartDownloadsSettings(
@@ -131,11 +131,11 @@ object DownloadsSettingsRepository {
         DownloadsSettingsStorage.saveShowDownloadButton(enabled)
     }
 
-    fun setLegacyDownloads(enabled: Boolean) {
+    fun setBackgroundDownloads(enabled: Boolean) {
         ensureLoaded()
-        if (_legacyDownloads.value == enabled) return
-        _legacyDownloads.value = enabled
-        DownloadsSettingsStorage.saveString(LEGACY_DOWNLOADS_KEY, enabled.toString())
+        if (_backgroundDownloads.value == enabled) return
+        _backgroundDownloads.value = enabled
+        DownloadsSettingsStorage.saveString(BACKGROUND_DOWNLOADS_KEY, enabled.toString())
     }
 
     fun setPreferredResolution(resolution: DownloadPreferredResolution) {
