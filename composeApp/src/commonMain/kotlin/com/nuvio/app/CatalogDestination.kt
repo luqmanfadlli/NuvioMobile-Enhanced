@@ -40,7 +40,10 @@ internal object CatalogLaunchStore {
 internal fun NuvioNavigator.openPreview(meta: MetaPreview) {
     val collection = ServerCatalog.collectionTarget(meta)
     if (collection == null) {
-        navigate(DetailRoute(type = meta.type, id = meta.id, title = meta.name))
+        // A quick double tap must not open the same title twice.
+        navigate(DetailRoute(type = meta.type, id = meta.id, title = meta.name)) {
+            launchSingleTop = true
+        }
         return
     }
     val subtitle = ServerCatalog.sourceLabel(collection)
