@@ -1,0 +1,69 @@
+name: Build Unsigned Release APK
+run-name: Build Unsigned Release APK - ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Build target
+        required: true
+        type: choice
+        options:
+          - full
+          - minified
+        default: full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unsigned-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Build Android Unsigned Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Create minimal local.properties (no signing)
+        run: |
+          touch local.properties
+          echo "sdk.dir=/opt/android-sdk" >> local.properties
+
+      - name: Set up Rust
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
+          cargo install cargo-ndk --locked
+
+      - name: Build unsigned release APK
+        run: |
+          ./gradlew :androidApp:assemble${{ github.event.inputs.target }}Release \
+            -Pnuvio.android.distribution=full \
+            -Pnuvio.ios.distribution=appstore \
+            -Pandroid.injected.signing.store.file= \
+            -Pandroid.injected.signing.store.password= \
+            -Pandroid.injected.signing.key.alias= \
+            -Pandroid.injected.signing.key.password= \
+            --stacktrace
+
+      - name: Upload unsigned APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvio-unsigned-${{ github.event.inputs.target }}-release
+          path: androidApp/build/outputs/apk/full/release/*.apk
+          if-no-files-found: error
+          retention-days: 7
