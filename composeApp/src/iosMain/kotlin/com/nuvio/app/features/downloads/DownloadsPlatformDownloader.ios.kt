@@ -907,7 +907,7 @@ private fun startLegacyDownload(
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     onSuccess: (localFileUri: String, totalBytes: Long?) -> Unit,
     onFailure: (message: String) -> Unit,
-): DownloadsTaskHandle {
+): LegacyDownloadsTaskHandle {
     val job = SupervisorJob()
     val scope = CoroutineScope(job + Dispatchers.Default)
     val handle = LegacyDownloadsTaskHandle(request.item.id, job)
