@@ -124,6 +124,7 @@ fun DownloadsScreen(
             }
         },
         onAction = { actionId ->
+            com.nuvio.app.core.logging.InAppLogger.info("NativeToolbar", "downloads onAction=$actionId hasSettings=${onOpenSettings != null}")
             when (actionId) {
                 "folder" -> if (!DownloadsPlatformDownloader.openDownloadsDirectory()) NuvioToastController.show(openFolderFailedText)
                 "settings" -> onOpenSettings?.invoke()

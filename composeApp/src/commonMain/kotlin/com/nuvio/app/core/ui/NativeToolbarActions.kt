@@ -23,7 +23,12 @@ object NativeToolbarActions {
     fun actionsFor(owner: Any): List<NativeToolbarAction> = registrations[owner]?.actions.orEmpty()
 
     fun perform(owner: Any, actionId: String) {
-        registrations[owner]?.onAction?.invoke(actionId)
+        val registration = registrations[owner]
+        com.nuvio.app.core.logging.InAppLogger.info(
+            "NativeToolbar",
+            "perform action=$actionId owner=$owner registered=${registration != null} owners=${registrations.keys}",
+        )
+        registration?.onAction?.invoke(actionId)
     }
 
     fun addListener(listener: () -> Unit) {
@@ -33,6 +38,7 @@ object NativeToolbarActions {
     internal fun register(owner: Any, actions: List<NativeToolbarAction>, onAction: (String) -> Unit): Any {
         val registration = Registration(actions, onAction)
         registrations[owner] = registration
+        com.nuvio.app.core.logging.InAppLogger.info("NativeToolbar", "register owner=$owner actions=${actions.map { it.id }}")
         notifyListeners()
         return registration
     }
@@ -40,6 +46,7 @@ object NativeToolbarActions {
     internal fun unregister(owner: Any, token: Any) {
         if (registrations[owner] !== token) return
         registrations.remove(owner)
+        com.nuvio.app.core.logging.InAppLogger.info("NativeToolbar", "unregister owner=$owner")
         notifyListeners()
     }
 
