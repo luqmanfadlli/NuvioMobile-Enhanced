@@ -10,8 +10,8 @@ on:
         type: choice
         options:
           - full
-          - minified
-        default: minified
+          - playstore
+        default: full
 
 permissions:
   contents: read
@@ -57,15 +57,15 @@ jobs:
 
       - name: Build unsigned release APK (minified)
         run: |
-          ./gradlew :androidApp:assembleMinifiedRelease \
-            -Pnuvio.android.distribution=minified \
+          ./gradlew :androidApp:assemble${{ github.event.inputs.target }}Release \
+            -Pnuvio.android.distribution=${{ github.event.inputs.target }} \
             -Pnuvio.ios.distribution=appstore \
             --stacktrace
 
       - name: Upload unsigned APK
         uses: actions/upload-artifact@v7
         with:
-          name: nuvio-unsigned-minified-release
-          path: androidApp/build/outputs/apk/minified/release/*.apk
+          name: nuvio-unsigned-${{ github.event.inputs.target }}-release
+          path: androidApp/build/outputs/apk/${{ github.event.inputs.target }}/release/*.apk
           if-no-files-found: error
           retention-days: 7
