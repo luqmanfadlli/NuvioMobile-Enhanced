@@ -148,7 +148,12 @@ object SmartDownloadsManager {
     private data class PendingNextEpisodeRequest(
         val showKey: String,
         val triggerKey: String,
-        val completedDownload: DownloadItem,
+        val completedDownload: DownloadItem?,
+        val fallbackTitle: String,
+        val fallbackPoster: String?,
+        val fallbackBackground: String?,
+        val fallbackLogo: String?,
+        val bingeGroup: String?,
         val parentMetaId: String,
         val contentType: String,
         val currentSeason: Int,
@@ -320,20 +325,29 @@ object SmartDownloadsManager {
         durationMs: Long,
         isEnded: Boolean,
         fallbackNextEpisode: NextEpisodeInfo? = null,
+        title: String = "",
+        poster: String? = null,
+        background: String? = null,
+        logo: String? = null,
+        currentBingeGroup: String? = null,
     ) {
         val currentSettings = settings.value
         if (!currentSettings.isEnabled) return
         if (season == null || episode == null) return
-        if (!isLocalDownloadSourceUrl(sourceUrl)) return
 
-        val completedDownload = findCompletedDownloadInMemory(
-            items = DownloadsRepository.uiState.value.items,
-            sourceUrl = sourceUrl,
-            parentMetaId = parentMetaId,
-            season = season,
-            episode = episode,
-            videoId = videoId,
-        ) ?: return
+        val completedDownload = if (isLocalDownloadSourceUrl(sourceUrl)) {
+            findCompletedDownloadInMemory(
+                items = DownloadsRepository.uiState.value.items,
+                sourceUrl = sourceUrl,
+                parentMetaId = parentMetaId,
+                season = season,
+                episode = episode,
+                videoId = videoId,
+            )
+        } else {
+            null
+        }
+        if (completedDownload == null && !currentSettings.autoDownloadNext) return
 
         val reachedWatched = isSmartDownloadWatched(positionMs, durationMs, isEnded)
         val reachedAutoDownload = season > 0 && shouldTriggerSmartAutoDownload(
@@ -343,7 +357,7 @@ object SmartDownloadsManager {
             triggerPercent = currentSettings.autoDownloadTriggerPercent,
         )
 
-        if (!reachedWatched) {
+        if (!reachedWatched && completedDownload != null) {
             synchronized(lock) {
                 pendingDeletions.unmarkWatched(completedDownload.id)
             }
@@ -358,13 +372,19 @@ object SmartDownloadsManager {
         val normalizedMetaId = parentMetaId.trim()
         val profileId = ProfileRepository.activeProfileId
         val showKey = "$profileId|$normalizedMetaId"
-        val triggerKey = "${completedDownload.id}|$normalizedMetaId|$season|$episode"
+        val triggerKey = "${completedDownload?.id ?: videoId}|$normalizedMetaId|$season|$episode"
         val request = PendingNextEpisodeRequest(
             showKey = showKey,
             triggerKey = triggerKey,
             completedDownload = completedDownload,
+            fallbackTitle = completedDownload?.title ?: title,
+            fallbackPoster = completedDownload?.poster ?: poster,
+            fallbackBackground = completedDownload?.background ?: background,
+            fallbackLogo = completedDownload?.logo ?: logo,
+            bingeGroup = completedDownload?.bingeGroup
+                ?: currentBingeGroup?.trim()?.takeIf { it.isNotEmpty() },
             parentMetaId = normalizedMetaId,
-            contentType = contentType.ifBlank { completedDownload.parentMetaType },
+            contentType = contentType.ifBlank { completedDownload?.parentMetaType.orEmpty() },
             currentSeason = season,
             currentEpisode = episode,
             fallbackNextEpisode = fallbackNextEpisode,
@@ -373,7 +393,7 @@ object SmartDownloadsManager {
         val nowMs = DownloadsClock.nowEpochMs()
         val onWifi = DownloadNetworkGuard.transportState.value
         val launchTarget: Pair<Long, Job>? = synchronized(lock) {
-            if (reachedWatched && currentSettings.autoDeleteWatched) {
+            if (reachedWatched && currentSettings.autoDeleteWatched && completedDownload != null) {
                 pendingDeletions.markWatched(completedDownload.id)
             }
             if (!reachedAutoDownload || !currentSettings.autoDownloadNext ||
@@ -527,10 +547,10 @@ object SmartDownloadsManager {
                 val lookupMeta = realMeta ?: MetaDetails(
                     id = parentMetaId,
                     type = request.contentType.ifBlank { "series" },
-                    name = request.completedDownload.title,
-                    poster = request.completedDownload.poster,
-                    background = request.completedDownload.background,
-                    logo = request.completedDownload.logo,
+                    name = request.fallbackTitle,
+                    poster = request.fallbackPoster,
+                    background = request.fallbackBackground,
+                    logo = request.fallbackLogo,
                     videos = listOf(nextVideo),
                 )
                 val target = lookupMeta.batchTargetFor(nextVideo, nextSeason)
@@ -564,7 +584,7 @@ object SmartDownloadsManager {
                 }
 
                 val preferredResolution = DownloadsSettingsRepository.preferredResolution.value
-                val preferredBingeGroup = BingeGroupCacheRepository.get(parentMetaId)
+                val preferredBingeGroup = request.bingeGroup ?: BingeGroupCacheRepository.get(parentMetaId)
                 val candidates = rankSmartDownloadCandidates(
                     streams = streams,
                     preferredResolution = preferredResolution,
