@@ -1519,29 +1519,12 @@ private struct NativeToolbarReadabilityFade: View {
 }
 
 @available(iOS 16.0, *)
-final class NativeToolbarStore: ObservableObject {
-    static let shared = NativeToolbarStore()
-    @Published private(set) var version = 0
-
-    private init() {
-        NativeToolbarActions.shared.addListener { [weak self] in
-            DispatchQueue.main.async { self?.version += 1 }
-        }
-    }
-}
-
 private struct DetailDestinationView: View {
     let wrapper: RouteWrapper
-    @ObservedObject private var toolbarStore = NativeToolbarStore.shared
     let usesNativeTabBar: Bool
     let usesTabletFloatingTabBar: Bool
     @ObservedObject var coordinator: TabNavigationCoordinator
     @ObservedObject var appCoordinator: AppNavigationCoordinator
-
-    private var toolbarActions: [NativeToolbarAction] {
-        _ = toolbarStore.version
-        return NativeToolbarActions.shared.actionsFor(owner: wrapper.route)
-    }
 
     private var usesComposeNavigationHeader: Bool {
         wrapper.route is DetailRoute || wrapper.route is StreamRoute
@@ -1580,19 +1563,6 @@ private struct DetailDestinationView: View {
             if usesComposeNavigationHeader {
                 ToolbarItem(placement: .principal) {
                     Color.clear.frame(width: 1, height: 1)
-                }
-            }
-            if !toolbarActions.isEmpty {
-                ToolbarItemGroup(placement: .navigationBarTrailing) {
-                    ForEach(toolbarActions, id: \.id) { action in
-                        Button {
-                            NativeToolbarActions.shared.perform(owner: wrapper.route, actionId: action.id)
-                        } label: {
-                            Image(systemName: action.systemImage)
-                        }
-                        .tint(.primary)
-                        .accessibilityLabel(action.label)
-                    }
                 }
             }
         }
