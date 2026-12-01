@@ -15,6 +15,8 @@ object TmdbService {
     private val imdbToTmdbCache = linkedMapOf<String, String>()
     private val tmdbToImdbCache = linkedMapOf<String, String>()
     private val cacheMutex = Mutex()
+    private const val MaxSavedImdbIds = 2000
+    private var savedImdbIdsLoaded = false
 
     suspend fun ensureTmdbId(videoId: String, mediaType: String, fallbackImdbId: String? = null): String? {
         val apiKey = TmdbSettingsRepository.effectiveApiKey()
@@ -55,6 +57,7 @@ object TmdbService {
 
         val cacheKey = "$tmdbId:${normalizeMediaType(mediaType)}"
         cacheMutex.withLock {
+            loadSavedImdbIds()
             tmdbToImdbCache[cacheKey]?.let {
                 InAppLogger.debug("Metadata/TMDB", "cache hit tmdbToImdb key=$cacheKey")
                 return it
@@ -71,9 +74,33 @@ object TmdbService {
         cacheMutex.withLock {
             tmdbToImdbCache[cacheKey] = imdbId
             imdbToTmdbCache["$imdbId:${normalizeMediaType(mediaType)}"] = tmdbId.toString()
+            saveImdbIds()
         }
         InAppLogger.info("Metadata/TMDB", "tmdbToImdb tmdbId=$tmdbId type=${normalizeMediaType(mediaType)} imdb=$imdbId")
         return imdbId
+    }
+
+    /** Called with [cacheMutex] held: fills the in-memory cache with the ids saved on earlier launches. */
+    private fun loadSavedImdbIds() {
+        if (savedImdbIdsLoaded) return
+        savedImdbIdsLoaded = true
+        TmdbSettingsStorage.loadImdbIdCache()?.lineSequence()?.forEach { line ->
+            val key = line.substringBefore('=', "")
+            val imdbId = line.substringAfter('=', "")
+            if (key.isNotEmpty() && imdbId.startsWith("tt") && key !in tmdbToImdbCache) {
+                tmdbToImdbCache[key] = imdbId
+            }
+        }
+    }
+
+    /** Called with [cacheMutex] held: keeps the newest ids for the next launch. */
+    private fun saveImdbIds() {
+        TmdbSettingsStorage.saveImdbIdCache(
+            tmdbToImdbCache.entries
+                .toList()
+                .takeLast(MaxSavedImdbIds)
+                .joinToString("\n") { "${it.key}=${it.value}" },
+        )
     }
 
     private suspend fun imdbToTmdb(imdbId: String, mediaType: String, apiKey: String): String? {
