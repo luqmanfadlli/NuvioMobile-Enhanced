@@ -19,150 +19,69 @@ private data class AndroidExternalPlayerSpec(
     val id: String,
     val name: String,
     val packageNames: List<String>,
-    val buildIntent: (Context, ExternalPlayerPlaybackRequest, Uri) -> Intent,
 )
 
+// List of known external players with their package names
 private val androidExternalPlayerSpecs = listOf(
     // NextPlayer (user requested)
     AndroidExternalPlayerSpec(
         id = "nextplayer",
         name = "NextPlayer",
         packageNames = listOf("dev.anilbeesetti.nextplayer"),
-        buildIntent = { context, request, uri ->
-            buildBaseIntent(context, request, uri).apply {
-                setPackage("dev.anilbeesetti.nextplayer")
-                // NextPlayer supports standard Android intent extras
-                putExtra("position", request.resumePositionMs.toInt())
-                putExtra("return_result", true)
-            }
-        },
     ),
     // MX Player (Free / Pro)
     AndroidExternalPlayerSpec(
         id = "mx_player",
         name = "MX Player",
         packageNames = listOf("com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro"),
-        buildIntent = { context, request, uri ->
-            buildBaseIntent(context, request, uri).apply {
-                // Try free first, then pro
-                packageNames.firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
-                    ?.let { setPackage(it) }
-                // MX Player specific extras
-                putExtra("position", request.resumePositionMs.toInt())
-                putExtra("return_result", true)
-            }
-        },
     ),
     // VLC
     AndroidExternalPlayerSpec(
         id = "vlc",
         name = "VLC",
         packageNames = listOf("org.videolan.vlc", "org.videolan.vlc.debug"),
-        buildIntent = { context, request, uri ->
-            buildBaseIntent(context, request, uri).apply {
-                packageNames.firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
-                    ?.let { setPackage(it) }
-                // VLC specific extras
-                putExtra("from_start", false)
-                putExtra("title", request.buildPlayerTitle(includeEpisodeTitle = true))
-                putExtra("position", request.resumePositionMs.toLong())
-                putExtra("subtitles_location", request.subtitles?.firstOrNull()?.url ?: "")
-            }
-        },
     ),
     // Vimu Player
     AndroidExternalPlayerSpec(
         id = "vimu",
         name = "Vimu Player",
         packageNames = listOf("com.vimu.player"),
-        buildIntent = { context, request, uri ->
-            buildBaseIntent(context, request, uri).apply {
-                setPackage("com.vimu.player")
-                // Vimu specific extras
-                putExtra("forcename", request.buildPlayerTitle(includeEpisodeTitle = true))
-                putExtra("startfrom", request.resumePositionMs.toInt())
-                putExtra("forceresume", true)
-                putExtra("forcedsrt", request.subtitles?.firstOrNull()?.url ?: "")
-            }
-        },
     ),
     // mpv-android
     AndroidExternalPlayerSpec(
         id = "mpv_android",
         name = "mpv-android",
         packageNames = listOf("is.xyz.mpv", "com.github.ksoichiro.mpv"),
-        buildIntent = { context, request, uri ->
-            buildBaseIntent(context, request, uri).apply {
-                packageNames.firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
-                    ?.let { setPackage(it) }
-                // mpv-android specific extras
-                putExtra("position", request.resumePositionMs.toInt())
-                putExtra("return_result", true)
-            }
-        },
     ),
     // Just Player
     AndroidExternalPlayerSpec(
         id = "just_player",
         name = "Just Player",
         packageNames = listOf("com.jeffmony.justplayer", "com.jeffmony.justplayer.debug"),
-        buildIntent = { context, request, uri ->
-            buildBaseIntent(context, request, uri).apply {
-                packageNames.firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
-                    ?.let { setPackage(it) }
-                // Just Player specific extras
-                putExtra("position", request.resumePositionMs.toInt())
-                putExtra("subtitle_uri", request.subtitles?.map { it.url }.toTypedArray())
-                putExtra("subtitle_name", request.subtitles?.map { it.name }.toTypedArray())
-            }
-        },
     ),
     // Nova Video Player
     AndroidExternalPlayerSpec(
         id = "nova",
         name = "Nova Video Player",
         packageNames = listOf("com.nova.video.player"),
-        buildIntent = { context, request, uri ->
-            buildBaseIntent(context, request, uri).apply {
-                setPackage("com.nova.video.player")
-                putExtra("position", request.resumePositionMs.toInt())
-            }
-        },
     ),
     // Kodi
     AndroidExternalPlayerSpec(
         id = "kodi",
         name = "Kodi",
         packageNames = listOf("org.xbmc.kodi"),
-        buildIntent = { context, request, uri ->
-            buildBaseIntent(context, request, uri).apply {
-                setPackage("org.xbmc.kodi")
-                putExtra("position", request.resumePositionMs.toInt())
-            }
-        },
     ),
     // Plex
     AndroidExternalPlayerSpec(
         id = "plex",
         name = "Plex",
         packageNames = listOf("com.plexapp.android"),
-        buildIntent = { context, request, uri ->
-            buildBaseIntent(context, request, uri).apply {
-                setPackage("com.plexapp.android")
-            }
-        },
     ),
     // Jellyfin
     AndroidExternalPlayerSpec(
         id = "jellyfin",
         name = "Jellyfin",
         packageNames = listOf("org.jellyfin.androidtv", "com.daedalic.jellyfin"),
-        buildIntent = { context, request, uri ->
-            buildBaseIntent(context, request, uri).apply {
-                packageNames.firstOrNull { context.packageManager.getLaunchIntentForPackage(it) != null }
-                    ?.let { setPackage(it) }
-            }
-        },
     ),
 )
 
@@ -216,23 +135,11 @@ internal actual object ExternalPlayerPlatform {
 
         val intent = when (playerId) {
             null, AndroidSystemPlayerId -> buildGenericIntent(context, request, uri)
-            else -> {
-                val spec = androidExternalPlayerSpecs.firstOrNull { it.id == playerId }
-                    ?: return ExternalPlayerOpenResult.NotConfigured
-                // Verify the player is actually installed
-                val installedPackage = spec.packageNames.firstOrNull { pkg ->
-                    try {
-                        context.packageManager.getPackageInfo(pkg, 0)
-                        true
-                    } catch (_: PackageManager.NameNotFoundException) {
-                        false
-                    }
-                }
-                if (installedPackage == null) {
-                    return ExternalPlayerOpenResult.NoPlayerAvailable
-                }
-                spec.buildIntent(context, request, uri)
-            }
+            else -> buildPlayerSpecificIntent(context, request, uri, playerId)
+        }
+
+        if (intent == null) {
+            return ExternalPlayerOpenResult.NoPlayerAvailable
         }
 
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -257,25 +164,106 @@ internal actual object ExternalPlayerPlatform {
 
         val intent = when (playerId) {
             null, AndroidSystemPlayerId -> buildGenericIntent(context, request, uri)
-            else -> {
-                val spec = androidExternalPlayerSpecs.firstOrNull { it.id == playerId }
-                    ?: return ExternalPlayerIntentResult.NotConfigured
-                val installedPackage = spec.packageNames.firstOrNull { pkg ->
-                    try {
-                        context.packageManager.getPackageInfo(pkg, 0)
-                        true
-                    } catch (_: PackageManager.NameNotFoundException) {
-                        false
-                    }
-                }
-                if (installedPackage == null) {
-                    return ExternalPlayerIntentResult.Failed
-                }
-                spec.buildIntent(context, request, uri)
-            }
+            else -> buildPlayerSpecificIntent(context, request, uri, playerId)
         }
 
-        return ExternalPlayerIntentResult.Success(intent)
+        return if (intent != null) {
+            ExternalPlayerIntentResult.Success(intent)
+        } else {
+            ExternalPlayerIntentResult.Failed
+        }
+    }
+
+    private fun buildPlayerSpecificIntent(
+        context: Context,
+        request: ExternalPlayerPlaybackRequest,
+        uri: Uri,
+        playerId: String,
+    ): Intent? {
+        val spec = androidExternalPlayerSpecs.firstOrNull { it.id == playerId }
+            ?: return null
+
+        // Verify the player is actually installed
+        val installedPackage = spec.packageNames.firstOrNull { pkg ->
+            try {
+                context.packageManager.getPackageInfo(pkg, 0)
+                true
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            }
+        }
+        if (installedPackage == null) {
+            return null
+        }
+
+        return buildBaseIntent(context, request, uri).apply {
+            setPackage(installedPackage)
+            applyPlayerSpecificExtras(this, request, installedPackage)
+        }
+    }
+
+    private fun applyPlayerSpecificExtras(
+        intent: Intent,
+        request: ExternalPlayerPlaybackRequest,
+        packageName: String,
+    ) {
+        val displayTitle = request.buildPlayerTitle(includeEpisodeTitle = true)
+        val resumePos = request.resumePositionMs.toInt()
+        val resumePosLong = request.resumePositionMs.toLong()
+
+        when (packageName) {
+            "dev.anilbeesetti.nextplayer" -> {
+                // NextPlayer
+                intent.putExtra("position", resumePos)
+                intent.putExtra("return_result", true)
+            }
+            "com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro" -> {
+                // MX Player
+                intent.putExtra("position", resumePos)
+                intent.putExtra("return_result", true)
+            }
+            "org.videolan.vlc", "org.videolan.vlc.debug" -> {
+                // VLC
+                intent.putExtra("from_start", false)
+                intent.putExtra("title", displayTitle)
+                intent.putExtra("position", resumePosLong)
+                request.subtitles?.firstOrNull()?.url?.let { intent.putExtra("subtitles_location", it) }
+            }
+            "com.vimu.player" -> {
+                // Vimu Player
+                intent.putExtra("forcename", displayTitle)
+                intent.putExtra("startfrom", resumePos)
+                intent.putExtra("forceresume", true)
+                request.subtitles?.firstOrNull()?.url?.let { intent.putExtra("forcedsrt", it) }
+            }
+            "is.xyz.mpv", "com.github.ksoichiro.mpv" -> {
+                // mpv-android
+                intent.putExtra("position", resumePos)
+                intent.putExtra("return_result", true)
+            }
+            "com.jeffmony.justplayer", "com.jeffmony.justplayer.debug" -> {
+                // Just Player
+                intent.putExtra("position", resumePos)
+                request.subtitles?.let { subs ->
+                    intent.putExtra("subtitle_uri", subs.map { it.url }.toTypedArray())
+                    intent.putExtra("subtitle_name", subs.map { it.name }.toTypedArray())
+                }
+            }
+            "com.nova.video.player" -> {
+                // Nova Video Player
+                intent.putExtra("position", resumePos)
+            }
+            "org.xbmc.kodi" -> {
+                // Kodi
+                intent.putExtra("position", resumePos)
+            }
+            "com.plexapp.android" -> {
+                // Plex - no specific extras needed
+            }
+            "org.jellyfin.androidtv", "com.daedalic.jellyfin" -> {
+                // Jellyfin - no specific extras needed
+            }
+        }
     }
 
     private fun buildGenericIntent(
