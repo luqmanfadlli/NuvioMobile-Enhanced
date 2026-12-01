@@ -1,5 +1,9 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.details.findEmbeddedStreams
+import com.nuvio.app.features.streams.StreamSourceLoader
+import com.nuvio.app.features.streams.StreamAutoPlaySource
+import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.player.MiniPlayerController
 import com.nuvio.app.features.player.PlayerStreamsRepository
 import com.nuvio.app.core.logging.InAppLogger
@@ -532,13 +536,13 @@ object SmartDownloadsManager {
                 val target = lookupMeta.batchTargetFor(nextVideo, nextSeason)
                 attemptedEpisode = nextSeason to nextEpisodeNumber
                 val streams = runCatchingUnlessCancelled {
-                    PlayerStreamsRepository.awaitEpisodeStreams(
+                    loadSmartDownloadStreams(
                         type = lookupMeta.type,
                         videoId = target.streamVideoId,
                         season = target.season,
                         episode = target.episode,
                         parentMetaId = parentMetaId,
-                        timeoutMs = SMART_DOWNLOAD_SOURCE_TIMEOUT_MS,
+                        embeddedStreams = lookupMeta.findEmbeddedStreams(target.streamVideoId),
                     )
                 }.getOrElse { emptyList() }
                 if (streams.isEmpty()) return
@@ -644,6 +648,40 @@ object SmartDownloadsManager {
                 }
             }
         }
+    }
+
+    private suspend fun loadSmartDownloadStreams(
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        parentMetaId: String,
+        embeddedStreams: List<StreamItem>,
+    ): List<StreamItem> {
+        val settings = DownloadsSettingsRepository.smartDownloads.value
+        if (settings.searchesAllSources) {
+            return PlayerStreamsRepository.awaitEpisodeStreams(
+                type = type,
+                videoId = videoId,
+                season = season,
+                episode = episode,
+                parentMetaId = parentMetaId,
+                timeoutMs = SMART_DOWNLOAD_SOURCE_TIMEOUT_MS,
+            )
+        }
+        val allowAddons = settings.sourceScope != StreamAutoPlaySource.ENABLED_PLUGINS_ONLY
+        val allowPlugins = AppFeaturePolicy.pluginsEnabled &&
+            settings.sourceScope != StreamAutoPlaySource.INSTALLED_ADDONS_ONLY
+        return StreamSourceLoader.loadStreams(
+            type = type,
+            videoId = videoId,
+            season = season,
+            episode = episode,
+            embeddedStreams = embeddedStreams,
+            timeoutMs = SMART_DOWNLOAD_SOURCE_TIMEOUT_MS,
+            includeAddon = { name -> allowAddons && (settings.selectedAddons.isEmpty() || name in settings.selectedAddons) },
+            includePlugin = { name -> allowPlugins && (settings.selectedPlugins.isEmpty() || name in settings.selectedPlugins) },
+        )
     }
 
     private suspend fun notifySmartDownloadFailed(episode: Pair<Int, Int>?) {

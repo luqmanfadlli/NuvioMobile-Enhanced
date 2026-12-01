@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.streams.StreamAutoPlaySource
 import com.nuvio.app.features.player.SubtitleAddonRequest
 import com.nuvio.app.features.streams.StreamSubtitle
 import kotlinx.serialization.Serializable
@@ -63,7 +64,13 @@ data class SmartDownloadsSettings(
     val autoDeleteWatched: Boolean = false,
     val autoDownloadNext: Boolean = false,
     val autoDownloadTriggerPercent: Int = DEFAULT_TRIGGER_PERCENT,
+    val sourceScope: StreamAutoPlaySource = StreamAutoPlaySource.ALL_SOURCES,
+    val selectedAddons: Set<String> = emptySet(),
+    val selectedPlugins: Set<String> = emptySet(),
 ) {
+    val searchesAllSources: Boolean
+        get() = sourceScope == StreamAutoPlaySource.ALL_SOURCES && selectedAddons.isEmpty() && selectedPlugins.isEmpty()
+
     val isEnabled: Boolean
         get() = autoDeleteWatched || autoDownloadNext
 

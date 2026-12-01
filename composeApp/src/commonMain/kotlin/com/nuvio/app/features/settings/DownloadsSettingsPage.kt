@@ -1,5 +1,17 @@
 package com.nuvio.app.features.settings
 
+import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.enabledAddons
+import com.nuvio.app.features.plugins.PluginRepository
+import com.nuvio.app.features.streams.StreamAutoPlaySource
+import org.jetbrains.compose.resources.StringResource
+import nuvio.composeapp.generated.resources.smart_downloads_source_scope_title
+import nuvio.composeapp.generated.resources.settings_playback_allowed_addons
+import nuvio.composeapp.generated.resources.settings_playback_allowed_plugins
+import nuvio.composeapp.generated.resources.settings_playback_all_addons
+import nuvio.composeapp.generated.resources.settings_playback_all_plugins
+import nuvio.composeapp.generated.resources.settings_playback_selected_count
 import com.nuvio.app.features.downloads.SmartDownloadsSettings
 import nuvio.composeapp.generated.resources.smart_downloads_trigger_title
 import nuvio.composeapp.generated.resources.smart_downloads_trigger_option_start
@@ -57,6 +69,10 @@ internal fun LazyListScope.downloadsSettingsContent(
         var showPicker by remember { mutableStateOf(false) }
         var showResolutionDialog by remember { mutableStateOf(false) }
         var showSmartTriggerDialog by remember { mutableStateOf(false) }
+        var showSmartScopeDialog by remember { mutableStateOf(false) }
+        var showSmartAddonsDialog by remember { mutableStateOf(false) }
+        var showSmartPluginsDialog by remember { mutableStateOf(false) }
+        val pluginsEnabled = AppFeaturePolicy.pluginsEnabled
 
         SettingsSection(
             title = stringResource(Res.string.compose_settings_root_downloads_title),
@@ -87,6 +103,31 @@ internal fun LazyListScope.downloadsSettingsContent(
                             isTablet = isTablet,
                             onClick = { showSmartTriggerDialog = true },
                         )
+                        SettingsGroupDivider(isTablet = isTablet)
+                        SettingsNavigationRow(
+                            title = stringResource(Res.string.smart_downloads_source_scope_title),
+                            description = stringResource(smartDownloads.sourceScope.labelRes(pluginsEnabled)),
+                            isTablet = isTablet,
+                            onClick = { showSmartScopeDialog = true },
+                        )
+                        if (smartDownloads.sourceScope != StreamAutoPlaySource.ENABLED_PLUGINS_ONLY) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsNavigationRow(
+                                title = stringResource(Res.string.settings_playback_allowed_addons),
+                                description = smartSelectionLabel(smartDownloads.selectedAddons, Res.string.settings_playback_all_addons),
+                                isTablet = isTablet,
+                                onClick = { showSmartAddonsDialog = true },
+                            )
+                        }
+                        if (pluginsEnabled && smartDownloads.sourceScope != StreamAutoPlaySource.INSTALLED_ADDONS_ONLY) {
+                            SettingsGroupDivider(isTablet = isTablet)
+                            SettingsNavigationRow(
+                                title = stringResource(Res.string.settings_playback_allowed_plugins),
+                                description = smartSelectionLabel(smartDownloads.selectedPlugins, Res.string.settings_playback_all_plugins),
+                                isTablet = isTablet,
+                                onClick = { showSmartPluginsDialog = true },
+                            )
+                        }
                     }
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
@@ -160,6 +201,60 @@ internal fun LazyListScope.downloadsSettingsContent(
             }
         }
 
+
+        if (showSmartScopeDialog) {
+            StreamAutoPlaySourceDialog(
+                pluginsEnabled = pluginsEnabled,
+                title = stringResource(Res.string.smart_downloads_source_scope_title),
+                selectedSource = smartDownloads.sourceScope,
+                onSourceSelected = {
+                    DownloadsSettingsRepository.setSmartSourceScope(it)
+                    showSmartScopeDialog = false
+                },
+                onDismiss = { showSmartScopeDialog = false },
+            )
+        }
+
+        if (showSmartAddonsDialog) {
+            val addonUiState by AddonRepository.uiState.collectAsStateWithLifecycle()
+            val addonNames = addonUiState.addons
+                .enabledAddons()
+                .filter { addon -> addon.manifest?.resources?.any { it.name == "stream" } == true }
+                .mapNotNull { addon -> addon.displayTitle.ifBlank { addon.manifest?.name.orEmpty() }.takeIf { it.isNotBlank() } }
+                .distinct()
+                .sorted()
+            StreamAutoPlayProviderSelectionDialog(
+                title = stringResource(Res.string.settings_playback_allowed_addons),
+                allLabel = stringResource(Res.string.settings_playback_all_addons),
+                items = addonNames,
+                selectedItems = smartDownloads.selectedAddons,
+                onSelectionSaved = {
+                    DownloadsSettingsRepository.setSmartSelectedAddons(it)
+                    showSmartAddonsDialog = false
+                },
+                onDismiss = { showSmartAddonsDialog = false },
+            )
+        }
+
+        if (pluginsEnabled && showSmartPluginsDialog) {
+            val pluginUiState by PluginRepository.uiState.collectAsStateWithLifecycle()
+            val pluginNames = pluginUiState.scrapers
+                .filter { it.enabled }
+                .map { it.name }
+                .distinct()
+                .sorted()
+            StreamAutoPlayProviderSelectionDialog(
+                title = stringResource(Res.string.settings_playback_allowed_plugins),
+                allLabel = stringResource(Res.string.settings_playback_all_plugins),
+                items = pluginNames,
+                selectedItems = smartDownloads.selectedPlugins,
+                onSelectionSaved = {
+                    DownloadsSettingsRepository.setSmartSelectedPlugins(it)
+                    showSmartPluginsDialog = false
+                },
+                onDismiss = { showSmartPluginsDialog = false },
+            )
+        }
 
         if (showSmartTriggerDialog) {
             SettingsChoiceDialog(
@@ -258,4 +353,12 @@ private fun smartTriggerLabel(percent: Int): String =
         stringResource(Res.string.smart_downloads_trigger_option_start)
     } else {
         stringResource(Res.string.smart_downloads_trigger_option_percent, percent)
+    }
+
+@Composable
+private fun smartSelectionLabel(selected: Set<String>, allLabel: StringResource): String =
+    if (selected.isEmpty()) {
+        stringResource(allLabel)
+    } else {
+        stringResource(Res.string.settings_playback_selected_count, selected.size)
     }
