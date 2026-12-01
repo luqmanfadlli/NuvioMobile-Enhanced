@@ -1,9 +1,11 @@
 package com.nuvio.app.features.downloads
 
-import platform.UIKit.UIApplicationWillEnterForegroundNotification
-import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSLock
+import platform.Foundation.NSURLSessionTaskTransactionMetrics
+import platform.Foundation.NSURLSessionTaskMetrics
+import platform.UIKit.UIApplicationWillEnterForegroundNotification
+import platform.UIKit.UIApplicationDidEnterBackgroundNotification
 import platform.UIKit.UIBackgroundTaskInvalid
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -378,6 +380,15 @@ private val IosBackgroundDownloadCoordinator: IosBackgroundDownloadCoordinatorIm
 
 @OptIn(ExperimentalForeignApi::class)
 private class IosBackgroundDownloadCoordinatorImpl : NSObject(), NSURLSessionDownloadDelegateProtocol {
+
+    override fun URLSession(
+        session: NSURLSession,
+        task: NSURLSessionTask,
+        didFinishCollectingMetrics: NSURLSessionTaskMetrics,
+    ) {
+        logDownloadTransferMetrics("background", task, didFinishCollectingMetrics)
+    }
+
     private var session: NSURLSession? = null
     private val activeDownloads = mutableMapOf<String, ActiveDownload>()
     private val tasksByDownloadId = mutableMapOf<String, NSURLSessionDownloadTask>()
@@ -1013,6 +1024,15 @@ private class LegacyDownloadDelegate(
     private val tempPath: String,
     private val onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
 ) : NSObject(), NSURLSessionDataDelegateProtocol {
+
+    override fun URLSession(
+        session: NSURLSession,
+        task: NSURLSessionTask,
+        didFinishCollectingMetrics: NSURLSessionTaskMetrics,
+    ) {
+        logDownloadTransferMetrics("legacy", task, didFinishCollectingMetrics)
+    }
+
     private val completion = CompletableDeferred<LegacyDownloadResult>()
     private var result: LegacyDownloadResult? = null
     private var fileError: Throwable? = null
@@ -1239,4 +1259,24 @@ private fun parseContentRangeTotal(headerValue: String?): Long? {
     val totalPart = value.substring(slashIndex + 1).trim()
     if (totalPart == "*") return null
     return totalPart.toLongOrNull()?.takeIf { it > 0L }
+}
+
+private fun logDownloadTransferMetrics(mode: String, task: NSURLSessionTask, metrics: NSURLSessionTaskMetrics) {
+    val taskSeconds = metrics.taskInterval.duration
+    metrics.transactionMetrics.filterIsInstance<NSURLSessionTaskTransactionMetrics>().forEachIndexed { index, transaction ->
+        val start = transaction.responseStartDate?.timeIntervalSince1970
+        val end = transaction.responseEndDate?.timeIntervalSince1970
+        val bodySeconds = if (start != null && end != null) end - start else null
+        val bodyBytes = transaction.countOfResponseBodyBytesReceived
+        val kbPerSecond = if (bodySeconds != null && bodySeconds > 0.0) (bodyBytes / 1024.0 / bodySeconds).toLong() else null
+        InAppLogger.info(
+            "Downloads/Metrics",
+            "mode=$mode task=${task.taskIdentifier} tx=$index protocol=${transaction.networkProtocolName ?: "?"} " +
+                "reused=${transaction.reusedConnection} proxy=${transaction.proxyConnection} " +
+                "remote=${transaction.remoteAddress ?: "?"}:${transaction.remotePort ?: "?"} " +
+                "fetch=${transaction.resourceFetchType} status=${(transaction.response as? NSHTTPURLResponse)?.statusCode ?: "?"} " +
+                "bodyBytes=$bodyBytes bodySec=${bodySeconds?.let { (it * 10).toLong() / 10.0 } ?: "?"} " +
+                "kbps=${kbPerSecond ?: "?"} taskSec=${(taskSeconds * 10).toLong() / 10.0}",
+        )
+    }
 }
