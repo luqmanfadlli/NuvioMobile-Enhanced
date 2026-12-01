@@ -33,6 +33,7 @@ internal fun DownloadsDestination(
         onOpenSettings = {
             navController.navigate(DownloadsSettingsRoute(downloadsSettingsTitle))
         },
+        nativeToolbarOwner = route.takeIf { useNativeNavigation },
     )
 }
 
@@ -49,6 +50,7 @@ internal fun DownloadShowDestination(
         onOpenDetails = navController::openDownloadDetails,
         initialShowId = route.showId,
         onBackFromShow = onBack,
+        nativeToolbarOwner = route.takeIf { isIos },
     )
 }
 

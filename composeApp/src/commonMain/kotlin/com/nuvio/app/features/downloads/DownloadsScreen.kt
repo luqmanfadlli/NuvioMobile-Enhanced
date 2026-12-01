@@ -1,5 +1,7 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.ui.NativeToolbarActionsEffect
+import com.nuvio.app.core.ui.NativeToolbarAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +79,7 @@ fun DownloadsScreen(
     onNavigateToShow: ((showId: String, title: String) -> Unit)? = null,
     onBackFromShow: (() -> Unit)? = null,
     onOpenSettings: (() -> Unit)? = null,
+    nativeToolbarOwner: Any? = null,
 ) {
     val uiState by remember {
         DownloadsRepository.ensureLoaded()
@@ -108,6 +111,26 @@ fun DownloadsScreen(
     }
     val onOpenActions: (DownloadItem) -> Unit = { actionsItemId = it.id }
 
+    val openFolderLabel = stringResource(Res.string.downloads_open_directory)
+    val openFolderFailedText = stringResource(Res.string.downloads_open_directory_failed)
+    val settingsLabel = stringResource(Res.string.compose_settings_page_root)
+    val showsSettingsAction = selectedShowId == null && onOpenSettings != null
+    NativeToolbarActionsEffect(
+        owner = nativeToolbarOwner,
+        actions = buildList {
+            add(NativeToolbarAction(id = "folder", systemImage = "folder", label = openFolderLabel))
+            if (showsSettingsAction) {
+                add(NativeToolbarAction(id = "settings", systemImage = "gearshape", label = settingsLabel))
+            }
+        },
+        onAction = { actionId ->
+            when (actionId) {
+                "folder" -> if (!DownloadsPlatformDownloader.openDownloadsDirectory()) NuvioToastController.show(openFolderFailedText)
+                "settings" -> onOpenSettings?.invoke()
+            }
+        },
+    )
+
     PlatformBackHandler(enabled = selectedShowId != null && onBackFromShow == null) {
         selectedShowId = null
     }
@@ -128,6 +151,7 @@ fun DownloadsScreen(
                     }
                 },
                 actions = {
+                    if (nativeToolbarOwner != null) return@NuvioScreenHeader
                     OpenDownloadsFolderButton(tint = MaterialTheme.nuvio.colors.textPrimary)
                     if (selectedShowId == null && onOpenSettings != null) {
                         IconButton(onClick = onOpenSettings) {
