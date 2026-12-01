@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import com.nuvio.app.features.player.MiniPlayerController
+import com.nuvio.app.features.player.PlayerStreamsRepository
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
@@ -8,13 +9,11 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
-import com.nuvio.app.features.details.findEmbeddedStreams
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.BingeGroupCacheRepository
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.streams.StreamSourceLoader
 import com.nuvio.app.features.streams.StreamSourcePrefillSelector
 import com.nuvio.app.features.streams.runCatchingUnlessCancelled
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -30,6 +29,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.smart_downloads_failed_episode_toast
+import nuvio.composeapp.generated.resources.smart_downloads_failed_toast
 import nuvio.composeapp.generated.resources.smart_downloads_queued_toast
 import org.jetbrains.compose.resources.getString
 
@@ -83,12 +84,10 @@ internal class SmartNextAttemptTracker(
             SmartNextAttemptOutcome.QUEUED,
             SmartNextAttemptOutcome.ALREADY_DOWNLOADED,
             SmartNextAttemptOutcome.NO_NEXT_EPISODE,
+            SmartNextAttemptOutcome.TRANSIENT_FAILURE,
             -> {
                 terminalKeys.add(triggerKey)
                 lastFailedAtMs.remove(triggerKey)
-            }
-            SmartNextAttemptOutcome.TRANSIENT_FAILURE -> {
-                lastFailedAtMs[triggerKey] = nowMs
             }
             SmartNextAttemptOutcome.DEFERRED_OFFLINE -> {
                 lastFailedAtMs.remove(triggerKey)
@@ -424,6 +423,7 @@ object SmartDownloadsManager {
         resolutionSemaphore.withPermit {
             var outcome = SmartNextAttemptOutcome.TRANSIENT_FAILURE
             var deferForWifiReturn = false
+            var attemptedEpisode: Pair<Int, Int>? = null
             try {
                 if (!isCurrentSession(generation, request.profileId)) {
                     outcome = SmartNextAttemptOutcome.DEFERRED_OFFLINE
@@ -530,13 +530,14 @@ object SmartDownloadsManager {
                     videos = listOf(nextVideo),
                 )
                 val target = lookupMeta.batchTargetFor(nextVideo, nextSeason)
+                attemptedEpisode = nextSeason to nextEpisodeNumber
                 val streams = runCatchingUnlessCancelled {
-                    StreamSourceLoader.loadStreams(
+                    PlayerStreamsRepository.awaitEpisodeStreams(
                         type = lookupMeta.type,
                         videoId = target.streamVideoId,
                         season = target.season,
                         episode = target.episode,
-                        embeddedStreams = lookupMeta.findEmbeddedStreams(target.streamVideoId),
+                        parentMetaId = parentMetaId,
                         timeoutMs = SMART_DOWNLOAD_SOURCE_TIMEOUT_MS,
                     )
                 }.getOrElse { emptyList() }
@@ -627,6 +628,9 @@ object SmartDownloadsManager {
                 outcome = enqueueOutcome
             } finally {
                 val nowMs = DownloadsClock.nowEpochMs()
+                if (outcome == SmartNextAttemptOutcome.TRANSIENT_FAILURE && isCurrentSession(generation, request.profileId)) {
+                    notifySmartDownloadFailed(attemptedEpisode)
+                }
                 synchronized(lock) {
                     if (generation == sessionGeneration) {
                         nextAttemptTracker.finish(request.triggerKey, outcome, nowMs)
@@ -640,6 +644,18 @@ object SmartDownloadsManager {
                 }
             }
         }
+    }
+
+    private suspend fun notifySmartDownloadFailed(episode: Pair<Int, Int>?) {
+        val message = runCatching {
+            if (episode != null) {
+                getString(Res.string.smart_downloads_failed_episode_toast, episode.first, episode.second)
+            } else {
+                getString(Res.string.smart_downloads_failed_toast)
+            }
+        }.getOrNull() ?: return
+        InAppLogger.warn("Downloads/Smart", message)
+        withContext(Dispatchers.Main.immediate) { NuvioToastController.show(message, durationMillis = 4000L) }
     }
 
     private fun isCurrentSession(generation: Long, profileId: Int): Boolean =
