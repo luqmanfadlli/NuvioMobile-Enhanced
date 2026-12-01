@@ -117,6 +117,7 @@ interface NuvioPlayerBridge {
     fun setKeyboardShortcutHandler(handler: ((String) -> Unit)?)
     fun getProperty(name: String): String
     fun destroy()
+    fun releaseForExit()
 }
 
 fun interface SubtitleTextHandler {

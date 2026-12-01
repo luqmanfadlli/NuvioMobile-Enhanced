@@ -14,6 +14,7 @@ interface PlayerEngineController {
     fun isPictureInPictureSupported(): Boolean = false
     fun startPictureInPicture() {}
     fun setVideoZoom(scale: Float) {}
+    fun releaseForExit() {}
     fun showCastDialog() {}
     fun setPlaybackSpeed(speed: Float)
     fun networkSpeedBytesPerSecond(): Long? = null

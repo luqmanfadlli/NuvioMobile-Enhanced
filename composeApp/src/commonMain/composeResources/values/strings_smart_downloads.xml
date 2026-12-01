@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smart_downloads_title">Smart Downloads</string>
+    <string name="smart_downloads_auto_delete_title">Auto-delete watched episodes</string>
+    <string name="smart_downloads_auto_delete_settings_title">Smart Downloads: Auto-delete watched</string>
+    <string name="smart_downloads_auto_delete_description">Delete downloaded episodes after you finish watching them and leave the player.</string>
+    <string name="smart_downloads_auto_next_title">Auto-download next episode</string>
+    <string name="smart_downloads_auto_next_settings_title">Smart Downloads: Auto-download next episode</string>
+    <string name="smart_downloads_auto_next_description">Automatically queue the next episode on Wi-Fi while watching a downloaded episode.</string>
+    <string name="smart_downloads_trigger_title">Auto-download next at</string>
+    <string name="smart_downloads_trigger_description">Start downloading the next episode once playback reaches this point.</string>
+    <string name="smart_downloads_trigger_option_start">Start (5%)</string>
+    <string name="smart_downloads_trigger_option_percent">%1$d%%</string>
+    <string name="smart_downloads_queued_toast">Smart Downloads: queued S%1$dE%2$d</string>
+</resources>
