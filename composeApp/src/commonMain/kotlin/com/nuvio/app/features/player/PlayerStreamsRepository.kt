@@ -1,5 +1,9 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.streams.StreamItem
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.first
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.build.AppFeaturePolicy
@@ -122,6 +126,35 @@ object PlayerStreamsRepository {
             jobHolder = { episodeStreamsJob },
             setJob = { episodeStreamsJob = it },
         )
+    }
+
+    suspend fun awaitEpisodeStreams(
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        parentMetaId: String?,
+        timeoutMs: Long,
+    ): List<StreamItem> {
+        val requestKey = withContext(Dispatchers.Main.immediate) {
+            loadEpisodeStreams(
+                type = type,
+                videoId = videoId,
+                season = season,
+                episode = episode,
+                parentMetaId = parentMetaId,
+            )
+            episodeStreamsRequestKey
+        }
+        withTimeoutOrNull(timeoutMs) {
+            _episodeStreamsState.first { state ->
+                episodeStreamsRequestKey != requestKey ||
+                    state.emptyStateReason != null ||
+                    (state.groups.isNotEmpty() && !state.isAnyLoading)
+            }
+        }
+        if (episodeStreamsRequestKey != requestKey) return emptyList()
+        return _episodeStreamsState.value.groups.flatMap { it.streams }
     }
 
     fun stopSourcesLoading() {
