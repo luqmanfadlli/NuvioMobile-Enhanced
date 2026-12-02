@@ -142,6 +142,10 @@ private fun handlesRunningInApp(): List<HybridDownloadsTaskHandle> =
 
 fun pauseDownloadsForAppBackground() {
     if (handlesRunningInApp().isEmpty()) return
+    if (backgroundDownloadsEnabled()) {
+        handOffInAppDownloadsNow()
+        return
+    }
     if (downloadsBackgroundTaskId != UIBackgroundTaskInvalid) return
     val application = UIApplication.sharedApplication
     val taskId = application.beginBackgroundTaskWithName("NuvioDownloadsHandoff") {
@@ -153,6 +157,20 @@ fun pauseDownloadsForAppBackground() {
         return
     }
     downloadsBackgroundTaskId = taskId
+}
+
+private fun handOffInAppDownloadsNow() {
+    val application = UIApplication.sharedApplication
+    var taskId = UIBackgroundTaskInvalid
+    taskId = application.beginBackgroundTaskWithName("NuvioDownloadsHandoffNow") {
+        if (taskId != UIBackgroundTaskInvalid) application.endBackgroundTask(taskId)
+        taskId = UIBackgroundTaskInvalid
+    }
+    val handles = handlesRunningInApp()
+    InAppLogger.info("Downloads/iOS", "App entered background, handing off ${handles.size} in-app download(s)")
+    handles.forEach { it.handOffToBackgroundSession() }
+    if (taskId != UIBackgroundTaskInvalid) application.endBackgroundTask(taskId)
+    taskId = UIBackgroundTaskInvalid
 }
 
 private var appLifecycleObserversInstalled = false
