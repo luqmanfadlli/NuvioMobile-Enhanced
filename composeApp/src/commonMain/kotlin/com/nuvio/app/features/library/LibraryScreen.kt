@@ -215,14 +215,7 @@ fun LibraryScreen(
         LibraryRepository.ensureLoaded()
         LibraryRepository.uiState
     }.collectAsStateWithLifecycle()
-    val libraryPosterPattern by remember {
-        CustomPosterUrlRepository.ensureLoaded()
-        CustomPosterUrlRepository.pattern
-    }.collectAsStateWithLifecycle()
-    val libraryPosterScreens by CustomPosterUrlRepository.enabledScreens.collectAsStateWithLifecycle()
-    val effectivePosterPattern = remember(libraryPosterPattern, libraryPosterScreens) {
-        if (CustomPosterScreen.LIBRARY in libraryPosterScreens) libraryPosterPattern else ""
-    }
+    val effectivePosterPattern = rememberLibraryPosterPattern()
     val cloudUiState by CloudLibraryRepository.uiState.collectAsStateWithLifecycle()
     val cloudSettings by remember {
         DebridSettingsRepository.ensureLoaded()
@@ -246,7 +239,6 @@ fun LibraryScreen(
     val networkStatusUiState by NetworkStatusRepository.uiState.collectAsStateWithLifecycle()
     val unknownReleaseLabel = stringResource(Res.string.generic_unknown)
     var observedOfflineState by remember { mutableStateOf(false) }
-    var hydratedReleaseInfo by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val serversUiState by remember {
         ServerRepository.ensureLoaded()
         ServerRepository.uiState
@@ -309,7 +301,7 @@ fun LibraryScreen(
     val nativeRows = isNativeLibrary && displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL
     val playbackTab = if (nativeRows) NativeLibraryTab.WATCHING else nativeTab
     val (continuingByKey, latestActivity) = rememberNativeLibraryPlayback(playbackTab, uiState.items, watchedUiState)
-    val currentModeSections = remember(
+    val sourceSections = remember(
         sourceMode, uiState.sections, uiState.items, downloadsUiState.items,
         nativeTab, nativeRows, continuingByKey, latestActivity, watchedUiState.watchedKeys, fullyWatchedSeriesKeys,
     ) {
@@ -333,6 +325,12 @@ fun LibraryScreen(
         } else {
             uiState.sections
         }
+    }
+    val metadata = if (sourceMode.showsLibrarySections) {
+        rememberLibraryMetadata(sourceSections, nativeTab == NativeLibraryTab.WATCHING && !nativeRows)
+    } else emptyMap()
+    val currentModeSections = remember(sourceSections, metadata, isNativeLibrary) {
+        if (isNativeLibrary) sourceSections.withLibraryMetadata(metadata) else sourceSections
     }
     val orderListKeys = if (!sourceMode.showsLibrarySections) emptyList() else {
         if (displaySettings.layoutMode == LibraryLayoutMode.HORIZONTAL) currentModeSections.map { it.type }
@@ -400,11 +398,11 @@ fun LibraryScreen(
     }
     val hasRowFilters = verticalProjection.selectedType != null || verticalProjection.selectedGenre != null ||
         verticalProjection.selectedYear != null || (!isNativeLibrary && libraryWatchedFilter != LibraryWatchedFilter.ALL)
-    val releaseInfoFor = remember(hydratedReleaseInfo, unknownReleaseLabel) {
+    val releaseInfoFor = remember(metadata, unknownReleaseLabel) {
         { item: LibraryItem ->
             resolveReleaseInfoForDisplay(
                 stored = item.releaseInfo,
-                hydrated = hydratedReleaseInfo[item.libraryReleaseInfoKey()],
+                hydrated = metadata[item.type to item.id]?.releaseInfo,
                 fallback = unknownReleaseLabel,
             )
         }
@@ -448,48 +446,6 @@ fun LibraryScreen(
         if (!screenActive) return@ScreenActivityEffect
         scrollToTopRequests.collect {
             listState.animateScrollToItem(0)
-        }
-    }
-
-    val currentModeItems = remember(sourceMode, uiState.items, currentModeSections) {
-        if (sourceMode == LibraryViewMode.Downloaded) {
-            currentModeSections.flatMap { it.items }.distinctBy(LibraryItem::libraryReleaseInfoKey)
-        } else {
-            uiState.items
-        }
-    }
-
-    LaunchedEffect(sourceMode, currentModeItems) {
-        if (!sourceMode.showsLibrarySections) return@LaunchedEffect
-        val missingItems = currentModeItems
-            .filter { item -> item.releaseInfo.isNullOrBlank() }
-            .distinctBy(LibraryItem::libraryReleaseInfoKey)
-        if (missingItems.isEmpty()) {
-            hydratedReleaseInfo = emptyMap()
-            return@LaunchedEffect
-        }
-
-        val resolved = mutableMapOf<String, String>()
-        missingItems.chunked(4).forEach { chunk ->
-            kotlinx.coroutines.coroutineScope {
-                chunk.map { item ->
-                    async {
-                        val releaseInfo = MetaDetailsRepository.peek(item.type, item.id)
-                            ?.releaseInfo
-                            ?.trim()
-                            ?.takeIf { it.isNotBlank() }
-                            ?: runCatching { MetaDetailsRepository.fetch(item.type, item.id) }
-                                .getOrNull()
-                                ?.releaseInfo
-                                ?.trim()
-                                ?.takeIf { it.isNotBlank() }
-                        releaseInfo?.let { item.libraryReleaseInfoKey() to it }
-                    }
-                }.awaitAll().filterNotNull().forEach { (key, releaseInfo) ->
-                    resolved[key] = releaseInfo
-                }
-            }
-            hydratedReleaseInfo = resolved.toMap()
         }
     }
 
@@ -2303,7 +2259,74 @@ private fun LazyListScope.librarySections(
     }
 }
 
-private fun LibraryItem.libraryReleaseInfoKey(): String = "${type.lowercase()}:$id"
+@Composable
+internal fun rememberLibraryPosterPattern(): String {
+    val libraryPosterPattern by remember {
+        CustomPosterUrlRepository.ensureLoaded()
+        CustomPosterUrlRepository.pattern
+    }.collectAsStateWithLifecycle()
+    val libraryPosterScreens by CustomPosterUrlRepository.enabledScreens.collectAsStateWithLifecycle()
+    return if (CustomPosterScreen.LIBRARY in libraryPosterScreens) libraryPosterPattern else ""
+}
+
+@Composable
+internal fun rememberLibraryMetadata(
+    sections: List<LibrarySection>,
+    watchingTab: Boolean,
+): Map<Pair<String, String>, LibraryItem> {
+    val profile by ProfileRepository.state.collectAsStateWithLifecycle()
+    val profileId = profile.activeProfile?.let { it.userId to it.profileIndex }
+    val requests = remember(sections, watchingTab) {
+        buildMap<Pair<String, String>, Boolean> {
+            for (section in sections) {
+                val watching = watchingTab || section.type == NativeLibraryTab.WATCHING.rowKey
+                for (item in section.items) {
+                    val needsGenres = watching && item.genres.isEmpty()
+                    if (item.releaseInfo.isNullOrBlank() || needsGenres) {
+                        val key = item.type to item.id
+                        put(key, needsGenres || get(key) == true)
+                    }
+                }
+            }
+        }
+    }
+    var metadata by remember(profileId) { mutableStateOf(emptyMap<Pair<String, String>, LibraryItem>()) }
+    LaunchedEffect(profileId, requests) {
+        metadata = metadata.filterKeys { it in requests }
+        val missing = requests.filter { (key, needsGenres) ->
+            val known = metadata[key]
+            known == null || (needsGenres && known.genres.isEmpty())
+        }
+        missing.entries.chunked(4).forEach { chunk ->
+            val resolved = coroutineScope {
+                chunk.map { (key, needsGenres) ->
+                    async {
+                        loadLibraryMetadata(key.first, key.second, needsGenres)?.let { key to it }
+                    }
+                }.awaitAll().filterNotNull()
+            }
+            metadata += resolved
+        }
+    }
+    return metadata
+}
+
+private suspend fun loadLibraryMetadata(type: String, id: String, needsGenres: Boolean): LibraryItem? {
+    var cached: LibraryItem? = null
+    return try {
+        cached = MetaDetailsRepository.peek(type, id)?.toLibraryItem(0L)
+        if (cached != null && !cached.releaseInfo.isNullOrBlank() && (!needsGenres || cached.genres.isNotEmpty())) {
+            cached
+        } else {
+            val fetched = MetaDetailsRepository.fetch(type, id, useCache = cached == null)?.toLibraryItem(0L) ?: return cached
+            cached?.withMissingMetadata(fetched) ?: fetched
+        }
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        cached
+    }
+}
 
 @Composable
 private fun LibraryCalendarLoadingState() {
