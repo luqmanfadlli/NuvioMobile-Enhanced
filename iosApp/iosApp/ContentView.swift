@@ -239,6 +239,7 @@ final class RootComposeViewController: UIViewController {
         refreshImmersiveSystemUI()
         setInteractiveContentPopGestureEnabled(false)
         removeBarBlur()
+        refreshHiddenBarEdgeSwipe()
         if let tabBarController {
             onTabBarControllerAvailable?(tabBarController)
         }
@@ -285,6 +286,31 @@ final class RootComposeViewController: UIViewController {
             controller = current.parent
         }
         SystemUI.shared.refresh()
+    }
+
+    private lazy var hiddenBarEdgeSwipe: UIScreenEdgePanGestureRecognizer = {
+        let recognizer = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(handleHiddenBarEdgeSwipe(_:)))
+        recognizer.edges = view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? .right : .left
+        return recognizer
+    }()
+
+    private func refreshHiddenBarEdgeSwipe() {
+        let enabled = !disablesInteractiveContentPopGesture &&
+            navigationController?.isNavigationBarHidden == true &&
+            (navigationController?.viewControllers.count ?? 0) > 1
+        if enabled, hiddenBarEdgeSwipe.view == nil {
+            view.addGestureRecognizer(hiddenBarEdgeSwipe)
+        }
+        hiddenBarEdgeSwipe.isEnabled = enabled
+    }
+
+    @objc private func handleHiddenBarEdgeSwipe(_ recognizer: UIScreenEdgePanGestureRecognizer) {
+        guard recognizer.state == .ended, let container = recognizer.view else { return }
+        let direction: CGFloat = recognizer.edges == .right ? -1 : 1
+        let distance = recognizer.translation(in: container).x * direction
+        let velocity = recognizer.velocity(in: container).x * direction
+        guard distance > container.bounds.width * 0.25 || velocity > 600 else { return }
+        navigationController?.popViewController(animated: true)
     }
 
     private func setInteractiveContentPopGestureEnabled(_ enabled: Bool) {
