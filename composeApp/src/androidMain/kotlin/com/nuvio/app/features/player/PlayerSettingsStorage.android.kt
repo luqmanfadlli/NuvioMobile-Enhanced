@@ -40,6 +40,7 @@ actual object PlayerSettingsStorage {
     private const val touchGesturesEnabledKey = "touch_gestures_enabled"
     private const val swipeToSeekEnabledKey = "swipe_to_seek_enabled"
     private const val playerControlGlassEnabledKey = "player_glass_effect_enabled"
+    private const val avoidDisplayCutoutKey = "player_avoid_display_cutout"
     private const val showSkipButtonsKey = "player_show_skip_buttons"
     private const val showEndTimeKey = "player_show_end_time"
     private const val seekPreviewEnabledKey = "seek_preview_enabled"
@@ -485,6 +486,16 @@ actual object PlayerSettingsStorage {
 
     actual fun savePlayerControlGlassEnabled(enabled: Boolean) {
         preferences?.edit()?.putBoolean(ProfileScopedKey.of(playerControlGlassEnabledKey), enabled)?.apply()
+    }
+
+    actual fun loadAvoidDisplayCutout(): Boolean? =
+        preferences?.let { prefs ->
+            val key = ProfileScopedKey.of(avoidDisplayCutoutKey)
+            if (prefs.contains(key)) prefs.getBoolean(key, false) else null
+        }
+
+    actual fun saveAvoidDisplayCutout(enabled: Boolean) {
+        preferences?.edit()?.putBoolean(ProfileScopedKey.of(avoidDisplayCutoutKey), enabled)?.apply()
     }
 
     actual fun loadShowSkipButtons(): Boolean? =
