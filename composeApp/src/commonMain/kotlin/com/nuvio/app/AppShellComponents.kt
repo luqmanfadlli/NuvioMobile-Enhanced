@@ -151,7 +151,7 @@ internal data class AppTabActions(
     val onPosterLongClick: ((MetaPreview) -> Unit)? = null,
     val onLibraryPosterClick: ((LibraryItem) -> Unit)? = null,
     val onLibraryCalendarEpisodeClick: ((LibraryItem, Int?, Int?) -> Unit)? = null,
-    val onLibraryPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = null,
+    val onLibraryPosterLongClick: ((LibraryItem, LibrarySection, ContinueWatchingItem?) -> Unit)? = null,
     val onLibrarySectionViewAllClick: ((LibrarySection, LibrarySortOption, NativeLibraryViewAll?) -> Unit)? = null,
     val onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
     val onConnectCloudClick: (() -> Unit)? = null,
@@ -244,7 +244,6 @@ internal fun AppTabHost(
                     onPreviewLongClick = actions.onPosterLongClick,
                     onDownloadsClick = actions.onDownloadsClick,
                     onOpenDownload = actions.onOpenDownload,
-                    onContinueWatchingClick = actions.onContinueWatchingClick,
                     disintegrationRequest = state.libraryDisintegrationRequest,
                 )
             }

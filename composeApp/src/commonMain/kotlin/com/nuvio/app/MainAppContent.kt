@@ -1705,12 +1705,13 @@ internal fun MainAppContent(
                                 },
                                 onLibraryPosterClick = openLibraryItem,
                                 onLibraryCalendarEpisodeClick = openLibraryCalendarEpisode,
-                                onLibraryPosterLongClick = { item, section ->
+                                onLibraryPosterLongClick = { item, section, watchingItem ->
                                     openPosterActions(
                                         PosterActionTarget(
                                             preview = item.toMetaPreview(),
                                             libraryItem = item,
                                             libraryListKey = section.type,
+                                            continueWatchingItem = watchingItem,
                                         ),
                                     )
                                 },
@@ -1931,7 +1932,6 @@ internal fun MainAppContent(
                         route = route,
                         navController = navController,
                         onPosterLongClick = openPosterActions,
-                        onContinueWatchingClick = onContinueWatchingClick,
                     )
                 }
                 entry<HomescreenSettingsRoute> { route ->
@@ -2174,7 +2174,23 @@ internal fun MainAppContent(
                             },
                         isWatched = isWatched,
                         anchor = selectedPosterAnchor,
-                        actions = listOf(
+                        actions = (posterActionTarget.continueWatchingItem?.let { item ->
+                            buildList<PosterZoomOverlayAction> {
+                                add(PosterZoomOverlayAction(
+                                    icon = Icons.Default.DeleteOutline,
+                                    label = stringResource(Res.string.cw_action_remove),
+                                    isDestructive = true,
+                                    onSelected = { onContinueWatchingRemove(item) },
+                                ))
+                                if (item.canMarkWatched()) {
+                                    add(PosterZoomOverlayAction(
+                                        icon = Icons.Default.CheckCircleOutline,
+                                        label = stringResource(Res.string.hero_mark_watched),
+                                        onSelected = { onContinueWatchingMarkWatched(item) },
+                                    ))
+                                }
+                            }
+                        } ?: listOf(
                             PosterZoomOverlayAction(
                                 icon = if (isSaved) Icons.Default.DeleteOutline else Icons.Default.Add,
                                 label = if (isSaved) {
@@ -2309,7 +2325,7 @@ internal fun MainAppContent(
                                     }
                                 },
                             ),
-                        ) + moveActions,
+                        )) + moveActions,
                         backdrop = posterOverlayBackdrop,
                         onDismissed = {
                             selectedPosterActionTarget = null

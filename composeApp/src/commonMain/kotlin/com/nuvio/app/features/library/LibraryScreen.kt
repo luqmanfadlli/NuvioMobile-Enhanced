@@ -199,7 +199,7 @@ fun LibraryScreen(
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
     onPosterClick: ((LibraryItem) -> Unit)? = null,
     onCalendarEpisodeClick: ((LibraryItem, Int?, Int?) -> Unit)? = null,
-    onPosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = null,
+    onPosterLongClick: ((LibraryItem, LibrarySection, ContinueWatchingItem?) -> Unit)? = null,
     onSectionViewAllClick: ((LibrarySection, LibrarySortOption, NativeLibraryViewAll?) -> Unit)? = null,
     onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
     onConnectCloudClick: (() -> Unit)? = null,
@@ -209,7 +209,6 @@ fun LibraryScreen(
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
     onOpenDownload: ((DownloadItem) -> Unit)? = null,
-    onContinueWatchingClick: ((ContinueWatchingItem) -> Unit)? = null,
 ) {
     val uiState by remember {
         LibraryRepository.ensureLoaded()
@@ -623,14 +622,6 @@ fun LibraryScreen(
                 )
             }
 
-            val effectivePosterClick: ((LibraryItem) -> Unit)? = if (
-                nativeTab == NativeLibraryTab.WATCHING && onContinueWatchingClick != null
-            ) {
-                { item -> continuingByKey[libraryDisplayItemKey(item)]?.let(onContinueWatchingClick) }
-            } else {
-                onPosterClick
-            }
-
             val effectivePosterLongClick: ((LibraryItem, LibrarySection) -> Unit)? = if (sourceMode == LibraryViewMode.Downloaded) {
                 { item, _ ->
                     val matchingDownloads = downloadsUiState.items.filter {
@@ -641,7 +632,16 @@ fun LibraryScreen(
                     }
                 }
             } else {
-                onPosterLongClick
+                onPosterLongClick?.let { open ->
+                    { item, section ->
+                        val watching = if (nativeRows) {
+                            section.type == NativeLibraryTab.WATCHING.rowKey
+                        } else {
+                            nativeTab == NativeLibraryTab.WATCHING
+                        }
+                        open(item, section, if (watching) continuingByKey[libraryDisplayItemKey(item)] else null)
+                    }
+                }
             }
 
             val activeDownloadItemFor: ((LibraryItem) -> ActiveDownloadCard?)? =
@@ -858,13 +858,7 @@ fun LibraryScreen(
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 sortOption = effectiveSortOption,
                                 posterPattern = effectivePosterPattern,
-                                onPosterClick = { item, section ->
-                                    if (nativeRows && section.type == NativeLibraryTab.WATCHING.rowKey && onContinueWatchingClick != null) {
-                                        continuingByKey[libraryDisplayItemKey(item)]?.let(onContinueWatchingClick)
-                                    } else {
-                                        onPosterClick?.invoke(item)
-                                    }
-                                },
+                                onPosterClick = { item, _ -> onPosterClick?.invoke(item) },
                                 onSectionViewAllClick = onSectionViewAllClick.takeUnless {
                                     sourceMode == LibraryViewMode.Downloaded ||
                                         (isRemoteSource && hasRowFilters)
@@ -888,7 +882,7 @@ fun LibraryScreen(
                                 watchedKeys = watchedUiState.watchedKeys,
                                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                                 posterPattern = effectivePosterPattern,
-                                onPosterClick = effectivePosterClick,
+                                onPosterClick = onPosterClick,
                                 onPosterLongClick = effectivePosterLongClick,
                                 activeDownloadItemFor = activeDownloadItemFor,
                                 onActiveDownloadTogglePause = onActiveDownloadTogglePause,
