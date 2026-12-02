@@ -261,30 +261,16 @@ internal fun Modifier.playerSurfaceDragGestures(
         }
     }
 
-internal const val PINCH_ZOOM_IN_THRESHOLD = 1.15f
-internal const val PINCH_ZOOM_OUT_THRESHOLD = 0.85f
-
-internal fun resolvePinchResizeMode(
-    cumulativeZoom: Float,
-    currentMode: PlayerResizeMode,
-): PlayerResizeMode? = when {
-    cumulativeZoom >= PINCH_ZOOM_IN_THRESHOLD && currentMode != PlayerResizeMode.Zoom -> PlayerResizeMode.Zoom
-    cumulativeZoom <= PINCH_ZOOM_OUT_THRESHOLD && currentMode != PlayerResizeMode.Fit -> PlayerResizeMode.Fit
-    else -> null
-}
-
 internal fun Modifier.playerSurfacePinchGestures(
     playbackGesturesEnabled: Boolean,
     playerControlsLockedState: State<Boolean>,
     touchGesturesEnabledState: State<Boolean>,
-    onPinchZoomState: State<(zoomFactor: Float) -> Boolean>,
+    onPinchZoomState: State<(zoomFactor: Float) -> Unit>,
 ): Modifier =
     pointerInput(playbackGesturesEnabled) {
         if (!playbackGesturesEnabled) return@pointerInput
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
-            var cumulativeZoom = 1f
-            var triggered = false
             var hadMultiTouch = false
             do {
                 val event = awaitPointerEvent()
@@ -294,16 +280,7 @@ internal fun Modifier.playerSurfacePinchGestures(
                 }
                 if (multiTouch && !playerControlsLockedState.value && touchGesturesEnabledState.value) {
                     val zoom = event.calculateZoom()
-                    if (zoom.isFinite() && zoom > 0f && zoom != 1f) {
-                        cumulativeZoom = (cumulativeZoom * zoom).coerceIn(0.25f, 4.0f)
-                        if (!triggered && (cumulativeZoom >= PINCH_ZOOM_IN_THRESHOLD || cumulativeZoom <= PINCH_ZOOM_OUT_THRESHOLD)) {
-                            if (onPinchZoomState.value(cumulativeZoom)) {
-                                triggered = true
-                            } else {
-                                cumulativeZoom = 1f
-                            }
-                        }
-                    }
+                    if (zoom.isFinite() && zoom > 0f && zoom != 1f) onPinchZoomState.value(zoom)
                 }
                 if (hadMultiTouch) {
                     event.changes.forEach { it.consume() }
