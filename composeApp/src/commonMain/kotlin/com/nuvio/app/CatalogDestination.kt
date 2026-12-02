@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.catalog.CatalogScreen
 import com.nuvio.app.features.catalog.CatalogTarget
+import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.toLibraryItem
 import com.nuvio.app.features.servers.ServerCatalog
@@ -39,6 +40,8 @@ internal object CatalogLaunchStore {
 
 internal fun NuvioNavigator.openPreview(meta: MetaPreview) {
     val collection = ServerCatalog.collectionTarget(meta)
+    if (collection == null) MetaDetailsRepository.load(meta.type, meta.id)
+
     if (collection == null) {
         navigate(DetailRoute(type = meta.type, id = meta.id, title = meta.name)) {
             launchSingleTop = true
