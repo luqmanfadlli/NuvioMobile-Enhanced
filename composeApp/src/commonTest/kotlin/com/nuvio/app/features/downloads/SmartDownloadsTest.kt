@@ -192,29 +192,20 @@ class SmartDownloadsTest {
     }
 
     @Test
-    fun retryTrackerAllowsRetryAfterTransientFailureAndLocksOnTerminalOutcomes() {
-        val tracker = SmartNextAttemptTracker(retryCooldownMs = 60_000L)
+    fun attemptTrackerRunsEachEpisodeOnceAndOnlyRetriesAfterDeferral() {
+        val tracker = SmartNextAttemptTracker()
         val key = "dl1|tt123|1|1"
 
         assertTrue(tracker.tryStart(key, nowMs = 1_000L))
         assertTrue(tracker.isInFlight(key))
         assertFalse(tracker.tryStart(key, nowMs = 2_000L))
 
+        tracker.finish(key, SmartNextAttemptOutcome.DEFERRED_OFFLINE, nowMs = 3_000L)
+        assertFalse(tracker.isQueued(key))
+        assertTrue(tracker.tryStart(key, nowMs = 4_000L))
+
         tracker.finish(key, SmartNextAttemptOutcome.TRANSIENT_FAILURE, nowMs = 5_000L)
         assertFalse(tracker.isInFlight(key))
-        assertFalse(tracker.isQueued(key))
-
-        assertFalse(tracker.tryStart(key, nowMs = 10_000L, bypassCooldown = false))
-        assertTrue(tracker.tryStart(key, nowMs = 10_000L, bypassCooldown = true))
-
-        tracker.finish(key, SmartNextAttemptOutcome.DEFERRED_OFFLINE, nowMs = 12_000L)
-        assertFalse(tracker.isQueued(key))
-        assertTrue(tracker.tryStart(key, nowMs = 13_000L, bypassCooldown = false))
-
-        tracker.finish(key, SmartNextAttemptOutcome.TRANSIENT_FAILURE, nowMs = 20_000L)
-        assertTrue(tracker.tryStart(key, nowMs = 80_000L, bypassCooldown = false))
-
-        tracker.finish(key, SmartNextAttemptOutcome.QUEUED, nowMs = 85_000L)
         assertTrue(tracker.isQueued(key))
         assertFalse(tracker.tryStart(key, nowMs = 200_000L, bypassCooldown = true))
 

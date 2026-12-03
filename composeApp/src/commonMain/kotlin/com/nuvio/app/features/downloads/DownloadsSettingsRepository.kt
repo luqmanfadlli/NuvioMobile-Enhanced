@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.streams.StreamAutoPlaySource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -11,10 +12,14 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 object DownloadsSettingsRepository {
     private const val PREFERRED_RESOLUTION_KEY = "preferred_download_resolution"
-    private const val LEGACY_DOWNLOADS_KEY = "legacy_ios_downloads"
+    private const val BACKGROUND_DOWNLOADS_KEY = "ios_background_downloads"
+    private const val SMART_ENABLED_KEY = "smart_downloads_enabled"
     private const val SMART_AUTO_DELETE_KEY = "smart_downloads_auto_delete_watched"
     private const val SMART_AUTO_NEXT_KEY = "smart_downloads_auto_download_next"
     private const val SMART_AUTO_NEXT_TRIGGER_PERCENT_KEY = "smart_downloads_auto_download_trigger_percent"
+    private const val SMART_SOURCE_SCOPE_KEY = "smart_downloads_source_scope"
+    private const val SMART_SELECTED_ADDONS_KEY = "smart_downloads_selected_addons"
+    private const val SMART_SELECTED_PLUGINS_KEY = "smart_downloads_selected_plugins"
     private val _allowMobileDataDownloads = MutableStateFlow(false)
     val allowMobileDataDownloads: StateFlow<Boolean> = _allowMobileDataDownloads.asStateFlow()
 
@@ -32,8 +37,11 @@ object DownloadsSettingsRepository {
     )
     val concurrencyLimits: StateFlow<Map<DownloadConcurrencyLimit, Int>> = _concurrencyLimits.asStateFlow()
 
-    private val _legacyDownloads = MutableStateFlow(false)
-    val legacyDownloads: StateFlow<Boolean> = _legacyDownloads.asStateFlow()
+    private val _backgroundDownloads = MutableStateFlow(false)
+    val backgroundDownloads: StateFlow<Boolean> = _backgroundDownloads.asStateFlow()
+
+    private val _smartDownloadsPreferences = MutableStateFlow(SmartDownloadsSettings())
+    val smartDownloadsPreferences: StateFlow<SmartDownloadsSettings> = _smartDownloadsPreferences.asStateFlow()
 
     private val _smartDownloads = MutableStateFlow(SmartDownloadsSettings())
     val smartDownloads: StateFlow<SmartDownloadsSettings> = _smartDownloads.asStateFlow()
@@ -50,43 +58,99 @@ object DownloadsSettingsRepository {
             DownloadsSettingsStorage.loadInt(limit.storageKey)?.let(limit::clamp) ?: limit.defaultValue
         }
         _downloadLocationUri.value = DownloadsStorage.getDownloadLocationUri()
-        _legacyDownloads.value = DownloadsSettingsStorage.loadString(LEGACY_DOWNLOADS_KEY) == "true"
-        _smartDownloads.value = SmartDownloadsSettings(
-            autoDeleteWatched = DownloadsSettingsStorage.loadString(SMART_AUTO_DELETE_KEY) == "true",
-            autoDownloadNext = DownloadsSettingsStorage.loadString(SMART_AUTO_NEXT_KEY) == "true",
+        _backgroundDownloads.value = DownloadsSettingsStorage.loadString(BACKGROUND_DOWNLOADS_KEY) == "true"
+        val autoDeleteWatched = DownloadsSettingsStorage.loadString(SMART_AUTO_DELETE_KEY) == "true"
+        val autoDownloadNext = DownloadsSettingsStorage.loadString(SMART_AUTO_NEXT_KEY) == "true"
+        val preferences = SmartDownloadsSettings(
+            enabled = DownloadsSettingsStorage.loadString(SMART_ENABLED_KEY)?.let { it == "true" }
+                ?: (autoDeleteWatched || autoDownloadNext),
+            autoDeleteWatched = autoDeleteWatched,
+            autoDownloadNext = autoDownloadNext,
             autoDownloadTriggerPercent = DownloadsSettingsStorage.loadInt(SMART_AUTO_NEXT_TRIGGER_PERCENT_KEY)
                 ?.let(SmartDownloadsSettings::normalizeTriggerPercent)
                 ?: SmartDownloadsSettings.DEFAULT_TRIGGER_PERCENT,
+            sourceScope = DownloadsSettingsStorage.loadString(SMART_SOURCE_SCOPE_KEY)
+                ?.let { stored -> StreamAutoPlaySource.entries.firstOrNull { it.name == stored } }
+                ?: StreamAutoPlaySource.ALL_SOURCES,
+            selectedAddons = decodeNameSet(DownloadsSettingsStorage.loadString(SMART_SELECTED_ADDONS_KEY)),
+            selectedPlugins = decodeNameSet(DownloadsSettingsStorage.loadString(SMART_SELECTED_PLUGINS_KEY)),
         )
+        _smartDownloadsPreferences.value = preferences
+        _smartDownloads.value = preferences.effective()
+    }
+
+    private fun SmartDownloadsSettings.effective(): SmartDownloadsSettings = copy(
+        autoDeleteWatched = enabled && autoDeleteWatched,
+        autoDownloadNext = enabled && autoDownloadNext,
+    )
+
+    private fun applySmartPreferences(preferences: SmartDownloadsSettings) {
+        val previous = _smartDownloads.value
+        _smartDownloadsPreferences.value = preferences
+        val effective = preferences.effective()
+        _smartDownloads.value = effective
+        if (previous.autoDeleteWatched && !effective.autoDeleteWatched) {
+            SmartDownloadsManager.onAutoDeleteWatchedDisabled()
+        }
+        if (previous.autoDownloadNext && !effective.autoDownloadNext) {
+            SmartDownloadsManager.onAutoDownloadNextDisabled()
+        }
+    }
+
+    fun setSmartDownloadsEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (_smartDownloadsPreferences.value.enabled == enabled) return
+        DownloadsSettingsStorage.saveString(SMART_ENABLED_KEY, enabled.toString())
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(enabled = enabled))
     }
 
     fun setSmartAutoDeleteWatched(enabled: Boolean) {
         ensureLoaded()
-        if (_smartDownloads.value.autoDeleteWatched == enabled) return
-        _smartDownloads.value = _smartDownloads.value.copy(autoDeleteWatched = enabled)
+        if (_smartDownloadsPreferences.value.autoDeleteWatched == enabled) return
         DownloadsSettingsStorage.saveString(SMART_AUTO_DELETE_KEY, enabled.toString())
-        if (!enabled) {
-            SmartDownloadsManager.onAutoDeleteWatchedDisabled()
-        }
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(autoDeleteWatched = enabled))
     }
 
     fun setSmartAutoDownloadNext(enabled: Boolean) {
         ensureLoaded()
-        if (_smartDownloads.value.autoDownloadNext == enabled) return
-        _smartDownloads.value = _smartDownloads.value.copy(autoDownloadNext = enabled)
+        if (_smartDownloadsPreferences.value.autoDownloadNext == enabled) return
         DownloadsSettingsStorage.saveString(SMART_AUTO_NEXT_KEY, enabled.toString())
-        if (!enabled) {
-            SmartDownloadsManager.onAutoDownloadNextDisabled()
-        }
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(autoDownloadNext = enabled))
     }
 
     fun setSmartAutoDownloadTriggerPercent(percent: Int) {
         ensureLoaded()
         val normalized = SmartDownloadsSettings.normalizeTriggerPercent(percent)
-        if (_smartDownloads.value.autoDownloadTriggerPercent == normalized) return
-        _smartDownloads.value = _smartDownloads.value.copy(autoDownloadTriggerPercent = normalized)
+        if (_smartDownloadsPreferences.value.autoDownloadTriggerPercent == normalized) return
         DownloadsSettingsStorage.saveInt(SMART_AUTO_NEXT_TRIGGER_PERCENT_KEY, normalized)
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(autoDownloadTriggerPercent = normalized))
     }
+
+    fun setSmartSourceScope(scope: StreamAutoPlaySource) {
+        ensureLoaded()
+        if (_smartDownloadsPreferences.value.sourceScope == scope) return
+        DownloadsSettingsStorage.saveString(SMART_SOURCE_SCOPE_KEY, scope.name)
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(sourceScope = scope))
+    }
+
+    fun setSmartSelectedAddons(names: Set<String>) {
+        ensureLoaded()
+        if (_smartDownloadsPreferences.value.selectedAddons == names) return
+        DownloadsSettingsStorage.saveString(SMART_SELECTED_ADDONS_KEY, encodeNameSet(names))
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(selectedAddons = names))
+    }
+
+    fun setSmartSelectedPlugins(names: Set<String>) {
+        ensureLoaded()
+        if (_smartDownloadsPreferences.value.selectedPlugins == names) return
+        DownloadsSettingsStorage.saveString(SMART_SELECTED_PLUGINS_KEY, encodeNameSet(names))
+        applySmartPreferences(_smartDownloadsPreferences.value.copy(selectedPlugins = names))
+    }
+
+    private fun encodeNameSet(names: Set<String>): String = names.joinToString(separator = "\n")
+
+    private fun decodeNameSet(stored: String?): Set<String> =
+        stored?.split('\n')?.map(String::trim)?.filter(String::isNotEmpty)?.toSet().orEmpty()
 
     fun setAllowMobileDataDownloads(enabled: Boolean) {
         ensureLoaded()
@@ -102,11 +166,11 @@ object DownloadsSettingsRepository {
         DownloadsSettingsStorage.saveShowDownloadButton(enabled)
     }
 
-    fun setLegacyDownloads(enabled: Boolean) {
+    fun setBackgroundDownloads(enabled: Boolean) {
         ensureLoaded()
-        if (_legacyDownloads.value == enabled) return
-        _legacyDownloads.value = enabled
-        DownloadsSettingsStorage.saveString(LEGACY_DOWNLOADS_KEY, enabled.toString())
+        if (_backgroundDownloads.value == enabled) return
+        _backgroundDownloads.value = enabled
+        DownloadsSettingsStorage.saveString(BACKGROUND_DOWNLOADS_KEY, enabled.toString())
     }
 
     fun setPreferredResolution(resolution: DownloadPreferredResolution) {

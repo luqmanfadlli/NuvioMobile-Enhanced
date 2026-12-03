@@ -1519,12 +1519,75 @@ private struct NativeToolbarReadabilityFade: View {
 }
 
 @available(iOS 16.0, *)
+final class NativeToolbarStore: ObservableObject {
+    static let shared = NativeToolbarStore()
+    @Published private(set) var version = 0
+
+    private init() {
+        NativeToolbarActions.shared.addListener { [weak self] in
+            DispatchQueue.main.async { self?.version += 1 }
+        }
+    }
+}
+
+private struct NativeToolbarUIKitButton: UIViewRepresentable {
+    let systemImage: String
+    let label: String
+    let onTap: () -> Void
+
+    final class Coordinator: NSObject {
+        var onTap: () -> Void
+
+        init(onTap: @escaping () -> Void) {
+            self.onTap = onTap
+        }
+
+        @objc func handleTap() {
+            onTap()
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(onTap: onTap)
+    }
+
+    func makeUIView(context: Context) -> UIButton {
+        let button = UIButton(type: .system)
+        button.addTarget(context.coordinator, action: #selector(Coordinator.handleTap), for: .touchUpInside)
+        button.tintColor = .label
+        configure(button)
+        return button
+    }
+
+    func updateUIView(_ button: UIButton, context: Context) {
+        context.coordinator.onTap = onTap
+        configure(button)
+    }
+
+    private func configure(_ button: UIButton) {
+        let symbol = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular, scale: .large)
+        button.setImage(UIImage(systemName: systemImage, withConfiguration: symbol), for: .normal)
+        button.accessibilityLabel = label
+    }
+
+    @available(iOS 16.0, *)
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UIButton, context: Context) -> CGSize? {
+        CGSize(width: 36, height: 36)
+    }
+}
+
 private struct DetailDestinationView: View {
     let wrapper: RouteWrapper
+    @ObservedObject private var toolbarStore = NativeToolbarStore.shared
     let usesNativeTabBar: Bool
     let usesTabletFloatingTabBar: Bool
     @ObservedObject var coordinator: TabNavigationCoordinator
     @ObservedObject var appCoordinator: AppNavigationCoordinator
+
+    private var toolbarActions: [NativeToolbarAction] {
+        _ = toolbarStore.version
+        return NativeToolbarActions.shared.actionsFor(owner: wrapper.route)
+    }
 
     private var usesComposeNavigationHeader: Bool {
         wrapper.route is DetailRoute || wrapper.route is StreamRoute
@@ -1563,6 +1626,18 @@ private struct DetailDestinationView: View {
             if usesComposeNavigationHeader {
                 ToolbarItem(placement: .principal) {
                     Color.clear.frame(width: 1, height: 1)
+                }
+            }
+            if !toolbarActions.isEmpty {
+                ToolbarItemGroup(placement: .navigationBarTrailing) {
+                    ForEach(toolbarActions, id: \.id) { action in
+                        NativeToolbarUIKitButton(
+                            systemImage: action.systemImage,
+                            label: action.label
+                        ) {
+                            NativeToolbarActions.shared.perform(owner: wrapper.route, actionId: action.id)
+                        }
+                    }
                 }
             }
         }

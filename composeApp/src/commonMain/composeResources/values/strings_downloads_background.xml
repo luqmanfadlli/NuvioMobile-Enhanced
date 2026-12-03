@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_background_mode_title">Continue downloads in background</string>
+    <string name="downloads_background_mode_description">Downloads run at full speed while Nuvio is open. When the app is suspended, they continue through the system downloader instead of pausing. Downloads still stop if you swipe Nuvio away.</string>
+</resources>

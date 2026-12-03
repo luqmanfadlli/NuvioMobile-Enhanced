@@ -105,6 +105,7 @@ internal fun StreamAutoPlayModeDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 internal fun StreamAutoPlaySourceDialog(
     pluginsEnabled: Boolean,
+    title: String? = null,
     selectedSource: StreamAutoPlaySource,
     onSourceSelected: (StreamAutoPlaySource) -> Unit,
     onDismiss: () -> Unit,
@@ -145,7 +146,7 @@ internal fun StreamAutoPlaySourceDialog(
 
     DialogSurface(
         onDismissRequest = onDismiss,
-        title = stringResource(Res.string.settings_playback_source_scope),
+        title = title ?: stringResource(Res.string.settings_playback_source_scope),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),

@@ -1,6 +1,11 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.features.details.findEmbeddedStreams
+import com.nuvio.app.features.streams.StreamSourceLoader
+import com.nuvio.app.features.streams.StreamAutoPlaySource
+import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.player.MiniPlayerController
+import com.nuvio.app.features.player.PlayerStreamsRepository
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
@@ -8,13 +13,11 @@ import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
-import com.nuvio.app.features.details.findEmbeddedStreams
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.streams.BingeGroupCacheRepository
 import com.nuvio.app.features.streams.StreamItem
-import com.nuvio.app.features.streams.StreamSourceLoader
 import com.nuvio.app.features.streams.StreamSourcePrefillSelector
 import com.nuvio.app.features.streams.runCatchingUnlessCancelled
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -30,6 +33,8 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.smart_downloads_failed_episode_toast
+import nuvio.composeapp.generated.resources.smart_downloads_failed_toast
 import nuvio.composeapp.generated.resources.smart_downloads_queued_toast
 import org.jetbrains.compose.resources.getString
 
@@ -83,12 +88,10 @@ internal class SmartNextAttemptTracker(
             SmartNextAttemptOutcome.QUEUED,
             SmartNextAttemptOutcome.ALREADY_DOWNLOADED,
             SmartNextAttemptOutcome.NO_NEXT_EPISODE,
+            SmartNextAttemptOutcome.TRANSIENT_FAILURE,
             -> {
                 terminalKeys.add(triggerKey)
                 lastFailedAtMs.remove(triggerKey)
-            }
-            SmartNextAttemptOutcome.TRANSIENT_FAILURE -> {
-                lastFailedAtMs[triggerKey] = nowMs
             }
             SmartNextAttemptOutcome.DEFERRED_OFFLINE -> {
                 lastFailedAtMs.remove(triggerKey)
@@ -145,7 +148,12 @@ object SmartDownloadsManager {
     private data class PendingNextEpisodeRequest(
         val showKey: String,
         val triggerKey: String,
-        val completedDownload: DownloadItem,
+        val completedDownload: DownloadItem?,
+        val fallbackTitle: String,
+        val fallbackPoster: String?,
+        val fallbackBackground: String?,
+        val fallbackLogo: String?,
+        val bingeGroup: String?,
         val parentMetaId: String,
         val contentType: String,
         val currentSeason: Int,
@@ -317,20 +325,29 @@ object SmartDownloadsManager {
         durationMs: Long,
         isEnded: Boolean,
         fallbackNextEpisode: NextEpisodeInfo? = null,
+        title: String = "",
+        poster: String? = null,
+        background: String? = null,
+        logo: String? = null,
+        currentBingeGroup: String? = null,
     ) {
         val currentSettings = settings.value
         if (!currentSettings.isEnabled) return
         if (season == null || episode == null) return
-        if (!isLocalDownloadSourceUrl(sourceUrl)) return
 
-        val completedDownload = findCompletedDownloadInMemory(
-            items = DownloadsRepository.uiState.value.items,
-            sourceUrl = sourceUrl,
-            parentMetaId = parentMetaId,
-            season = season,
-            episode = episode,
-            videoId = videoId,
-        ) ?: return
+        val completedDownload = if (isLocalDownloadSourceUrl(sourceUrl)) {
+            findCompletedDownloadInMemory(
+                items = DownloadsRepository.uiState.value.items,
+                sourceUrl = sourceUrl,
+                parentMetaId = parentMetaId,
+                season = season,
+                episode = episode,
+                videoId = videoId,
+            )
+        } else {
+            null
+        }
+        if (completedDownload == null && !currentSettings.autoDownloadNext) return
 
         val reachedWatched = isSmartDownloadWatched(positionMs, durationMs, isEnded)
         val reachedAutoDownload = season > 0 && shouldTriggerSmartAutoDownload(
@@ -340,7 +357,7 @@ object SmartDownloadsManager {
             triggerPercent = currentSettings.autoDownloadTriggerPercent,
         )
 
-        if (!reachedWatched) {
+        if (!reachedWatched && completedDownload != null) {
             synchronized(lock) {
                 pendingDeletions.unmarkWatched(completedDownload.id)
             }
@@ -355,13 +372,19 @@ object SmartDownloadsManager {
         val normalizedMetaId = parentMetaId.trim()
         val profileId = ProfileRepository.activeProfileId
         val showKey = "$profileId|$normalizedMetaId"
-        val triggerKey = "${completedDownload.id}|$normalizedMetaId|$season|$episode"
+        val triggerKey = "${completedDownload?.id ?: videoId}|$normalizedMetaId|$season|$episode"
         val request = PendingNextEpisodeRequest(
             showKey = showKey,
             triggerKey = triggerKey,
             completedDownload = completedDownload,
+            fallbackTitle = completedDownload?.title ?: title,
+            fallbackPoster = completedDownload?.poster ?: poster,
+            fallbackBackground = completedDownload?.background ?: background,
+            fallbackLogo = completedDownload?.logo ?: logo,
+            bingeGroup = completedDownload?.bingeGroup
+                ?: currentBingeGroup?.trim()?.takeIf { it.isNotEmpty() },
             parentMetaId = normalizedMetaId,
-            contentType = contentType.ifBlank { completedDownload.parentMetaType },
+            contentType = contentType.ifBlank { completedDownload?.parentMetaType.orEmpty() },
             currentSeason = season,
             currentEpisode = episode,
             fallbackNextEpisode = fallbackNextEpisode,
@@ -370,7 +393,7 @@ object SmartDownloadsManager {
         val nowMs = DownloadsClock.nowEpochMs()
         val onWifi = DownloadNetworkGuard.transportState.value
         val launchTarget: Pair<Long, Job>? = synchronized(lock) {
-            if (reachedWatched && currentSettings.autoDeleteWatched) {
+            if (reachedWatched && currentSettings.autoDeleteWatched && completedDownload != null) {
                 pendingDeletions.markWatched(completedDownload.id)
             }
             if (!reachedAutoDownload || !currentSettings.autoDownloadNext ||
@@ -424,6 +447,7 @@ object SmartDownloadsManager {
         resolutionSemaphore.withPermit {
             var outcome = SmartNextAttemptOutcome.TRANSIENT_FAILURE
             var deferForWifiReturn = false
+            var attemptedEpisode: Pair<Int, Int>? = null
             try {
                 if (!isCurrentSession(generation, request.profileId)) {
                     outcome = SmartNextAttemptOutcome.DEFERRED_OFFLINE
@@ -523,21 +547,22 @@ object SmartDownloadsManager {
                 val lookupMeta = realMeta ?: MetaDetails(
                     id = parentMetaId,
                     type = request.contentType.ifBlank { "series" },
-                    name = request.completedDownload.title,
-                    poster = request.completedDownload.poster,
-                    background = request.completedDownload.background,
-                    logo = request.completedDownload.logo,
+                    name = request.fallbackTitle,
+                    poster = request.fallbackPoster,
+                    background = request.fallbackBackground,
+                    logo = request.fallbackLogo,
                     videos = listOf(nextVideo),
                 )
                 val target = lookupMeta.batchTargetFor(nextVideo, nextSeason)
+                attemptedEpisode = nextSeason to nextEpisodeNumber
                 val streams = runCatchingUnlessCancelled {
-                    StreamSourceLoader.loadStreams(
+                    loadSmartDownloadStreams(
                         type = lookupMeta.type,
                         videoId = target.streamVideoId,
                         season = target.season,
                         episode = target.episode,
+                        parentMetaId = parentMetaId,
                         embeddedStreams = lookupMeta.findEmbeddedStreams(target.streamVideoId),
-                        timeoutMs = SMART_DOWNLOAD_SOURCE_TIMEOUT_MS,
                     )
                 }.getOrElse { emptyList() }
                 if (streams.isEmpty()) return
@@ -559,7 +584,7 @@ object SmartDownloadsManager {
                 }
 
                 val preferredResolution = DownloadsSettingsRepository.preferredResolution.value
-                val preferredBingeGroup = BingeGroupCacheRepository.get(parentMetaId)
+                val preferredBingeGroup = request.bingeGroup ?: BingeGroupCacheRepository.get(parentMetaId)
                 val candidates = rankSmartDownloadCandidates(
                     streams = streams,
                     preferredResolution = preferredResolution,
@@ -627,6 +652,9 @@ object SmartDownloadsManager {
                 outcome = enqueueOutcome
             } finally {
                 val nowMs = DownloadsClock.nowEpochMs()
+                if (outcome == SmartNextAttemptOutcome.TRANSIENT_FAILURE && isCurrentSession(generation, request.profileId)) {
+                    notifySmartDownloadFailed(attemptedEpisode)
+                }
                 synchronized(lock) {
                     if (generation == sessionGeneration) {
                         nextAttemptTracker.finish(request.triggerKey, outcome, nowMs)
@@ -640,6 +668,52 @@ object SmartDownloadsManager {
                 }
             }
         }
+    }
+
+    private suspend fun loadSmartDownloadStreams(
+        type: String,
+        videoId: String,
+        season: Int?,
+        episode: Int?,
+        parentMetaId: String,
+        embeddedStreams: List<StreamItem>,
+    ): List<StreamItem> {
+        val settings = DownloadsSettingsRepository.smartDownloads.value
+        if (settings.searchesAllSources) {
+            return PlayerStreamsRepository.awaitEpisodeStreams(
+                type = type,
+                videoId = videoId,
+                season = season,
+                episode = episode,
+                parentMetaId = parentMetaId,
+                timeoutMs = SMART_DOWNLOAD_SOURCE_TIMEOUT_MS,
+            )
+        }
+        val allowAddons = settings.sourceScope != StreamAutoPlaySource.ENABLED_PLUGINS_ONLY
+        val allowPlugins = AppFeaturePolicy.pluginsEnabled &&
+            settings.sourceScope != StreamAutoPlaySource.INSTALLED_ADDONS_ONLY
+        return StreamSourceLoader.loadStreams(
+            type = type,
+            videoId = videoId,
+            season = season,
+            episode = episode,
+            embeddedStreams = embeddedStreams,
+            timeoutMs = SMART_DOWNLOAD_SOURCE_TIMEOUT_MS,
+            includeAddon = { name -> allowAddons && (settings.selectedAddons.isEmpty() || name in settings.selectedAddons) },
+            includePlugin = { name -> allowPlugins && (settings.selectedPlugins.isEmpty() || name in settings.selectedPlugins) },
+        )
+    }
+
+    private suspend fun notifySmartDownloadFailed(episode: Pair<Int, Int>?) {
+        val message = runCatching {
+            if (episode != null) {
+                getString(Res.string.smart_downloads_failed_episode_toast, episode.first, episode.second)
+            } else {
+                getString(Res.string.smart_downloads_failed_toast)
+            }
+        }.getOrNull() ?: return
+        InAppLogger.warn("Downloads/Smart", message)
+        withContext(Dispatchers.Main.immediate) { NuvioToastController.show(message, durationMillis = 4000L) }
     }
 
     private fun isCurrentSession(generation: Long, profileId: Int): Boolean =
