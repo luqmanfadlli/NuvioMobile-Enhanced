@@ -71,6 +71,9 @@ actual object PlayerSettingsStorage {
     private const val androidLibmpvYuv420pEnabledKey = "android_libmpv_yuv420p_enabled"
     private const val androidAnimeUpscaleEnabledKey = "android_anime_upscale_enabled"
     private const val androidAnimeLineSharpenEnabledKey = "android_anime_line_sharpen_enabled"
+    private const val animePresetIndexKey = "anime_preset_index"
+    private const val animeAllMediaKey = "anime_all_media"
+    private const val iosInterpolationAllMediaKey = "ios_interpolation_all_media"
     private const val androidPlaybackEngineKey = "android_playback_engine"
     private const val chapterTitleEnabledKey = "chapter_title_enabled"
     private const val rememberAudioDelayPerDeviceKey = "remember_audio_delay_per_device"
@@ -1074,6 +1077,57 @@ actual object PlayerSettingsStorage {
         preferences
             ?.edit()
             ?.putBoolean(ProfileScopedKey.of(androidAnimeLineSharpenEnabledKey), enabled)
+            ?.apply()
+    }
+
+    actual fun loadAnimePresetIndex(): Int? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(animePresetIndexKey)
+            if (sharedPreferences.contains(key)) {
+                sharedPreferences.getInt(key, 0)
+            } else {
+                null
+            }
+        }
+
+    actual fun saveAnimePresetIndex(index: Int) {
+        preferences
+            ?.edit()
+            ?.putInt(ProfileScopedKey.of(animePresetIndexKey), index)
+            ?.apply()
+    }
+
+    actual fun loadAnimeAllMedia(): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(animeAllMediaKey)
+            if (sharedPreferences.contains(key)) {
+                sharedPreferences.getBoolean(key, false)
+            } else {
+                null
+            }
+        }
+
+    actual fun saveAnimeAllMedia(enabled: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(ProfileScopedKey.of(animeAllMediaKey), enabled)
+            ?.apply()
+    }
+
+    actual fun loadIosInterpolationAllMedia(): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(iosInterpolationAllMediaKey)
+            if (sharedPreferences.contains(key)) {
+                sharedPreferences.getBoolean(key, false)
+            } else {
+                null
+            }
+        }
+
+    actual fun saveIosInterpolationAllMedia(enabled: Boolean) {
+        preferences
+            ?.edit()
+            ?.putBoolean(ProfileScopedKey.of(iosInterpolationAllMediaKey), enabled)
             ?.apply()
     }
 

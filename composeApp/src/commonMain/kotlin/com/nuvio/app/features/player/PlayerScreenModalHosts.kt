@@ -200,6 +200,7 @@ internal fun PlayerScreenModalHosts(
     IosVideoSettingsModal(
         visible = showVideoSettingsModal && isIos,
         settings = playerSettings,
+        animeStatus = animeEnhancementStatus,
         onSettingsChanged = onVideoSettingsChanged,
         onDismiss = onVideoSettingsModalDismissed,
     )

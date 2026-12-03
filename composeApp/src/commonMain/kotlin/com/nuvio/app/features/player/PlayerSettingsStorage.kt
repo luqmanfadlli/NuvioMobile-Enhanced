@@ -123,6 +123,12 @@ internal expect object PlayerSettingsStorage {
     fun saveAndroidLibmpvYuv420pEnabled(enabled: Boolean)
     fun saveAndroidAnimeUpscaleEnabled(enabled: Boolean)
     fun saveAndroidAnimeLineSharpenEnabled(enabled: Boolean)
+    fun loadAnimePresetIndex(): Int?
+    fun saveAnimePresetIndex(index: Int)
+    fun loadAnimeAllMedia(): Boolean?
+    fun saveAnimeAllMedia(enabled: Boolean)
+    fun loadIosInterpolationAllMedia(): Boolean?
+    fun saveIosInterpolationAllMedia(enabled: Boolean)
     fun saveAndroidExoChaptersEnabled(enabled: Boolean)
     fun saveChapterTitleEnabled(enabled: Boolean)
     fun loadRememberAudioDelayPerDevice(): Boolean?

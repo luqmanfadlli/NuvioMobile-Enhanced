@@ -38,6 +38,7 @@ internal fun PlaybackVideoSettings(
     var showIosHardwareDecoderDialog by remember { mutableStateOf(false) }
     var showIosTargetPrimariesDialog by remember { mutableStateOf(false) }
     var showIosTargetTransferDialog by remember { mutableStateOf(false) }
+    var showAnimePresetDialog by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
         if (!isIos) {
             val decoderEnabled = !settings.externalPlayerEnabled
@@ -181,6 +182,58 @@ internal fun PlaybackVideoSettings(
                     )
                 }
             }
+            val effectiveAnimePresetIndex = when {
+                settings.animePresetIndex in 1..3 -> settings.animePresetIndex
+                settings.androidAnimeUpscaleEnabled || settings.androidAnimeLineSharpenEnabled -> 1
+                else -> 0
+            }
+            SettingsSection(
+                title = stringResource(Res.string.settings_playback_section_anime_enhancement),
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    SettingsNavigationRow(
+                        title = stringResource(Res.string.player_anime_preset_title),
+                        description = stringResource(
+                            when (effectiveAnimePresetIndex) {
+                                1 -> Res.string.player_anime_preset_fast
+                                2 -> Res.string.player_anime_preset_soft
+                                3 -> Res.string.player_anime_preset_sharp
+                                else -> Res.string.player_anime_preset_off
+                            },
+                        ),
+                        isTablet = isTablet,
+                        onClick = { showAnimePresetDialog = true },
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.player_anime_scope_all_media),
+                        description = stringResource(Res.string.player_anime_scope_all_media_desc),
+                        checked = settings.animeAllMedia,
+                        enabled = !settings.externalPlayerEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setAnimeAllMedia,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.player_anime_motion_title),
+                        description = stringResource(Res.string.player_anime_motion_desc),
+                        checked = settings.iosInterpolationEnabled,
+                        enabled = !settings.externalPlayerEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setIosInterpolationEnabled,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.player_anime_scope_all_media),
+                        description = stringResource(Res.string.player_anime_motion_scope_all_media_desc),
+                        checked = settings.iosInterpolationAllMedia,
+                        enabled = !settings.externalPlayerEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setIosInterpolationAllMedia,
+                    )
+                }
+            }
         }
     }
 
@@ -192,6 +245,21 @@ internal fun PlaybackVideoSettings(
                 showDecoderPriorityDialog = false
             },
             onDismiss = { showDecoderPriorityDialog = false },
+        )
+    }
+
+    if (showAnimePresetDialog) {
+        AnimePresetDialog(
+            selectedIndex = when {
+                settings.animePresetIndex in 1..3 -> settings.animePresetIndex
+                settings.androidAnimeUpscaleEnabled || settings.androidAnimeLineSharpenEnabled -> 1
+                else -> 0
+            },
+            onPresetSelected = { index ->
+                PlayerSettingsRepository.setAnimePresetIndex(index)
+                showAnimePresetDialog = false
+            },
+            onDismiss = { showAnimePresetDialog = false },
         )
     }
 
@@ -302,3 +370,42 @@ private fun decoderPriorityRes(priority: Int): StringResource = when (priority) 
 
 @Composable
 private fun decoderPriorityLabel(priority: Int): String = stringResource(decoderPriorityRes(priority))
+
+@Composable
+private fun AnimePresetDialog(
+    selectedIndex: Int,
+    onPresetSelected: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val options = listOf(
+        0 to Res.string.player_anime_preset_off,
+        1 to Res.string.player_anime_preset_fast,
+        2 to Res.string.player_anime_preset_soft,
+        3 to Res.string.player_anime_preset_sharp,
+    )
+
+    DialogSurface(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.player_anime_preset_title),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEach { (index, labelRes) ->
+                DialogOption(
+                    text = stringResource(labelRes),
+                    selected = index == selectedIndex,
+                    onClick = { onPresetSelected(index) },
+                )
+            }
+        }
+
+        DialogButtons {
+            DialogButton(
+                text = stringResource(Res.string.action_done),
+                onClick = onDismiss,
+            )
+        }
+    }
+}

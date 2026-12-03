@@ -12,6 +12,8 @@ import ComposeApp
 final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
 
     private var playerVC: MPVPlayerViewController?
+    private var animeShaderPaths: [String] = []
+    private var motionInterpolation = false
     private var hostVC: PlayerHostViewController?
     private var experimentalSinglePrimaryPictureInPictureEnabled = false
     private var keyboardShortcutsEnabled = true
@@ -29,6 +31,8 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
         let vc = MPVPlayerViewController()
         vc.setKeyboardShortcutsEnabled(keyboardShortcutsEnabled)
         vc.setKeyboardShortcutHandler(keyboardShortcutHandler)
+        vc.setAnimeShaderPaths(animeShaderPaths)
+        vc.setMotionInterpolation(motionInterpolation)
         self.playerVC = vc
         return vc
     }
@@ -139,6 +143,16 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
         ensurePlayerViewController().configureAudioOutput(audioOutput: audioOutput)
     }
     func isNightModeSupported() -> Bool { MPVPlayerViewController.nightModeSupported }
+    func setAnimeShaderPaths(paths: [String]) {
+        animeShaderPaths = paths
+        playerVC?.setAnimeShaderPaths(paths)
+    }
+
+    func setMotionInterpolation(enabled: Bool) {
+        motionInterpolation = enabled
+        playerVC?.setMotionInterpolation(enabled)
+    }
+
     func setNightMode(enabled: Bool, filter: String, label: String) {
         ensurePlayerViewController().setNightMode(enabled, filter: (filter: filter, label: label))
     }
@@ -494,6 +508,8 @@ final class MPVPlayerViewController: UIViewController {
     private var lastAudioOutput: String?
     private var nightModeEnabled = false
     private var nightModeFilter: (filter: String, label: String)?
+    private var animeShaderPaths: [String] = []
+    private var motionInterpolation = false
     private var isNightModeFilterAttached = false
     private var lastResizeMode: Int?
     private var lastVideoZoom: Double?
@@ -918,6 +934,14 @@ final class MPVPlayerViewController: UIViewController {
         setSetupOption("subs-match-os-language", "yes")
         setSetupOption("subs-fallback", "yes")
         setSetupOption("sub-ass-override", "no")
+        if !animeShaderPaths.isEmpty {
+            setSetupOption("glsl-shaders", animeShaderPaths.joined(separator: ":"))
+        }
+        if motionInterpolation {
+            setSetupOption("interpolation", "yes")
+            setSetupOption("video-sync", "display-resample")
+            setSetupOption("tscale", "oversample")
+        }
         configureBundledSubtitleFont()
         setSetupOption("keep-open", "yes")
         setSetupOption("target-colorspace-hint", "yes")
@@ -1741,6 +1765,31 @@ final class MPVPlayerViewController: UIViewController {
         nightModeEnabled = enabled
         nightModeFilter = filter
         applyNightModeFilter()
+    }
+
+    func setAnimeShaderPaths(_ paths: [String]) {
+        animeShaderPaths = paths
+        applyAnimeShaders()
+    }
+
+    private func applyAnimeShaders() {
+        guard let mpv else { return }
+        checkError(mpv_set_property_string(mpv, "glsl-shaders", animeShaderPaths.joined(separator: ":")))
+    }
+
+    func setMotionInterpolation(_ enabled: Bool) {
+        motionInterpolation = enabled
+        applyMotionInterpolation()
+    }
+
+    private func applyMotionInterpolation() {
+        guard let mpv else { return }
+        // mpv interpolation only takes effect with display-synced playback;
+        // setting `interpolation` alone (as the video-output settings do)
+        // changes nothing, so the full trio is applied here.
+        checkError(mpv_set_property_string(mpv, "interpolation", motionInterpolation ? "yes" : "no"))
+        checkError(mpv_set_property_string(mpv, "video-sync", motionInterpolation ? "display-resample" : "audio"))
+        checkError(mpv_set_property_string(mpv, "tscale", "oversample"))
     }
 
     static let nightModeSupported: Bool = {
