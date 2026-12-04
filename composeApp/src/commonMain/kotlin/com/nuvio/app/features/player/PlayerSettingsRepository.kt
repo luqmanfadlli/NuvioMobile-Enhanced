@@ -53,6 +53,8 @@ data class PlayerSettingsUiState(
     val swipeToSeekEnabled: Boolean = true,
     /** Round/pill glass backings behind player buttons, time pills and the legacy bottom bar. */
     val playerControlGlassEnabled: Boolean = true,
+    val avoidDisplayCutout: Boolean = false,
+    val liftSubtitlesWithControls: Boolean = false,
     val showSkipButtons: Boolean = true,
     val showEndTime: Boolean = true,
     val seekPreviewEnabled: Boolean = true,
@@ -81,6 +83,8 @@ data class PlayerSettingsUiState(
     val androidLibmpvYuv420pEnabled: Boolean = false,
     val androidAnimeUpscaleEnabled: Boolean = false,
     val androidAnimeLineSharpenEnabled: Boolean = false,
+    val animePresetIndex: Int = 0,
+    val animeAllMedia: Boolean = false,
     val androidExoChaptersEnabled: Boolean = false,
     val chapterTitleEnabled: Boolean = true,
     val rememberAudioDelayPerDevice: Boolean = true,
@@ -132,6 +136,8 @@ data class PlayerSettingsUiState(
     val miniPlayerEnabled: Boolean = true,
     val privateViewingEnabled: Boolean = false,
     val useLibmpvAss: Boolean = false,
+    val stillWatchingEnabled: Boolean = false,
+    val stillWatchingEpisodeThreshold: Int = DEFAULT_STILL_WATCHING_EPISODE_THRESHOLD,
     val useLibass: Boolean = true,
     val libassRenderType: String = "CUES",
     val libassRenderScale: String = "FULL",
@@ -147,6 +153,7 @@ data class PlayerSettingsUiState(
     val iosHdrComputePeakEnabled: Boolean = true,
     val iosDebandEnabled: Boolean = false,
     val iosInterpolationEnabled: Boolean = false,
+    val iosInterpolationAllMedia: Boolean = true,
     val iosBrightness: Int = 0,
     val iosContrast: Int = 0,
     val iosSaturation: Int = 0,
@@ -194,6 +201,8 @@ object PlayerSettingsRepository {
     private var touchGesturesEnabled = true
     private var swipeToSeekEnabled = true
     private var playerControlGlassEnabled = true
+    private var avoidDisplayCutout = false
+    private var liftSubtitlesWithControls = false
     private var showSkipButtons = true
     private var showEndTime = true
     private var seekPreviewEnabled = true
@@ -222,6 +231,8 @@ object PlayerSettingsRepository {
     private var androidLibmpvYuv420pEnabled = false
     private var androidAnimeUpscaleEnabled = false
     private var androidAnimeLineSharpenEnabled = false
+    private var animePresetIndex = 0
+    private var animeAllMedia = false
     private var androidExoChaptersEnabled = false
     private var chapterTitleEnabled = true
     private var rememberAudioDelayPerDevice = true
@@ -273,6 +284,8 @@ object PlayerSettingsRepository {
     private var miniPlayerEnabled = true
     private var privateViewingEnabled = false
     private var useLibmpvAss = false
+    private var stillWatchingEnabled = false
+    private var stillWatchingEpisodeThreshold = DEFAULT_STILL_WATCHING_EPISODE_THRESHOLD
     private var useLibass = true
     private var libassRenderType = "OVERLAY_OPEN_GL"
     private var libassRenderScale = "FULL"
@@ -288,6 +301,7 @@ object PlayerSettingsRepository {
     private var iosHdrComputePeakEnabled = true
     private var iosDebandEnabled = false
     private var iosInterpolationEnabled = false
+    private var iosInterpolationAllMedia = true
     private var iosBrightness = 0
     private var iosContrast = 0
     private var iosSaturation = 0
@@ -321,6 +335,8 @@ object PlayerSettingsRepository {
         touchGesturesEnabled = true
         swipeToSeekEnabled = true
         playerControlGlassEnabled = true
+        avoidDisplayCutout = false
+        liftSubtitlesWithControls = false
         showSkipButtons = true
         showEndTime = true
         seekPreviewEnabled = true
@@ -349,6 +365,8 @@ object PlayerSettingsRepository {
         androidLibmpvYuv420pEnabled = false
         androidAnimeUpscaleEnabled = false
         androidAnimeLineSharpenEnabled = false
+        animePresetIndex = 0
+        animeAllMedia = false
         androidExoChaptersEnabled = false
         chapterTitleEnabled = true
         rememberAudioDelayPerDevice = true
@@ -400,6 +418,8 @@ object PlayerSettingsRepository {
         miniPlayerEnabled = true
         privateViewingEnabled = false
         useLibmpvAss = false
+        stillWatchingEnabled = false
+        stillWatchingEpisodeThreshold = DEFAULT_STILL_WATCHING_EPISODE_THRESHOLD
         useLibass = true
         libassRenderType = "OVERLAY_OPEN_GL"
         libassRenderScale = "FULL"
@@ -415,6 +435,7 @@ object PlayerSettingsRepository {
         iosHdrComputePeakEnabled = true
         iosDebandEnabled = false
         iosInterpolationEnabled = false
+        iosInterpolationAllMedia = true
         iosBrightness = 0
         iosContrast = 0
         iosSaturation = 0
@@ -443,6 +464,8 @@ object PlayerSettingsRepository {
         touchGesturesEnabled = PlayerSettingsStorage.loadTouchGesturesEnabled() ?: true
         swipeToSeekEnabled = PlayerSettingsStorage.loadSwipeToSeekEnabled() ?: true
         playerControlGlassEnabled = PlayerSettingsStorage.loadPlayerControlGlassEnabled() ?: true
+        avoidDisplayCutout = PlayerSettingsStorage.loadAvoidDisplayCutout() ?: false
+        liftSubtitlesWithControls = PlayerSettingsStorage.loadLiftSubtitlesWithControls() ?: false
         showSkipButtons = PlayerSettingsStorage.loadShowSkipButtons() ?: true
         showEndTime = PlayerSettingsStorage.loadShowEndTime() ?: true
         seekPreviewEnabled = PlayerSettingsStorage.loadSeekPreviewEnabled() ?: true
@@ -514,6 +537,8 @@ object PlayerSettingsRepository {
         androidLibmpvYuv420pEnabled = PlayerSettingsStorage.loadAndroidLibmpvYuv420pEnabled() ?: false
         androidAnimeUpscaleEnabled = PlayerSettingsStorage.loadAndroidAnimeUpscaleEnabled() ?: false
         androidAnimeLineSharpenEnabled = PlayerSettingsStorage.loadAndroidAnimeLineSharpenEnabled() ?: false
+        animePresetIndex = PlayerSettingsStorage.loadAnimePresetIndex() ?: 0
+        animeAllMedia = PlayerSettingsStorage.loadAnimeAllMedia() ?: false
         androidExoChaptersEnabled = PlayerSettingsStorage.loadAndroidExoChaptersEnabled() ?: false
         chapterTitleEnabled = PlayerSettingsStorage.loadChapterTitleEnabled() ?: true
         rememberAudioDelayPerDevice = PlayerSettingsStorage.loadRememberAudioDelayPerDevice() ?: true
@@ -595,6 +620,10 @@ object PlayerSettingsRepository {
         miniPlayerEnabled = PlayerSettingsStorage.loadMiniPlayerEnabled() ?: true
         privateViewingEnabled = PlayerSettingsStorage.loadPrivateViewingEnabled() ?: false
         useLibmpvAss = PlayerSettingsStorage.loadUseLibmpvAss() ?: false
+        stillWatchingEnabled = PlayerSettingsStorage.loadStillWatchingEnabled() ?: false
+        stillWatchingEpisodeThreshold = (
+            PlayerSettingsStorage.loadStillWatchingEpisodeThreshold() ?: DEFAULT_STILL_WATCHING_EPISODE_THRESHOLD
+        ).coerceIn(MIN_STILL_WATCHING_EPISODE_THRESHOLD, MAX_STILL_WATCHING_EPISODE_THRESHOLD)
         useLibass = PlayerSettingsStorage.loadUseLibass() ?: true
         libassRenderType = PlayerSettingsStorage.loadLibassRenderType() ?: "CUES"
         libassRenderScale = PlayerSettingsStorage.loadLibassRenderScale() ?: "FULL"
@@ -620,6 +649,7 @@ object PlayerSettingsRepository {
         iosHdrComputePeakEnabled = PlayerSettingsStorage.loadIosHdrComputePeakEnabled() ?: true
         iosDebandEnabled = PlayerSettingsStorage.loadIosDebandEnabled() ?: false
         iosInterpolationEnabled = PlayerSettingsStorage.loadIosInterpolationEnabled() ?: false
+        iosInterpolationAllMedia = PlayerSettingsStorage.loadIosInterpolationAllMedia() ?: true
         iosBrightness = PlayerSettingsStorage.loadIosBrightness() ?: 0
         iosContrast = PlayerSettingsStorage.loadIosContrast() ?: 0
         iosSaturation = PlayerSettingsStorage.loadIosSaturation() ?: 0
@@ -766,6 +796,22 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.savePlayerControlGlassEnabled(enabled)
     }
 
+    fun setAvoidDisplayCutout(enabled: Boolean) {
+        ensureLoaded()
+        if (avoidDisplayCutout == enabled) return
+        avoidDisplayCutout = enabled
+        publish()
+        PlayerSettingsStorage.saveAvoidDisplayCutout(enabled)
+    }
+
+    fun setLiftSubtitlesWithControls(enabled: Boolean) {
+        ensureLoaded()
+        if (liftSubtitlesWithControls == enabled) return
+        liftSubtitlesWithControls = enabled
+        publish()
+        PlayerSettingsStorage.saveLiftSubtitlesWithControls(enabled)
+    }
+
     fun setShowSkipButtons(enabled: Boolean) {
         ensureLoaded()
         if (showSkipButtons == enabled) return
@@ -878,6 +924,7 @@ object PlayerSettingsRepository {
         val normalized = normalizeLanguageCode(language) ?: SubtitleLanguageOption.NONE
         if (preferredSubtitleLanguage == normalized) return
         preferredSubtitleLanguage = normalized
+        clearShowOnlyPreferredWithoutLanguage()
         publish()
         PlayerSettingsStorage.savePreferredSubtitleLanguage(normalized)
     }
@@ -887,8 +934,16 @@ object PlayerSettingsRepository {
         val normalized = normalizeLanguageCode(language)
         if (secondaryPreferredSubtitleLanguage == normalized) return
         secondaryPreferredSubtitleLanguage = normalized
+        clearShowOnlyPreferredWithoutLanguage()
         publish()
         PlayerSettingsStorage.saveSecondaryPreferredSubtitleLanguage(normalized)
+    }
+
+    private fun clearShowOnlyPreferredWithoutLanguage() {
+        if (!subtitleStyle.showOnlyPreferredLanguages) return
+        if (hasPreferredSubtitleLanguage(preferredSubtitleLanguage, secondaryPreferredSubtitleLanguage)) return
+        subtitleStyle = subtitleStyle.copy(showOnlyPreferredLanguages = false)
+        PlayerSettingsStorage.saveSubtitleShowOnlyPreferredLanguages(false)
     }
 
     fun setSubtitleStyle(style: SubtitleStyleState) {
@@ -1022,6 +1077,23 @@ object PlayerSettingsRepository {
         androidAnimeLineSharpenEnabled = enabled
         publish()
         PlayerSettingsStorage.saveAndroidAnimeLineSharpenEnabled(enabled)
+    }
+
+    fun setAnimePresetIndex(index: Int) {
+        ensureLoaded()
+        val coerced = index.coerceIn(0, 3)
+        if (animePresetIndex == coerced) return
+        animePresetIndex = coerced
+        publish()
+        PlayerSettingsStorage.saveAnimePresetIndex(coerced)
+    }
+
+    fun setAnimeAllMedia(enabled: Boolean) {
+        ensureLoaded()
+        if (animeAllMedia == enabled) return
+        animeAllMedia = enabled
+        publish()
+        PlayerSettingsStorage.saveAnimeAllMedia(enabled)
     }
 
     fun setAndroidExoChaptersEnabled(enabled: Boolean) {
@@ -1430,6 +1502,23 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.savePrivateViewingEnabled(enabled)
     }
 
+    fun setStillWatchingEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (stillWatchingEnabled == enabled) return
+        stillWatchingEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveStillWatchingEnabled(enabled)
+    }
+
+    fun setStillWatchingEpisodeThreshold(threshold: Int) {
+        ensureLoaded()
+        val clamped = threshold.coerceIn(MIN_STILL_WATCHING_EPISODE_THRESHOLD, MAX_STILL_WATCHING_EPISODE_THRESHOLD)
+        if (stillWatchingEpisodeThreshold == clamped) return
+        stillWatchingEpisodeThreshold = clamped
+        publish()
+        PlayerSettingsStorage.saveStillWatchingEpisodeThreshold(clamped)
+    }
+
     fun setUseLibass(enabled: Boolean) {
         ensureLoaded()
         if (useLibass == enabled) return
@@ -1580,6 +1669,13 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveIosInterpolationEnabled(enabled)
     }
 
+    fun setIosInterpolationAllMedia(enabled: Boolean) {
+        ensureLoaded()
+        iosInterpolationAllMedia = enabled
+        publish()
+        PlayerSettingsStorage.saveIosInterpolationAllMedia(enabled)
+    }
+
     fun setIosBrightness(value: Int) {
         ensureLoaded()
         iosBrightness = value.coerceIn(-50, 50)
@@ -1654,6 +1750,8 @@ object PlayerSettingsRepository {
             touchGesturesEnabled = touchGesturesEnabled,
             swipeToSeekEnabled = swipeToSeekEnabled,
             playerControlGlassEnabled = playerControlGlassEnabled,
+            avoidDisplayCutout = avoidDisplayCutout,
+            liftSubtitlesWithControls = liftSubtitlesWithControls,
             showSkipButtons = showSkipButtons,
             showEndTime = showEndTime,
             seekPreviewEnabled = seekPreviewEnabled,
@@ -1686,6 +1784,8 @@ object PlayerSettingsRepository {
             androidLibmpvYuv420pEnabled = androidLibmpvYuv420pEnabled,
             androidAnimeUpscaleEnabled = androidAnimeUpscaleEnabled,
             androidAnimeLineSharpenEnabled = androidAnimeLineSharpenEnabled,
+            animePresetIndex = animePresetIndex,
+            animeAllMedia = animeAllMedia,
             androidExoChaptersEnabled = androidExoChaptersEnabled,
             chapterTitleEnabled = chapterTitleEnabled,
             rememberAudioDelayPerDevice = rememberAudioDelayPerDevice,
@@ -1736,6 +1836,8 @@ object PlayerSettingsRepository {
             preloadNextEpisodeSources = preloadNextEpisodeSources,
             miniPlayerEnabled = miniPlayerEnabled,
             privateViewingEnabled = privateViewingEnabled,
+            stillWatchingEnabled = stillWatchingEnabled,
+            stillWatchingEpisodeThreshold = stillWatchingEpisodeThreshold,
             useLibass = useLibass,
             libassRenderType = libassRenderType,
             useLibmpvAss = useLibmpvAss,
@@ -1752,6 +1854,7 @@ object PlayerSettingsRepository {
             iosHdrComputePeakEnabled = iosHdrComputePeakEnabled,
             iosDebandEnabled = iosDebandEnabled,
             iosInterpolationEnabled = iosInterpolationEnabled,
+            iosInterpolationAllMedia = iosInterpolationAllMedia,
             iosBrightness = iosBrightness,
             iosContrast = iosContrast,
             iosSaturation = iosSaturation,

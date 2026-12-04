@@ -15,6 +15,7 @@ actual object TmdbSettingsStorage {
     private const val preferencesName = "nuvio_tmdb_settings"
     private const val enabledKey = "tmdb_enabled"
     private const val apiKeyKey = "tmdb_api_key"
+    private const val imdbIdCacheKey = "tmdb_imdb_id_cache"
     private const val languageKey = "tmdb_language"
     private const val titleLanguageKey = "tmdb_title_language"
     private const val useTrailersKey = "tmdb_use_trailers"
@@ -56,6 +57,16 @@ actual object TmdbSettingsStorage {
 
     actual fun saveEnabled(enabled: Boolean) {
         saveBoolean(enabledKey, enabled)
+    }
+
+    actual fun loadImdbIdCache(): String? =
+        preferences?.getString(imdbIdCacheKey, null)
+
+    actual fun saveImdbIdCache(value: String) {
+        preferences
+            ?.edit()
+            ?.putString(imdbIdCacheKey, value)
+            ?.apply()
     }
 
     actual fun loadApiKey(): String? =

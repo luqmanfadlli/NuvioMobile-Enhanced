@@ -1001,9 +1001,9 @@ private class LegacyDownloadsTaskHandle(
 ) : DownloadsTaskHandle {
     private var task: NSURLSessionTask? = null
     private var session: NSURLSession? = null
-    private var delegate: LegacyDownloadDelegate? = null
+    private var delegate: IosDownloadDelegate? = null
 
-    fun attach(task: NSURLSessionTask, session: NSURLSession, delegate: LegacyDownloadDelegate) {
+    fun attach(task: NSURLSessionTask, session: NSURLSession, delegate: IosDownloadDelegate) {
         this.task = task
         this.session = session
         this.delegate = delegate
@@ -1029,14 +1029,14 @@ private class LegacyDownloadsTaskHandle(
     }
 }
 
-private data class LegacyDownloadResult(
+internal data class IosDownloadResult(
     val statusCode: Int,
     val contentRange: String?,
     val contentLength: Long?,
 )
 
 @OptIn(ExperimentalForeignApi::class)
-private class LegacyDownloadDelegate(
+internal class IosDownloadDelegate(
     private val attemptedRangeRequest: Boolean,
     private val resumeFromBytes: Long,
     private val tempPath: String,
@@ -1051,8 +1051,8 @@ private class LegacyDownloadDelegate(
         logDownloadTransferMetrics("legacy", task, didFinishCollectingMetrics)
     }
 
-    private val completion = CompletableDeferred<LegacyDownloadResult>()
-    private var result: LegacyDownloadResult? = null
+    private val completion = CompletableDeferred<IosDownloadResult>()
+    private var result: IosDownloadResult? = null
     private var fileError: Throwable? = null
     private var outputFile: CPointer<FILE>? = null
     private var startingBytesForResponse = 0L
@@ -1063,7 +1063,7 @@ private class LegacyDownloadDelegate(
     private val writeLock = NSLock()
     private var writingStopped = false
 
-    suspend fun awaitCompletion(): LegacyDownloadResult = completion.await()
+    suspend fun awaitCompletion(): IosDownloadResult = completion.await()
 
     fun stopWriting() {
         writeLock.lock()
@@ -1077,7 +1077,7 @@ private class LegacyDownloadDelegate(
         didReceiveResponse: NSURLResponse,
         completionHandler: (Long) -> Unit,
     ) {
-        val nextResult = didReceiveResponse.toLegacyDownloadResult()
+        val nextResult = didReceiveResponse.toIosDownloadResult()
         result = nextResult
 
         if (nextResult.statusCode in 200..299) {
@@ -1116,7 +1116,8 @@ private class LegacyDownloadDelegate(
     }
 
     private fun writeReceivedData(didReceiveData: NSData) {
-        if (fileError != null || writingStopped) return
+        val statusCode = result?.statusCode ?: return
+        if (statusCode !in 200..299 || fileError != null || writingStopped) return
 
         val file = outputFile ?: run {
             fileError = IllegalStateException(runBlocking { getString(Res.string.downloads_error_partial_file_not_open) })
@@ -1161,7 +1162,7 @@ private class LegacyDownloadDelegate(
             return
         }
 
-        completion.complete(result ?: task.response.toLegacyDownloadResult())
+        completion.complete(result ?: task.response.toIosDownloadResult())
     }
 
     private fun closeOutputFile() {
@@ -1194,9 +1195,9 @@ private class LegacyDownloadDelegate(
     }
 }
 
-private fun NSURLResponse?.toLegacyDownloadResult(): LegacyDownloadResult {
+private fun NSURLResponse?.toIosDownloadResult(): IosDownloadResult {
     val httpResponse = this as? NSHTTPURLResponse
-    return LegacyDownloadResult(
+    return IosDownloadResult(
         statusCode = httpResponse?.statusCode?.toInt() ?: 200,
         contentRange = httpResponse?.valueForHTTPHeaderField("Content-Range"),
         contentLength = httpResponse
@@ -1214,7 +1215,7 @@ private suspend fun performLegacyDownloadRequest(
     tempPath: String,
     handle: LegacyDownloadsTaskHandle,
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
-): LegacyDownloadResult {
+): IosDownloadResult {
     val nativeRequest = NSMutableURLRequest(
         uRL = NSURL(string = request.sourceUrl),
         cachePolicy = NSURLRequestReloadIgnoringLocalCacheData,
@@ -1229,7 +1230,7 @@ private suspend fun performLegacyDownloadRequest(
         nativeRequest.setValue("bytes=$rangeStart-", forHTTPHeaderField = "Range")
     }
 
-    val delegate = LegacyDownloadDelegate(
+    val delegate = IosDownloadDelegate(
         attemptedRangeRequest = rangeStart != null && rangeStart > 0L,
         resumeFromBytes = resumeFromBytes,
         tempPath = tempPath,

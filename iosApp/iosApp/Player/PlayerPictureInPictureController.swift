@@ -2,6 +2,9 @@ import AVKit
 import CoreMedia
 
 let playerSceneDidActivateNotification = Notification.Name("NuvioPlayerSceneDidActivate")
+// Consumed on the Kotlin side to keep the screen brightness scoped to the inline player.
+let playerPictureInPictureDidStartNotification = Notification.Name("NuvioPlayerPictureInPictureDidStart")
+let playerPictureInPictureDidStopNotification = Notification.Name("NuvioPlayerPictureInPictureDidStop")
 
 final class PlayerPictureInPictureController: NSObject,
     AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
@@ -349,6 +352,7 @@ final class PlayerPictureInPictureController: NSObject,
         isActive = true
         hasPresentedPictureInPicture = true
         owner?.setPictureInPicturePlaceholderVisible(true)
+        NotificationCenter.default.post(name: playerPictureInPictureDidStartNotification, object: nil)
         restoreInlineIfReady()
         let parks = parksOnStart
         parksOnStart = false
@@ -394,6 +398,7 @@ final class PlayerPictureInPictureController: NSObject,
         stopRequested = false
         shouldReturnToInline = false
         metalLayer?.nuvioPiPConsumesVideo = isBackground
+        NotificationCenter.default.post(name: playerPictureInPictureDidStopNotification, object: nil)
         if isBackground { owner?.pauseBackgroundPlayback() }
         if isParked {
             DispatchQueue.main.async {

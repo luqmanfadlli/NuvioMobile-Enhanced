@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_avoid_display_cutout">Avoid Notch and Rounded Corners</string>
+    <string name="settings_playback_avoid_display_cutout_description">Move the player controls inward so the notch, camera cutout or rounded screen corners don\'t cover them.</string>
+</resources>

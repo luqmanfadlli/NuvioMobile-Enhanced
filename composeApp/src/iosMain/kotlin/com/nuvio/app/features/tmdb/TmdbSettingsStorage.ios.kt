@@ -13,6 +13,7 @@ import platform.Foundation.NSUserDefaults
 actual object TmdbSettingsStorage {
     private const val enabledKey = "tmdb_enabled"
     private const val apiKeyKey = "tmdb_api_key"
+    private const val imdbIdCacheKey = "tmdb_imdb_id_cache"
     private const val languageKey = "tmdb_language"
     private const val titleLanguageKey = "tmdb_title_language"
     private const val useTrailersKey = "tmdb_use_trailers"
@@ -48,6 +49,13 @@ actual object TmdbSettingsStorage {
 
     actual fun saveEnabled(enabled: Boolean) {
         saveBoolean(enabledKey, enabled)
+    }
+
+    actual fun loadImdbIdCache(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(imdbIdCacheKey)
+
+    actual fun saveImdbIdCache(value: String) {
+        NSUserDefaults.standardUserDefaults.setObject(value, forKey = imdbIdCacheKey)
     }
 
     actual fun loadApiKey(): String? =

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_avoid_display_cutout">Hindari Notch dan Sudut Layar</string>
+    <string name="settings_playback_avoid_display_cutout_description">Geser kontrol player ke dalam agar tidak tertutup notch, lubang kamera, atau sudut layar yang membulat.</string>
+</resources>
