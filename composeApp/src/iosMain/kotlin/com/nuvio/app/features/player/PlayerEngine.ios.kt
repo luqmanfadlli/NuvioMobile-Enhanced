@@ -543,10 +543,11 @@ actual fun PlatformPlayerSurface(
         } else {
             playbackDrm.mpvDemuxerLavfOptions()
         }
+        val playbackSource = moveUrlCredentialsToHeader(sourceUrl, sourceHeaders)
         bridge.loadFileWithAudio(
-            videoUrl = sourceUrl,
+            videoUrl = playbackSource.url,
             audioUrl = sourceAudioUrl,
-            headersJson = encodePlaybackHeadersForBridge(sourceHeaders),
+            headersJson = encodePlaybackHeadersForBridge(playbackSource.headers),
             subtitlesJson = encodeExternalSubtitlesForBridge(externalSubtitles),
             lavfOptions = lavfOptions,
         )
