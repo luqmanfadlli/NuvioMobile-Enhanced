@@ -68,6 +68,9 @@ actual object PlayerSettingsStorage {
     private const val androidLibmpvYuv420pEnabledKey = "android_libmpv_yuv420p_enabled"
     private const val androidAnimeUpscaleEnabledKey = "android_anime_upscale_enabled"
     private const val androidAnimeLineSharpenEnabledKey = "android_anime_line_sharpen_enabled"
+    private const val animePresetIndexKey = "anime_preset_index"
+    private const val animeAllMediaKey = "anime_all_media"
+    private const val iosInterpolationAllMediaKey = "ios_interpolation_all_media"
     private const val androidPlaybackEngineKey = "android_playback_engine"
     private const val chapterTitleEnabledKey = "chapter_title_enabled"
     private const val rememberAudioDelayPerDeviceKey = "remember_audio_delay_per_device"
@@ -1468,6 +1471,25 @@ actual object PlayerSettingsStorage {
 
     actual fun saveIosInterpolationEnabled(enabled: Boolean) {
         saveBoolean(iosInterpolationEnabledKey, enabled)
+    }
+
+    actual fun loadAnimePresetIndex(): Int? = loadInt(animePresetIndexKey)
+
+    actual fun saveAnimePresetIndex(index: Int) {
+        saveInt(animePresetIndexKey, index)
+    }
+
+    actual fun loadAnimeAllMedia(): Boolean? = loadBoolean(animeAllMediaKey)
+
+    actual fun saveAnimeAllMedia(enabled: Boolean) {
+        saveBoolean(animeAllMediaKey, enabled)
+    }
+
+    actual fun loadIosInterpolationAllMedia(): Boolean? =
+        loadBoolean(iosInterpolationAllMediaKey)
+
+    actual fun saveIosInterpolationAllMedia(enabled: Boolean) {
+        saveBoolean(iosInterpolationAllMediaKey, enabled)
     }
 
     actual fun loadIosBrightness(): Int? = loadInt(iosBrightnessKey)

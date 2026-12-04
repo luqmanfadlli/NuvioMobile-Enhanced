@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.interop.UIKitViewController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -102,6 +103,42 @@ actual fun PlatformPlayerSurface(
     }
 
     bridge.setExperimentalSinglePrimaryPictureInPictureEnabled(experimentalSinglePrimaryPictureInPictureEnabled)
+
+    val latestAnimeContent = rememberUpdatedState(animeContent)
+
+    val effectiveAnimePreset = when {
+        playerSettings.animePresetIndex in 1..3 -> playerSettings.animePresetIndex
+        playerSettings.androidAnimeUpscaleEnabled || playerSettings.androidAnimeLineSharpenEnabled -> 1
+        else -> 0
+    }
+    var animeChainFlags by remember { mutableStateOf<Pair<Boolean, Boolean>?>(null) }
+    val latestAnimeChainFlags = rememberUpdatedState(animeChainFlags)
+    var surfaceSize by remember { mutableStateOf(IntSize.Zero) }
+    val latestSurfaceSize = rememberUpdatedState(surfaceSize)
+    var highResolutionSource by remember { mutableStateOf(false) }
+    val appliedAnimePreset = IosAnimeShaders.presetForSource(effectiveAnimePreset, highResolutionSource)
+
+    LaunchedEffect(
+        bridge,
+        animeContent,
+        appliedAnimePreset,
+        playerSettings.animeAllMedia,
+    ) {
+        val active = appliedAnimePreset > 0 && (animeContent || playerSettings.animeAllMedia)
+        val paths = if (active) IosAnimeShaders.shaderPaths(appliedAnimePreset) else emptyList()
+        bridge.setAnimeShaderPaths(paths)
+        animeChainFlags = if (paths.isNotEmpty()) {
+            IosAnimeShaders.chainFlags(appliedAnimePreset)
+        } else {
+            null
+        }
+    }
+
+    val motionSmoothingActive = playerSettings.iosInterpolationEnabled &&
+        (playerSettings.iosInterpolationAllMedia || animeContent)
+    LaunchedEffect(bridge, motionSmoothingActive) {
+        bridge.setMotionInterpolation(motionSmoothingActive)
+    }
 
     val controller = remember(bridge) {
         object : PlayerEngineController, PlayerSystemControlSource {
@@ -184,7 +221,11 @@ actual fun PlatformPlayerSurface(
             }
 
             override fun configureIosVideoOutput(settings: PlayerSettingsUiState) {
-                bridge.applyIosVideoOutputSettings(settings)
+                bridge.applyIosVideoOutputSettings(
+                    settings,
+                    interpolation = settings.iosInterpolationEnabled &&
+                        (settings.iosInterpolationAllMedia || latestAnimeContent.value),
+                )
             }
 
             override fun setPlaybackSpeed(speed: Float) {
@@ -482,7 +523,12 @@ actual fun PlatformPlayerSurface(
                 "subtitles=${externalSubtitles.size} headers=${InAppLogger.headerKeys(sanitizePlaybackHeaders(sourceHeaders))} " +
                 "hwdec=${latestPlayerSettings.value.iosHardwareDecoderMode.mpvValue} toneMapping=${latestPlayerSettings.value.iosToneMappingMode.mpvValue}",
         )
-        bridge.applyIosVideoOutputSettings(latestPlayerSettings.value)
+        val loadSettings = latestPlayerSettings.value
+        bridge.applyIosVideoOutputSettings(
+            loadSettings,
+            interpolation = loadSettings.iosInterpolationEnabled &&
+                (loadSettings.iosInterpolationAllMedia || latestAnimeContent.value),
+        )
         val playbackDrm = PlaybackDrmRegistry.forUrl(sourceUrl)
         if (playbackDrm != null) {
             InAppLogger.info("Player/iOS", "drm=${playbackDrm.logDescription}")
@@ -525,7 +571,7 @@ actual fun PlatformPlayerSurface(
     }
 
     LaunchedEffect(bridge, playerSettings) {
-        bridge.applyIosVideoOutputSettings(playerSettings)
+        bridge.applyIosVideoOutputSettings(playerSettings, interpolation = motionSmoothingActive)
     }
 
     val nightMode = playerSettings.effectiveNightMode
@@ -548,6 +594,26 @@ actual fun PlatformPlayerSurface(
                 chaptersDurationMs = durationMs
                 chapters = PlayerChapters.normalize(mpvChapters { name -> bridge.getProperty(name).ifBlank { null } })
             }
+            val videoWidth = bridge.getVideoWidth().coerceAtLeast(0)
+            val videoHeight = bridge.getVideoHeight().coerceAtLeast(0)
+            val isHighResolution = IosAnimeShaders.isHighResolutionSource(videoWidth, videoHeight)
+            if (videoHeight > 0 && isHighResolution != highResolutionSource) {
+                highResolutionSource = isHighResolution
+            }
+            val chainFlags = latestAnimeChainFlags.value
+            val surface = latestSurfaceSize.value
+            val animeStatus = if (chainFlags != null && videoWidth > 0 && videoHeight > 0) {
+                AnimeEnhancementStatus(
+                    lineSharpen = chainFlags.second,
+                    upscale = chainFlags.first,
+                    sourceWidth = videoWidth,
+                    sourceHeight = videoHeight,
+                    outputWidth = if (surface.width > 0) surface.width else videoWidth,
+                    outputHeight = if (surface.height > 0) surface.height else videoHeight,
+                )
+            } else {
+                null
+            }
             val snapshot = PlayerPlaybackSnapshot(
                 isLoading = bridge.getIsLoading(),
                 isOpening = bridge.getIsOpening(),
@@ -557,11 +623,11 @@ actual fun PlatformPlayerSurface(
                 positionMs = bridge.getPositionMs(),
                 bufferedPositionMs = bridge.getBufferedMs(),
                 playbackSpeed = bridge.getPlaybackSpeed(),
-                videoWidth = bridge.getVideoWidth().coerceAtLeast(0),
-                videoHeight = bridge.getVideoHeight().coerceAtLeast(0),
+                videoWidth = videoWidth,
+                videoHeight = videoHeight,
                 mediaInfoJson = bridge.getMediaInfoJson(),
                 chapters = chapters,
-            )
+            ).copy(animeEnhancement = animeStatus)
             latestOnSnapshot.value(snapshot)
             val errorMessage = bridge.getErrorMessage().ifBlank { null }
             if (errorMessage != lastReportedError) {
@@ -592,6 +658,7 @@ actual fun PlatformPlayerSurface(
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged { size ->
+                    surfaceSize = size
                     if (size.width > 1 && size.height > 1) {
                         bridge.syncVideoSurfaceLayout(
                             width = with(density) { size.width.toDp().value.toDouble() },
@@ -649,7 +716,10 @@ actual fun PlatformPlayerSurface(
     }
 }
 
-private fun NuvioPlayerBridge.applyIosVideoOutputSettings(settings: PlayerSettingsUiState) {
+private fun NuvioPlayerBridge.applyIosVideoOutputSettings(
+    settings: PlayerSettingsUiState,
+    interpolation: Boolean,
+) {
     InAppLogger.debug(
         "Player/iOS",
         "videoOutput hwdec=${settings.iosHardwareDecoderMode.mpvValue} targetColorspaceHint=${settings.iosTargetColorspaceHintEnabled} " +
@@ -667,7 +737,7 @@ private fun NuvioPlayerBridge.applyIosVideoOutputSettings(settings: PlayerSettin
         targetTransfer = settings.iosTargetTransfer.mpvValue,
         extendedDynamicRange = settings.iosExtendedDynamicRangeEnabled,
         deband = settings.iosDebandEnabled,
-        interpolation = settings.iosInterpolationEnabled,
+        interpolation = interpolation,
         brightness = settings.iosBrightness,
         contrast = settings.iosContrast,
         saturation = settings.iosSaturation,
