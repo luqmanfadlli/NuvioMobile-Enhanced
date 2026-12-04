@@ -106,8 +106,6 @@ internal fun IosVideoSettingsModal(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                // Anime enhancement (Anime4K) + motion smoothing, laid out
-                // like the Enhancements sheet: preset, scope, motion, scope.
                 val effectivePreset = when {
                     settings.animePresetIndex in 1..3 ->
                         AnimeUpscalerPreset.entries[settings.animePresetIndex]

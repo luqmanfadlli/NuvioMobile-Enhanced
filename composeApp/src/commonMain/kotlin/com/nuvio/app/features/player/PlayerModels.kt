@@ -200,26 +200,11 @@ enum class IosVideoOutputPreset(
     ),
 }
 
-enum class AnimeUpscalerPreset(
-    val label: String,
-    val description: String,
-) {
-    Off(
-        label = "Off",
-        description = "No Anime4K processing.",
-    ),
-    Fast(
-        label = "Fast",
-        description = "Light chain for any device.",
-    ),
-    SoftClear(
-        label = "Soft & Clear",
-        description = "Balanced chain with the medium Anime4K models.",
-    ),
-    SharpDetailed(
-        label = "Sharp & Detailed",
-        description = "Heaviest chain. Best quality; may warm the device.",
-    ),
+enum class AnimeUpscalerPreset {
+    Off,
+    Fast,
+    SoftClear,
+    SharpDetailed,
 }
 
 enum class IosToneMappingMode(
