@@ -128,18 +128,54 @@ class MetalLayer: CAMetalLayer {
 
     var onPreferredDrawableSizeRestored: ((CGSize, CGSize) -> Void)?
 
+    private func commitOffMainThread(_ change: () -> Void) {
+        if Thread.isMainThread {
+            change()
+            return
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        change()
+        CATransaction.commit()
+    }
+
     override var drawableSize: CGSize {
         get { return super.drawableSize }
         set {
             guard Int(newValue.width) > 1 && Int(newValue.height) > 1 else { return }
             if let preferred = preferredDrawableSize,
                newValue.width < preferred.width || newValue.height < preferred.height {
-                super.drawableSize = preferred
+                commitOffMainThread { super.drawableSize = preferred }
                 onPreferredDrawableSizeRestored?(newValue, preferred)
                 return
             }
-            super.drawableSize = newValue
+            commitOffMainThread { super.drawableSize = newValue }
         }
+    }
+
+    override var pixelFormat: MTLPixelFormat {
+        get { return super.pixelFormat }
+        set { commitOffMainThread { super.pixelFormat = newValue } }
+    }
+
+    override var colorspace: CGColorSpace? {
+        get { return super.colorspace }
+        set { commitOffMainThread { super.colorspace = newValue } }
+    }
+
+    override var framebufferOnly: Bool {
+        get { return super.framebufferOnly }
+        set { commitOffMainThread { super.framebufferOnly = newValue } }
+    }
+
+    override var maximumDrawableCount: Int {
+        get { return super.maximumDrawableCount }
+        set { commitOffMainThread { super.maximumDrawableCount = newValue } }
+    }
+
+    override var edrMetadata: CAEDRMetadata? {
+        get { return super.edrMetadata }
+        set { commitOffMainThread { super.edrMetadata = newValue } }
     }
 
     override var wantsExtendedDynamicRangeContent: Bool {
@@ -253,6 +289,7 @@ class MetalLayer: CAMetalLayer {
             return drawable
         }
 
+#if !targetEnvironment(simulator)
         drawable.addPresentedHandler { [weak self] _ in
             guard let self else { return }
             self.captureLock.lock()
@@ -260,6 +297,7 @@ class MetalLayer: CAMetalLayer {
             self.captureLock.unlock()
             handler(drawable)
         }
+#endif
 
         return drawable
     }

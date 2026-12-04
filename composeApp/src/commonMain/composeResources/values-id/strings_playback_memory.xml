@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_low_memory_high_resolution">Memori hampir penuh. Pemutaran 4K bisa berhenti tiba-tiba.</string>
+</resources>

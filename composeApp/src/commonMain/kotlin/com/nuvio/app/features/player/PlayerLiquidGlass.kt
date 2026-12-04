@@ -59,6 +59,7 @@ internal val PlayerGlassRim = Color.White.copy(alpha = 0.22f)
 
 /** False when "Glass Backgrounds on Controls" is off: player buttons and pills draw no backing. */
 internal val LocalPlayerControlGlassEnabled = staticCompositionLocalOf { true }
+internal val LocalPlayerAvoidDisplayCutout = staticCompositionLocalOf { false }
 
 /**
  * The one glass recipe every player control uses: Kyant backdrop with vibrancy, a light blur, lens

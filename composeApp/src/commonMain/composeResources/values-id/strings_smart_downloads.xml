@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smart_downloads_title">Unduhan Pintar</string>
+    <string name="smart_downloads_description">Kelola episode yang diunduh secara otomatis untuk serial yang Anda tonton.</string>
+    <string name="smart_downloads_auto_delete_title">Hapus otomatis episode yang sudah ditonton</string>
+    <string name="smart_downloads_auto_delete_description">Hapus episode yang diunduh setelah selesai ditonton dan Anda keluar dari pemutar.</string>
+    <string name="smart_downloads_auto_next_title">Unduh otomatis episode berikutnya</string>
+    <string name="smart_downloads_auto_next_description">Antrekan episode berikutnya secara otomatis lewat Wi-Fi saat Anda menonton serial.</string>
+    <string name="smart_downloads_queued_toast">Unduhan Pintar: S%1$dE%2$d masuk antrean</string>
+    <string name="smart_downloads_trigger_title">Unduh episode berikutnya pada</string>
+    <string name="smart_downloads_trigger_option_start">Awal (5%)</string>
+    <string name="smart_downloads_trigger_option_percent">%1$d%</string>
+    <string name="smart_downloads_failed_episode_toast">Unduhan Pintar: tidak ada source yang bisa diunduh untuk S%1$dE%2$d</string>
+    <string name="smart_downloads_failed_toast">Unduhan Pintar: gagal mengantrekan episode berikutnya</string>
+    <string name="smart_downloads_source_scope_title">Cakupan source Unduhan Pintar</string>
+    <string name="settings_playback_preload_next_episode_smart_downloads">Dinonaktifkan selama Unduhan Pintar mengunduh episode berikutnya secara otomatis.</string>
+</resources>

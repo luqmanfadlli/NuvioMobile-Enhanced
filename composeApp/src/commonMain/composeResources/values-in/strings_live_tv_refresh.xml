@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_refresh_channels_done">Playlist diperbarui (%1$d channel)</string>
+    <string name="live_tv_refresh_done">Diperbarui</string>
+    <string name="live_tv_refresh_failed">Gagal memperbarui: %1$s</string>
+</resources>

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeContent
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -147,13 +148,10 @@ internal fun playerHorizontalSafePadding(): Dp {
 }
 
 @Composable
-internal fun playerTextCutoutPadding(metrics: PlayerLayoutMetrics): Dp {
-    val layoutDirection = LocalLayoutDirection.current
-    val cutout = WindowInsets.displayCutout.asPaddingValues()
-    val left = cutout.calculateLeftPadding(layoutDirection)
-    val right = cutout.calculateRightPadding(layoutDirection)
-    val widest = if (left > right) left else right
-    return (widest - metrics.horizontalPadding).coerceAtLeast(0.dp)
+internal fun playerControlsHorizontalPadding(metrics: PlayerLayoutMetrics): Dp {
+    if (!LocalPlayerAvoidDisplayCutout.current) return metrics.horizontalPadding
+    val safe = playerHorizontalSafePadding()
+    return if (safe > metrics.horizontalPadding) safe else metrics.horizontalPadding
 }
 
 @Composable
@@ -165,13 +163,12 @@ internal fun playerToolbarTopInsets(metrics: PlayerLayoutMetrics): WindowInsets 
 
 @Composable
 internal fun playerTimelineBottomInsets(metrics: PlayerLayoutMetrics): WindowInsets {
-    val safeInsets = if (isIos) {
-        WindowInsets.safeContent.only(WindowInsetsSides.Bottom)
-    } else {
-        WindowInsets.displayCutout.union(WindowInsets.navigationBars).only(WindowInsetsSides.Bottom)
-    }
     val contentInsets = WindowInsets(bottom = metrics.sliderBottomOffset / 2)
-    return if (isIos) safeInsets.union(contentInsets) else safeInsets.add(contentInsets)
+    return if (isIos) {
+        WindowInsets.safeContent.only(WindowInsetsSides.Bottom).union(contentInsets)
+    } else {
+        WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).add(contentInsets)
+    }
 }
 
 internal fun PlayerResizeMode.next(): PlayerResizeMode =

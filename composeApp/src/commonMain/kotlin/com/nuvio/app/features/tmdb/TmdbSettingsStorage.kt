@@ -35,6 +35,8 @@ internal expect object TmdbSettingsStorage {
     fun saveUseCollections(enabled: Boolean)
     fun loadTitleLanguage(): String?
     fun saveTitleLanguage(value: String)
+    fun loadImdbIdCache(): String?
+    fun saveImdbIdCache(value: String)
     fun exportToSyncPayload(): JsonObject
     fun replaceFromSyncPayload(payload: JsonObject)
 }

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smart_downloads_title">Smart Downloads</string>
+    <string name="smart_downloads_description">Automatically manage downloaded episodes of the shows you watch.</string>
+    <string name="smart_downloads_auto_delete_title">Auto-delete watched episodes</string>
+    <string name="smart_downloads_auto_delete_description">Delete downloaded episodes after you finish watching them and leave the player.</string>
+    <string name="smart_downloads_auto_next_title">Auto-download next episode</string>
+    <string name="smart_downloads_auto_next_description">Automatically queue the next episode on Wi-Fi while you watch a series.</string>
+    <string name="smart_downloads_queued_toast">Smart Downloads: queued S%1$dE%2$d</string>
+    <string name="smart_downloads_trigger_title">Download next episode at</string>
+    <string name="smart_downloads_trigger_option_start">Start (5%)</string>
+    <string name="smart_downloads_trigger_option_percent">%1$d%</string>
+    <string name="smart_downloads_failed_episode_toast">Smart Downloads: no downloadable source found for S%1$dE%2$d</string>
+    <string name="smart_downloads_failed_toast">Smart Downloads: couldn't queue the next episode</string>
+    <string name="smart_downloads_source_scope_title">Smart Downloads source scope</string>
+    <string name="settings_playback_preload_next_episode_smart_downloads">Turned off while Smart Downloads auto-downloads the next episode.</string>
+</resources>
