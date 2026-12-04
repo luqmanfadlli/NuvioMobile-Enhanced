@@ -164,6 +164,7 @@ actual fun PlatformPlayerSurface(
     useNativeController: Boolean,
     discPlaybackEnabled: Boolean,
     liveStream: Boolean,
+    controlsVisible: Boolean,
     onInitialPositionHandled: (key: String, handled: Boolean) -> Unit,
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
@@ -239,6 +240,7 @@ actual fun PlatformPlayerSurface(
             animeContent = animeContent,
             discPlaybackEnabled = discPlaybackEnabled,
             liveStream = liveStream,
+            controlsVisible = controlsVisible,
             onInitialPositionHandled = onInitialPositionHandled,
             onControllerReady = surfaceOnControllerReady,
             onSnapshot = surfaceOnSnapshot,
@@ -265,6 +267,7 @@ actual fun PlatformPlayerSurface(
                 animeLineSharpenEnabled = animeContent && playerSettings.androidAnimeLineSharpenEnabled,
                 animeContent = animeContent,
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
+                controlsVisible = controlsVisible,
                 onControllerReady = surfaceOnControllerReady,
                 onSnapshot = surfaceOnSnapshot,
                 onError = surfaceOnError,
@@ -307,6 +310,7 @@ private fun ExoPlayerSurface(
     animeContent: Boolean,
     discPlaybackEnabled: Boolean,
     liveStream: Boolean,
+    controlsVisible: Boolean,
     onInitialPositionHandled: (key: String, handled: Boolean) -> Unit,
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
@@ -382,10 +386,12 @@ private fun ExoPlayerSurface(
     val nightMode = remember { AtomicReference(playerSettings.effectiveNightMode) }
     // The current player's FFmpeg audio renderer, for center mix changes during playback.
     val ffmpegAudioRenderer = remember { AtomicReference<FfmpegAudioRenderer?>(null) }
+    val cueNormalizingOutputRef = remember(playerSourceKey) { AtomicReference<CueNormalizingTextOutput?>(null) }
     val latestExternalSubtitleMimeType = rememberUpdatedState(selectedExternalSubtitleMimeType)
     var playerViewRef by remember { mutableStateOf<PlayerView?>(null) }
     var videoAspectRatio by remember(playerSourceKey) { mutableStateOf(0f) }
     val latestVideoAspectRatio = rememberUpdatedState(videoAspectRatio)
+    val latestControlsVisible = rememberUpdatedState(controlsVisible)
     var currentSubtitleStyle by remember { mutableStateOf(SubtitleStyleState.DEFAULT) }
     val subtitlePresenter = remember(playerSourceKey) { SubtitleCuePresenter { currentSubtitleStyle } }
     var sidecarControllerRef by remember { mutableStateOf<SidecarSubtitleController?>(null) }
@@ -621,6 +627,7 @@ private fun ExoPlayerSurface(
             videoBoundsFractionProvider = {
                 playerViewRef?.videoBoundsFraction(latestVideoAspectRatio.value)
             },
+            onTextOutputCreated = cueNormalizingOutputRef::set,
         )
             .setExtensionRendererMode(effectiveDecoderPriority)
             .setEnableDecoderFallback(true)
@@ -1540,6 +1547,7 @@ private fun ExoPlayerSurface(
                         ?: return
                     target.scaleX = scale
                     target.scaleY = scale
+                    playerView.syncLibassOverlayGeometry()
                 }
 
                 override fun updateNowPlayingMetadata(info: PlayerNowPlayingInfo) {
@@ -1802,7 +1810,7 @@ private fun ExoPlayerSurface(
                     currentSubtitleStyle = style
                     exoPlayer.getAssHandlerCompat()?.applyAssFontScaleCompat(style.assScale.toFloat())
                     playerViewRef?.subtitleView?.setCues(subtitlePresenter.refresh())
-                    playerViewRef?.applySubtitleStyle(style, pipVideoHeightPx)
+                    playerViewRef?.applySubtitleStyle(style, pipVideoHeightPx, latestControlsVisible.value)
                 }
 
                 override fun applySubtitlePreferences(
@@ -1903,16 +1911,22 @@ private fun ExoPlayerSurface(
                     )
                     aiostreamsAss?.attach(this)
                     aiostreamsAss?.setStyle(currentSubtitleStyle)
+                    aiostreamsAss?.setControlsVisible(controlsVisible)
                     if (subtitleStyleGuard.shouldApply(this, currentSubtitleStyle, pipVideoHeightPx)) {
-                        applySubtitleStyle(currentSubtitleStyle, pipVideoHeightPx)
+                        applySubtitleStyle(currentSubtitleStyle, pipVideoHeightPx, controlsVisible)
                     }
+                    updateSubtitleBottomPaddingForControls(currentSubtitleStyle, controlsVisible)
                 }
             },
             update = { playerView ->
                 playerView.player = exoPlayer
                 playerView.useController = useNativeController
+                val resizeChanged = playerView.resizeMode != resizeMode.toExoResizeMode()
                 playerView.resizeMode = resizeMode.toExoResizeMode()
                 playerViewRef = playerView
+                if (resizeChanged && !sidecarController.isSidecarActive()) {
+                    cueNormalizingOutputRef.get()?.reapplyCurrentCues()
+                }
                 sidecarController.bindSubtitleView(playerView.subtitleView)
                 syncPlayerViewKeepScreenOn()
                 playerView.syncLibassOverlay(
@@ -1923,9 +1937,11 @@ private fun ExoPlayerSurface(
                 )
                 aiostreamsAss?.attach(playerView)
                 aiostreamsAss?.setStyle(currentSubtitleStyle)
+                aiostreamsAss?.setControlsVisible(controlsVisible)
                 if (subtitleStyleGuard.shouldApply(playerView, currentSubtitleStyle, pipVideoHeightPx)) {
-                    playerView.applySubtitleStyle(currentSubtitleStyle, pipVideoHeightPx)
+                    playerView.applySubtitleStyle(currentSubtitleStyle, pipVideoHeightPx, controlsVisible)
                 }
+                playerView.updateSubtitleBottomPaddingForControls(currentSubtitleStyle, controlsVisible)
             },
         )
         StyledSubtitleOverlay(
@@ -1933,6 +1949,7 @@ private fun ExoPlayerSurface(
             currentSubtitleStyle,
             videoAspectRatio = videoAspectRatio,
             videoResizeMode = resizeMode,
+            controlsVisible = controlsVisible,
         )
     }
 }
@@ -1953,6 +1970,7 @@ private fun LibmpvPlayerSurface(
     animeLineSharpenEnabled: Boolean,
     animeContent: Boolean,
     preferredSubtitleLanguage: String?,
+    controlsVisible: Boolean,
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
     onError: (String?) -> Unit,
@@ -2269,6 +2287,10 @@ private fun LibmpvPlayerSurface(
         playerViewRef?.applyResizeMode(resizeMode)
     }
 
+    LaunchedEffect(playerViewRef, controlsVisible) {
+        playerViewRef?.setControlsVisible(controlsVisible)
+    }
+
     LaunchedEffect(playerViewRef) {
         val view = playerViewRef ?: return@LaunchedEffect
         PlayerSettingsRepository.uiState
@@ -2323,12 +2345,14 @@ private fun LibmpvPlayerSurface(
                         InAppLogger.error("MPV/Android", "Failed to initialize libmpv: ${error.localizedMessage ?: error::class.simpleName.orEmpty()}")
                         latestOnError.value(error.localizedMessage ?: "libmpv unavailable")
                     }
+                    setControlsVisible(controlsVisible)
                     playerViewRef = this
                 }
             },
             update = { view ->
                 playerViewRef = view
                 view.applyResizeMode(resizeMode)
+                view.setControlsVisible(controlsVisible)
             },
             onRelease = { view ->
                 if (playerViewRef === view) playerViewRef = null
@@ -2341,6 +2365,7 @@ private fun LibmpvPlayerSurface(
                 view.subtitleStyle,
                 videoAspectRatio = view.subtitleVideoAspectRatio,
                 videoResizeMode = resizeMode,
+                controlsVisible = controlsVisible,
             )
         }
     }
@@ -2410,6 +2435,38 @@ private class NuvioLibmpvView(
     private var appliedAssScale = 1.0
     private var appliedAssBold: Boolean? = null
     private var appliedSubPos: Int? = null
+    private var appliedResizeMode = PlayerResizeMode.Fit
+    private var appliedVideoZoomScale = 1f
+    private var appliedAssForceMargins: Boolean? = null
+    @Volatile
+    private var controlsOverlayVisible = false
+
+    fun setControlsVisible(visible: Boolean) {
+        if (controlsOverlayVisible == visible) return
+        controlsOverlayVisible = visible
+        executeMpv {
+            applyMpvSubPosLocked(appliedAssOverride, visible)
+        }
+    }
+
+    private fun applyAssForceMarginsLocked() {
+        val forceMargins = resolveMpvAssForceMargins(appliedResizeMode, appliedVideoZoomScale)
+        if (appliedAssForceMargins != forceMargins) {
+            mpv.setPropertyString("sub-ass-force-margins", if (forceMargins) "yes" else "no")
+            appliedAssForceMargins = forceMargins
+        }
+    }
+
+    private fun applyMpvSubPosLocked(
+        assOverride: String? = appliedAssOverride,
+        controlsOpen: Boolean = controlsOverlayVisible,
+    ) {
+        val subPos = resolveMpvSubPos(appliedSubtitleStyle, assOverride, controlsOpen)
+        if (appliedSubPos != subPos) {
+            mpv.setPropertyInt("sub-pos", subPos)
+            appliedSubPos = subPos
+        }
+    }
 
     fun updateStyledSubtitle() {
         executeMpv {
@@ -2425,11 +2482,7 @@ private class NuvioLibmpvView(
                 mpv.setPropertyDouble("sub-scale", scale)
                 appliedAssScale = scale
             }
-            val subPos = if (assOverride == "scale") 100 else (100 - style.bottomOffset / 10).coerceIn(0, 100)
-            if (appliedSubPos != subPos) {
-                mpv.setPropertyInt("sub-pos", subPos)
-                appliedSubPos = subPos
-            }
+            applyMpvSubPosLocked(assOverride, controlsOverlayVisible)
             val assBold = style.bold.takeIf { assOverride == "force" }
             if (appliedAssBold != assBold) {
                 if (assBold == null) {
@@ -2481,6 +2534,10 @@ private class NuvioLibmpvView(
         // Room above 100% for the player's amplification (+10 dB is about 316%).
         mpv.setOptionString("volume-max", "$LIBMPV_MAX_VOLUME_PERCENT").logIfMpvError("volume-max")
         mpv.setOptionString("vd-lavc-film-grain", "cpu")
+        mpv.setOptionString("sub-use-margins", "yes").logIfMpvError("sub-use-margins")
+        mpv.setOptionString("sub-ass-force-margins", "no").logIfMpvError("sub-ass-force-margins")
+        mpv.setOptionString("sub-margin-y", "24").logIfMpvError("sub-margin-y")
+        mpv.setOptionString("sub-margin-x", "24").logIfMpvError("sub-margin-x")
         if (animeShaderPaths.isNotEmpty()) {
             mpv.setOptionString("glsl-shaders", animeShaderPaths.joinToString(":")).logIfMpvError("glsl-shaders")
         }
@@ -2891,6 +2948,7 @@ private class NuvioLibmpvView(
 
     fun applyResizeMode(resizeMode: PlayerResizeMode) {
         executeMpv {
+            appliedResizeMode = resizeMode
             when (resizeMode) {
                 PlayerResizeMode.Fit -> {
                     mpv.setPropertyString("keepaspect", "yes")
@@ -2908,6 +2966,7 @@ private class NuvioLibmpvView(
                     mpv.setPropertyString("video-aspect-override", "no")
                 }
             }
+            applyAssForceMarginsLocked()
         }
     }
 
@@ -2967,8 +3026,13 @@ private class NuvioLibmpvView(
             }
 
             override fun setVideoZoom(scale: Float) {
-                val zoom = kotlin.math.ln(scale.coerceIn(0.25f, 4f).toDouble()) / kotlin.math.ln(2.0)
-                executeMpv { mpv.setPropertyDouble("video-zoom", zoom) }
+                val clampedScale = scale.coerceIn(0.25f, 4f)
+                val zoom = kotlin.math.ln(clampedScale.toDouble()) / kotlin.math.ln(2.0)
+                executeMpv {
+                    appliedVideoZoomScale = clampedScale
+                    mpv.setPropertyDouble("video-zoom", zoom)
+                    applyAssForceMarginsLocked()
+                }
             }
 
             override fun updateNowPlayingMetadata(info: PlayerNowPlayingInfo) {
@@ -4159,10 +4223,10 @@ private fun libassOverlayMargins(
         return null
     }
     return LibassOverlayMargins(
-        top = videoBounds.top.roundToInt(),
-        bottom = (overlayHeight - videoBounds.bottom).roundToInt(),
-        left = videoBounds.left.roundToInt(),
-        right = (overlayWidth - videoBounds.right).roundToInt()
+        top = videoBounds.top.roundToInt().coerceAtLeast(0),
+        bottom = (overlayHeight - videoBounds.bottom).roundToInt().coerceAtLeast(0),
+        left = videoBounds.left.roundToInt().coerceAtLeast(0),
+        right = (overlayWidth - videoBounds.right).roundToInt().coerceAtLeast(0),
     )
 }
 
@@ -4180,8 +4244,8 @@ private fun PlayerView.syncLibassOverlayGeometry() {
 
     if (assOverlayView == null || assHandler == null || contentFrame == null) return
 
-    val overlayWidth = overlay?.width ?: 0
-    val overlayHeight = overlay?.height ?: 0
+    val overlayWidth = overlay.width
+    val overlayHeight = overlay.height
     val videoBounds = transformedChildBoundsInParent(contentFrame) ?: return
     val margins = libassOverlayMargins(overlayWidth, overlayHeight, videoBounds) ?: return
 
@@ -4200,22 +4264,59 @@ private fun android.widget.FrameLayout.findAssOverlayChild(): AssSubtitleSurface
     return null
 }
 
+private const val SUBTITLE_CONTROLS_ELEVATION_DP = 108f
+
+private fun PlayerView.resolveSubtitleBottomPaddingFraction(
+    style: SubtitleStyleState,
+    controlsVisible: Boolean,
+): Float {
+    val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+        context.findActivity()?.isInPictureInPictureMode == true
+    val baseBottomPaddingFraction = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
+    val offsetFraction = (style.bottomOffset / 1000f).coerceIn(0f, 0.2f)
+    val referenceHeightPx = (subtitleView?.height?.takeIf { it > 0 }
+        ?: height.takeIf { it > 0 }
+        ?: resources.displayMetrics.heightPixels).toFloat()
+    val controlsLiftFraction = if (controlsVisible && !inPip && referenceHeightPx > 0f) {
+        (SUBTITLE_CONTROLS_ELEVATION_DP * resources.displayMetrics.density / referenceHeightPx).coerceIn(0f, 0.30f)
+    } else {
+        0f
+    }
+    return (baseBottomPaddingFraction + offsetFraction + controlsLiftFraction).coerceIn(0f, 0.45f)
+}
+
+private fun PlayerView.updateSubtitleBottomPaddingForControls(
+    style: SubtitleStyleState,
+    controlsVisible: Boolean,
+) {
+    val sv = subtitleView ?: return
+    val targetFraction = resolveSubtitleBottomPaddingFraction(style, controlsVisible)
+    val lastFraction = sv.getTag(R.id.subtitle_controls_lift_tag) as? Float
+    if (lastFraction == null || abs(lastFraction - targetFraction) > 0.0005f) {
+        sv.setTag(R.id.subtitle_controls_lift_tag, targetFraction)
+        sv.setBottomPaddingFraction(targetFraction)
+    }
+}
+
 /**
  * [pipVideoHeightPx] is null outside PiP. In PiP it is the video height outside PiP (0 if unknown),
  * so subtitles shrink and grow with the video exactly as it is shown full screen.
  */
-private fun PlayerView.applySubtitleStyle(style: SubtitleStyleState, pipVideoHeightPx: Float? = null) {
+private fun PlayerView.applySubtitleStyle(
+    style: SubtitleStyleState,
+    pipVideoHeightPx: Float? = null,
+    controlsVisible: Boolean = false,
+) {
     (player as? ExoPlayer)?.getAssHandlerCompat()?.applyAssFontScaleCompat(style.assScale.toFloat())
     findViewById<android.widget.FrameLayout>(R.id.libass_overlay_container_gl)
         ?.findAssOverlayChild()
         ?.invalidateSubtitles()
     subtitleView?.apply {
-        val baseBottomPaddingFraction = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION * 2f / 3f
-        val offsetFraction = (style.bottomOffset / 1000f).coerceIn(0f, 0.2f)
-        val bottomPaddingFraction = (baseBottomPaddingFraction + offsetFraction).coerceIn(0f, 0.4f)
+        val bottomPaddingFraction = resolveSubtitleBottomPaddingFraction(style, controlsVisible)
 
         setApplyEmbeddedStyles(false)
         setApplyEmbeddedFontSizes(false)
+        setTag(R.id.subtitle_controls_lift_tag, bottomPaddingFraction)
         setBottomPaddingFraction(bottomPaddingFraction)
         setStyle(
             CaptionStyleCompat(
@@ -4617,23 +4718,82 @@ private class PcmOnlyAudioSink(sink: AudioSink) : ForwardingAudioSink(sink) {
     }
 }
 
+internal fun resolveMpvSubPos(
+    style: SubtitleStyleState,
+    assOverride: String?,
+    controlsOpen: Boolean,
+): Int {
+    val basePos = if (assOverride == "scale") {
+        100
+    } else {
+        (100 - style.bottomOffset / 10).coerceIn(0, 100)
+    }
+    val lift = if (controlsOpen) 18 else 0
+    return (basePos - lift).coerceIn(15, 100)
+}
+
+internal fun resolveMpvAssForceMargins(
+    resizeMode: PlayerResizeMode,
+    videoZoomScale: Float,
+): Boolean = resizeMode == PlayerResizeMode.Zoom || videoZoomScale > 1.001f
+
+internal data class NormalizedVideoBounds(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+) {
+    fun width(): Float = right - left
+    fun height(): Float = bottom - top
+    fun toRectF(): RectF = RectF(left, top, right, bottom)
+}
+
+internal fun computeFitVideoBoundsFraction(
+    viewWidth: Float,
+    viewHeight: Float,
+    aspectRatio: Float,
+    resizeMode: PlayerResizeMode = PlayerResizeMode.Fit,
+): NormalizedVideoBounds? {
+    if (viewWidth <= 0f || viewHeight <= 0f) return null
+    if (resizeMode == PlayerResizeMode.Fill || resizeMode == PlayerResizeMode.Zoom) {
+        if (resizeMode == PlayerResizeMode.Zoom && aspectRatio > 0f) {
+            val parentRatio = viewWidth / viewHeight
+            if (parentRatio > aspectRatio) {
+                val aspectScale = (aspectRatio / parentRatio).coerceIn(0.5f, 1f)
+                val left = (1f - aspectScale) / 2f
+                return NormalizedVideoBounds(left, 0f, left + aspectScale, 1f)
+            }
+        }
+        return NormalizedVideoBounds(0f, 0f, 1f, 1f)
+    }
+    if (aspectRatio <= 0f) return null
+    val parentRatio = viewWidth / viewHeight
+    return if (parentRatio > aspectRatio) {
+        val fitW = viewHeight * aspectRatio
+        val leftPx = (viewWidth - fitW) / 2f
+        NormalizedVideoBounds(leftPx / viewWidth, 0f, (leftPx + fitW) / viewWidth, 1f)
+    } else {
+        val fitH = viewWidth / aspectRatio
+        val topPx = (viewHeight - fitH) / 2f
+        NormalizedVideoBounds(0f, topPx / viewHeight, 1f, (topPx + fitH) / viewHeight)
+    }
+}
+
 private fun PlayerView.videoBoundsFraction(aspectRatio: Float): RectF? {
     val subtitleView = this.subtitleView ?: return null
-    val viewWidth = subtitleView.width.toFloat()
-    val viewHeight = subtitleView.height.toFloat()
+    val viewWidth = (subtitleView.width - subtitleView.paddingLeft - subtitleView.paddingRight).toFloat()
+    val viewHeight = (subtitleView.height - subtitleView.paddingTop - subtitleView.paddingBottom).toFloat()
     if (viewWidth <= 0f || viewHeight <= 0f) return null
 
+    if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_ZOOM) {
+        return computeFitVideoBoundsFraction(viewWidth, viewHeight, aspectRatio, PlayerResizeMode.Zoom)?.toRectF()
+    }
+    if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FILL) {
+        return RectF(0f, 0f, 1f, 1f)
+    }
+
     if (aspectRatio > 0f) {
-        val parentRatio = viewWidth / viewHeight
-        return if (parentRatio > aspectRatio) {
-            val fitW = viewHeight * aspectRatio
-            val leftPx = (viewWidth - fitW) / 2f
-            RectF(leftPx / viewWidth, 0f, (leftPx + fitW) / viewWidth, 1f)
-        } else {
-            val fitH = viewWidth / aspectRatio
-            val topPx = (viewHeight - fitH) / 2f
-            RectF(0f, topPx / viewHeight, 1f, (topPx + fitH) / viewHeight)
-        }
+        return computeFitVideoBoundsFraction(viewWidth, viewHeight, aspectRatio, PlayerResizeMode.Fit)?.toRectF()
     }
 
     val contentFrame = getTag(androidx.media3.ui.R.id.exo_content_frame) as? AspectRatioFrameLayout
@@ -4643,14 +4803,16 @@ private fun PlayerView.videoBoundsFraction(aspectRatio: Float): RectF? {
     val frameWidth = contentFrame.width.toFloat()
     val frameHeight = contentFrame.height.toFloat()
     if (frameWidth <= 0f || frameHeight <= 0f) return null
-    if (frameWidth > viewWidth || frameHeight > viewHeight) return null
-    val left = contentFrame.x / viewWidth
-    val top = contentFrame.y / viewHeight
+    if (frameWidth > viewWidth || frameHeight > viewHeight) {
+        return RectF(0f, 0f, 1f, 1f)
+    }
+    val left = ((contentFrame.x - subtitleView.paddingLeft) / viewWidth).coerceIn(0f, 1f)
+    val top = ((contentFrame.y - subtitleView.paddingTop) / viewHeight).coerceIn(0f, 1f)
     return RectF(
         left,
         top,
-        left + frameWidth / viewWidth,
-        top + frameHeight / viewHeight,
+        (left + frameWidth / viewWidth).coerceIn(left, 1f),
+        (top + frameHeight / viewHeight).coerceIn(top, 1f),
     )
 }
 
@@ -4680,6 +4842,7 @@ private class SubtitleOffsetRenderersFactory(
     private val audioPassthroughEnabled: Boolean,
     private val presentCues: (List<Cue>) -> List<Cue>,
     private val videoBoundsFractionProvider: () -> RectF?,
+    private val onTextOutputCreated: (CueNormalizingTextOutput) -> Unit = {},
 ) : DefaultRenderersFactory(context) {
     override fun buildAudioSink(
         context: Context,
@@ -4779,7 +4942,7 @@ private class SubtitleOffsetRenderersFactory(
             shouldStripSdhProvider = shouldStripSdhProvider,
             presentCues = presentCues,
             videoBoundsFractionProvider = videoBoundsFractionProvider,
-        )
+        ).also(onTextOutputCreated)
         val startIndex = out.size
         super.buildTextRenderers(context, normalizingOutput, outputLooper, extensionRendererMode, out)
         for (index in startIndex until out.size) {
@@ -4828,13 +4991,24 @@ private class CueNormalizingTextOutput(
     private val presentCues: (List<Cue>) -> List<Cue>,
     private val videoBoundsFractionProvider: () -> RectF?,
 ) : TextOutput {
+    private var lastRawCueGroup: CueGroup? = null
+
+    fun reapplyCurrentCues() {
+        val current = lastRawCueGroup ?: return
+        if (current.cues.none { it.bitmap != null }) return
+        val processed = current.cues.mapNotNull(::processCue)
+        delegate.onCues(CueGroup(presentCues(processed), current.presentationTimeUs))
+    }
+
     override fun onCues(cueGroup: CueGroup) {
+        lastRawCueGroup = cueGroup
         val processed = cueGroup.cues.mapNotNull(::processCue)
         delegate.onCues(CueGroup(presentCues(processed), cueGroup.presentationTimeUs))
     }
 
     @Deprecated("Uses the deprecated Media3 callback for text outputs.")
     override fun onCues(cues: List<Cue>) {
+        lastRawCueGroup = CueGroup(cues, 0L)
         delegate.onCues(presentCues(cues.mapNotNull(::processCue)))
     }
 
@@ -4853,11 +5027,7 @@ private class CueNormalizingTextOutput(
         if (processed.bitmap != null) {
             val bounds = videoBoundsFractionProvider()
             if (bounds != null && bounds.width() > 0f && bounds.height() > 0f) {
-                val isIdentity = bounds.left == 0f && bounds.top == 0f
-                    && bounds.width() == 1f && bounds.height() == 1f
-                if (!isIdentity) {
-                    processed = remapBitmapCueToVideoBounds(processed, bounds)
-                }
+                processed = remapBitmapCueToVideoBounds(processed, bounds)
             }
         }
         return processed
@@ -4866,16 +5036,16 @@ private class CueNormalizingTextOutput(
     private fun remapBitmapCueToVideoBounds(cue: Cue, bounds: RectF): Cue {
         val builder = cue.buildUpon()
         if (cue.position != Cue.DIMEN_UNSET) {
-            builder.setPosition(bounds.left + cue.position * bounds.width())
+            builder.setPosition((bounds.left + cue.position * bounds.width()).coerceIn(0.02f, 0.98f))
         }
         if (cue.size != Cue.DIMEN_UNSET) {
-            builder.setSize(cue.size * bounds.width())
+            builder.setSize((cue.size * bounds.width()).coerceIn(0.001f, 0.96f))
         }
         if (cue.lineType == Cue.LINE_TYPE_FRACTION && cue.line != Cue.DIMEN_UNSET) {
-            builder.setLine(bounds.top + cue.line * bounds.height(), Cue.LINE_TYPE_FRACTION)
+            builder.setLine((bounds.top + cue.line * bounds.height()).coerceIn(0.02f, 0.96f), Cue.LINE_TYPE_FRACTION)
         }
         if (cue.bitmapHeight != Cue.DIMEN_UNSET) {
-            builder.setBitmapHeight(cue.bitmapHeight * bounds.height())
+            builder.setBitmapHeight((cue.bitmapHeight * bounds.height()).coerceIn(0.001f, 0.92f))
         }
         return builder.build()
     }

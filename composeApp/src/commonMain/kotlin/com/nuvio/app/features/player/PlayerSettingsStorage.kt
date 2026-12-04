@@ -52,6 +52,8 @@ internal expect object PlayerSettingsStorage {
     fun savePlayerControlGlassEnabled(enabled: Boolean)
     fun loadAvoidDisplayCutout(): Boolean?
     fun saveAvoidDisplayCutout(enabled: Boolean)
+    fun loadLiftSubtitlesWithControls(): Boolean?
+    fun saveLiftSubtitlesWithControls(enabled: Boolean)
     fun loadShowSkipButtons(): Boolean?
     fun saveShowSkipButtons(enabled: Boolean)
     fun loadShowEndTime(): Boolean?

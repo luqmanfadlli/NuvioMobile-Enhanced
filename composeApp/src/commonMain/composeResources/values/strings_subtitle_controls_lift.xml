@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_lift_subtitles_with_controls">Move Subtitles Above Controls</string>
+    <string name="settings_playback_lift_subtitles_with_controls_description">Raise subtitles while the player controls are shown so the timeline doesn\'t cover them.</string>
+</resources>

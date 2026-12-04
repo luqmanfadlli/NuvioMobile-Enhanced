@@ -67,6 +67,7 @@ actual fun PlatformPlayerSurface(
     useNativeController: Boolean,
     discPlaybackEnabled: Boolean,
     liveStream: Boolean,
+    controlsVisible: Boolean,
     onInitialPositionHandled: (key: String, handled: Boolean) -> Unit,
     onControllerReady: (PlayerEngineController) -> Unit,
     onSnapshot: (PlayerPlaybackSnapshot) -> Unit,
@@ -610,7 +611,12 @@ actual fun PlatformPlayerSurface(
             interactive = false,
         )
         val subtitleCues = remember(subtitleText) { parseMpvSubtitleText(subtitleText) }
-        StyledSubtitleOverlay(subtitleCues, subtitleStyle)
+        StyledSubtitleOverlay(
+            subtitleCues,
+            subtitleStyle,
+            videoResizeMode = resizeMode,
+            controlsVisible = controlsVisible,
+        )
         
         if (useNativeController) {
             var isPlayingLocal by remember { mutableStateOf(playWhenReady) }

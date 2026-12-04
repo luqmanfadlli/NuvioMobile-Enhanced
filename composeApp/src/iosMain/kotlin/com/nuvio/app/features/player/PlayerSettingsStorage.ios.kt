@@ -39,6 +39,7 @@ actual object PlayerSettingsStorage {
     private const val swipeToSeekEnabledKey = "swipe_to_seek_enabled"
     private const val playerControlGlassEnabledKey = "player_glass_effect_enabled"
     private const val avoidDisplayCutoutKey = "player_avoid_display_cutout"
+    private const val liftSubtitlesWithControlsKey = "player_lift_subtitles_with_controls"
     private const val showSkipButtonsKey = "player_show_skip_buttons"
     private const val showEndTimeKey = "player_show_end_time"
     private const val seekPreviewEnabledKey = "seek_preview_enabled"
@@ -433,6 +434,12 @@ actual object PlayerSettingsStorage {
 
     actual fun saveAvoidDisplayCutout(enabled: Boolean) {
         saveBoolean(avoidDisplayCutoutKey, enabled)
+    }
+
+    actual fun loadLiftSubtitlesWithControls(): Boolean? = loadBoolean(liftSubtitlesWithControlsKey)
+
+    actual fun saveLiftSubtitlesWithControls(enabled: Boolean) {
+        saveBoolean(liftSubtitlesWithControlsKey, enabled)
     }
 
     actual fun loadShowSkipButtons(): Boolean? = loadBoolean(showSkipButtonsKey)

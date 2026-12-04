@@ -54,6 +54,7 @@ data class PlayerSettingsUiState(
     /** Round/pill glass backings behind player buttons, time pills and the legacy bottom bar. */
     val playerControlGlassEnabled: Boolean = true,
     val avoidDisplayCutout: Boolean = false,
+    val liftSubtitlesWithControls: Boolean = false,
     val showSkipButtons: Boolean = true,
     val showEndTime: Boolean = true,
     val seekPreviewEnabled: Boolean = true,
@@ -196,6 +197,7 @@ object PlayerSettingsRepository {
     private var swipeToSeekEnabled = true
     private var playerControlGlassEnabled = true
     private var avoidDisplayCutout = false
+    private var liftSubtitlesWithControls = false
     private var showSkipButtons = true
     private var showEndTime = true
     private var seekPreviewEnabled = true
@@ -324,6 +326,7 @@ object PlayerSettingsRepository {
         swipeToSeekEnabled = true
         playerControlGlassEnabled = true
         avoidDisplayCutout = false
+        liftSubtitlesWithControls = false
         showSkipButtons = true
         showEndTime = true
         seekPreviewEnabled = true
@@ -447,6 +450,7 @@ object PlayerSettingsRepository {
         swipeToSeekEnabled = PlayerSettingsStorage.loadSwipeToSeekEnabled() ?: true
         playerControlGlassEnabled = PlayerSettingsStorage.loadPlayerControlGlassEnabled() ?: true
         avoidDisplayCutout = PlayerSettingsStorage.loadAvoidDisplayCutout() ?: false
+        liftSubtitlesWithControls = PlayerSettingsStorage.loadLiftSubtitlesWithControls() ?: false
         showSkipButtons = PlayerSettingsStorage.loadShowSkipButtons() ?: true
         showEndTime = PlayerSettingsStorage.loadShowEndTime() ?: true
         seekPreviewEnabled = PlayerSettingsStorage.loadSeekPreviewEnabled() ?: true
@@ -776,6 +780,14 @@ object PlayerSettingsRepository {
         avoidDisplayCutout = enabled
         publish()
         PlayerSettingsStorage.saveAvoidDisplayCutout(enabled)
+    }
+
+    fun setLiftSubtitlesWithControls(enabled: Boolean) {
+        ensureLoaded()
+        if (liftSubtitlesWithControls == enabled) return
+        liftSubtitlesWithControls = enabled
+        publish()
+        PlayerSettingsStorage.saveLiftSubtitlesWithControls(enabled)
     }
 
     fun setShowSkipButtons(enabled: Boolean) {
@@ -1667,6 +1679,7 @@ object PlayerSettingsRepository {
             swipeToSeekEnabled = swipeToSeekEnabled,
             playerControlGlassEnabled = playerControlGlassEnabled,
             avoidDisplayCutout = avoidDisplayCutout,
+            liftSubtitlesWithControls = liftSubtitlesWithControls,
             showSkipButtons = showSkipButtons,
             showEndTime = showEndTime,
             seekPreviewEnabled = seekPreviewEnabled,
