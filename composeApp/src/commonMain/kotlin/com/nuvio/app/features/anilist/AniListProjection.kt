@@ -212,7 +212,9 @@ internal class AniListProjection(
                 return@mapNotNull null
             }
             val nextEpisodeToWatch = entry.progress + 1
-            if (nextEpisodeToWatch > media.currentEpisodeCount()) return@mapNotNull null
+            val caughtUp = nextEpisodeToWatch > media.currentEpisodeCount()
+            val stillAiring = media.status.equals(AniListMediaStatus.RELEASING, ignoreCase = true)
+            if (caughtUp && !(stillAiring && entry.progress > 0 && !media.isMovie)) return@mapNotNull null
             if (snapshot.dismissed[entry.mediaId] == entry.updatedAt) return@mapNotNull null
             val mapping = mappingByMediaId[entry.mediaId] ?: return@mapNotNull null
             val contentId = contentIdByMediaId[entry.mediaId] ?: return@mapNotNull null
