@@ -71,8 +71,6 @@
     <string name="addons_modal_failure_title">Pemasangan Gagal</string>
     <string name="addons_modal_success_message">%1$s berhasil divalidasi dan ditambahkan.</string>
     <string name="addons_modal_success_title">Addon Terpasang</string>
-    <string name="addons_move_down">Turunkan addon</string>
-    <string name="addons_move_up">Naikkan addon</string>
     <string name="addons_overview_active">Aktif</string>
     <string name="addons_overview_addons">Addon</string>
     <string name="addons_overview_catalogs">Katalog</string>
@@ -473,7 +471,6 @@
     <string name="compose_player_panel_streams">Stream</string>
     <string name="compose_player_playback_error">Kesalahan pemutaran</string>
     <string name="compose_player_playing">Memutar</string>
-    <string name="compose_player_fetch_subtitles">Ketuk untuk mengambil subtitle</string>
     <string name="compose_player_go_back">Kembali</string>
     <string name="compose_player_reload">Muat Ulang</string>
     <string name="compose_player_reset">Setelan Bawaan</string>
@@ -1746,6 +1743,14 @@
     <string name="player_auto_skip_recap_notification">Rekap dilewati ke %1$s</string>
     <string name="player_auto_skip_outro_notification">Outro dilewati ke %1$s</string>
     <string name="player_auto_skip_movie_credits_notification">Credit dilewati ke %1$s</string>
+    <string name="player_ios_preset_native_edr_label">EDR Asli</string>
+    <string name="player_ios_preset_native_edr_desc">Terbaik untuk iPhone dan iPad yang mendukung HDR.</string>
+    <string name="player_ios_preset_sdr_tone_mapped_label">Pemetaan nada SDR</string>
+    <string name="player_ios_preset_sdr_tone_mapped_desc">Putih dan hitam lebih konsisten pada output bergaya SDR.</string>
+    <string name="player_ios_preset_compatibility_label">Kompatibilitas</string>
+    <string name="player_ios_preset_compatibility_desc">Paling dekat dengan perilaku MPV iOS versi lama.</string>
+    <string name="player_ios_preset_custom_label">Kustom</string>
+    <string name="player_ios_preset_custom_desc">Gunakan nilai lanjutan di bawah.</string>
     <string name="compose_player_no_subtitles_found">Tidak ada subtitle ditemukan</string>
     <string name="lang_afrikaans">Afrikaans</string>
     <string name="lang_albanian">Albania</string>
@@ -2384,14 +2389,6 @@
     <string name="player_video_settings_contrast">Kontras</string>
     <string name="player_video_settings_saturation">Saturasi</string>
     <string name="player_video_settings_gamma">Gamma</string>
-    <string name="player_ios_preset_native_edr_label">Native EDR</string>
-    <string name="player_ios_preset_native_edr_desc">Terbaik untuk iPhone dan iPad yang mendukung HDR.</string>
-    <string name="player_ios_preset_sdr_tone_mapped_label">SDR tone mapped</string>
-    <string name="player_ios_preset_sdr_tone_mapped_desc">Putih dan hitam lebih konsisten pada output bergaya SDR.</string>
-    <string name="player_ios_preset_compatibility_label">Kompatibilitas</string>
-    <string name="player_ios_preset_compatibility_desc">Paling mendekati perilaku MPV iOS versi lama.</string>
-    <string name="player_ios_preset_custom_label">Kustom</string>
-    <string name="player_ios_preset_custom_desc">Gunakan nilai lanjutan Anda di bawah.</string>
     <string name="player_ios_hardware_decoder_off">Mati</string>
     <string name="settings_playback_ios_video_output">OUTPUT VIDEO iOS</string>
     <string name="settings_playback_ios_hardware_decoder">Hardware decoder</string>
@@ -3229,4 +3226,6 @@
     <string name="settings_playback_night_mode_strong_desc">Hingga +15 dB, untuk menonton larut malam dengan volume rendah</string>
     <string name="settings_p2p_cache_memory_only">Hanya memori</string>
     <string name="settings_p2p_cache_memory_only_description">Data torrent hanya disimpan di RAM dan tidak pernah ditulis ke penyimpanan. Mundur ke bagian sebelumnya akan mengunduhnya lagi.</string>
+    <string name="player_android_libmpv_output_gpu_next_desc">Renderer libmpv modern dengan pemrosesan berkualitas lebih tinggi.</string>
+    <string name="player_android_libmpv_output_gpu_desc">Renderer kompatibilitas untuk perangkat yang bermasalah dengan GPU next.</string>
 </resources>
