@@ -13,6 +13,17 @@
         android:name="android.hardware.wifi"
         android:required="false" />
 
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="video/*" android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="video/*" android:scheme="content" />
+        </intent>
+    </queries>
+
     <application
         android:name="com.nuvio.app.NuvioApplication"
         android:allowBackup="false"
