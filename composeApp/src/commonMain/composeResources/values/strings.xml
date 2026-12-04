@@ -2279,6 +2279,7 @@
     <string name="downloads_enqueue_queued">Download has been queued</string>
     <string name="downloads_enqueue_queued_multiple">Downloads have been queued</string>
     <string name="downloads_enqueue_unsupported_format">Unsupported stream format for downloads</string>
+    <string name="downloads_resolution_addon_order">Follow addon order</string>
     <string name="downloads_resolution_720p">720p</string>
     <string name="downloads_resolution_1080p">1080p</string>
     <string name="downloads_resolution_2160p">2160p (4K)</string>

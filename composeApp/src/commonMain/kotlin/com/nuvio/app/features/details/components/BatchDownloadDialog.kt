@@ -558,6 +558,7 @@ private fun StreamOverrideDialog(
 
                     val titleText = stream.streamLabel.ifBlank { stream.name ?: stringResource(Res.string.downloads_stream_fallback_title) }
                     val subtitleText = streamSourceSummary(badge, addon, size)
+                    val detailText = stream.streamSubtitle?.trim()?.takeIf { it.isNotEmpty() && it != titleText }
 
                     Surface(
                         modifier = Modifier
@@ -593,6 +594,15 @@ private fun StreamOverrideDialog(
                                         text = subtitleText,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (isCurrentSelection) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (detailText != null) {
+                                    Text(
+                                        text = detailText,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 3,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }

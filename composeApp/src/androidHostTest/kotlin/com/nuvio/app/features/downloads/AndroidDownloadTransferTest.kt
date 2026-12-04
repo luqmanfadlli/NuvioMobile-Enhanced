@@ -1,8 +1,10 @@
 package com.nuvio.app.features.downloads
 
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -10,8 +12,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -126,6 +130,111 @@ class AndroidDownloadTransferTest {
         assertTrue(shouldRetryAndroidDownload(DownloadHttpException(429), 0))
         assertFalse(shouldRetryAndroidDownload(DownloadHttpException(403), 0))
         assertFalse(shouldRetryAndroidDownload(IOException("connection lost"), 4))
+    }
+
+    @Test
+    fun hlsCancellationAbortsHangingSegmentHeadersPromptly(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            val segmentRequested = CompletableDeferred<Unit>()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                    "/master.m3u8" -> MockResponse().setBody(
+                        "#EXTM3U\n#EXTINF:4.0,\nseg0.ts\n#EXT-X-ENDLIST\n",
+                    )
+                    "/seg0.ts" -> {
+                        segmentRequested.complete(Unit)
+                        MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)
+                    }
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+            val directory = temporary.newFolder()
+            val item = downloadItem(server.url("/master.m3u8").toString()).copy(fileName = "episode.mp4")
+            val task = async(Dispatchers.Default) {
+                transferAndroidDownload(
+                    item = item,
+                    directory = directory,
+                    validator = null,
+                    onHeaders = { _, _ -> },
+                    onProgress = { _, _ -> },
+                )
+            }
+            withTimeout(5_000) { segmentRequested.await() }
+            withTimeout(2_000) { task.cancelAndJoin() }
+            assertFalse(File(directory, "episode.mp4").exists())
+        }
+    }
+
+    @Test
+    fun parallelHttpCancellationAbortsStalledMidBodyChunkPromptly(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            val chunkRequested = CompletableDeferred<Unit>()
+            val totalBytes = 4096L
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    chunkRequested.complete(Unit)
+                    return MockResponse()
+                        .setResponseCode(206)
+                        .setHeader("Content-Range", "bytes 0-${totalBytes - 1}/$totalBytes")
+                        .setBody("a".repeat(totalBytes.toInt()))
+                        .throttleBody(1, 30, TimeUnit.SECONDS)
+                }
+            }
+            val partial = File(temporary.newFolder(), "chunked.mkv.part")
+            val task = async(Dispatchers.Default) {
+                FileOutputStream(partial).use { output ->
+                    ParallelHttpDownloader.downloadRemainingChunksParallel(
+                        client = downloadHttpClient,
+                        sourceUrl = server.url("/video.mkv").toString(),
+                        headers = emptyMap(),
+                        validator = null,
+                        output = output,
+                        startByte = 0L,
+                        totalBytes = totalBytes,
+                        onProgress = { _, _ -> },
+                    )
+                }
+            }
+            withTimeout(5_000) { chunkRequested.await() }
+            delay(150)
+            withTimeout(3_000) { task.cancelAndJoin() }
+        }
+    }
+
+    @Test
+    fun hlsCancellationAbortsStalledMidBodySegmentPromptly(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            val segmentRequested = CompletableDeferred<Unit>()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse = when (request.path) {
+                    "/master.m3u8" -> MockResponse().setBody(
+                        "#EXTM3U\n#EXTINF:4.0,\nseg0.ts\n#EXT-X-ENDLIST\n",
+                    )
+                    "/seg0.ts" -> {
+                        segmentRequested.complete(Unit)
+                        MockResponse()
+                            .setBody("x".repeat(4096))
+                            .throttleBody(1, 30, TimeUnit.SECONDS)
+                    }
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+            val directory = temporary.newFolder()
+            val item = downloadItem(server.url("/master.m3u8").toString()).copy(fileName = "episode-midbody.mp4")
+            val task = async(Dispatchers.Default) {
+                transferAndroidDownload(
+                    item = item,
+                    directory = directory,
+                    validator = null,
+                    onHeaders = { _, _ -> },
+                    onProgress = { _, _ -> },
+                )
+            }
+            withTimeout(5_000) { segmentRequested.await() }
+            delay(150)
+            withTimeout(3_000) { task.cancelAndJoin() }
+            assertFalse(File(directory, "episode-midbody.mp4").exists())
+        }
     }
 }
 

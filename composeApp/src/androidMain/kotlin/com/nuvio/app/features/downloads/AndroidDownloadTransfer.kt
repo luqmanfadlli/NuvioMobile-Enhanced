@@ -1,6 +1,7 @@
 package com.nuvio.app.features.downloads
 
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -25,12 +26,49 @@ internal class DownloadHttpException(val statusCode: Int) : IOException("Downloa
 
 internal suspend fun transferAndroidDownload(
     item: DownloadItem,
+    directory: File,
+    validator: String?,
+    client: OkHttpClient = downloadHttpClient,
+    checkpointDir: File? = null,
+    onHeaders: (totalBytes: Long?, validator: String?) -> Unit,
+    onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+): File {
+    check(directory.isDirectory || directory.mkdirs()) { "Cannot create downloads directory" }
+    val partial = File(directory, "${item.fileName}.part")
+    transferAndroidDownload(
+        item = item,
+        sink = FileDownloadSink(partial),
+        validator = validator,
+        client = client,
+        checkpointDir = checkpointDir,
+        onHeaders = onHeaders,
+        onProgress = onProgress,
+    )
+    return partial
+}
+
+internal suspend fun transferAndroidDownload(
+    item: DownloadItem,
     sink: DownloadSink,
     validator: String?,
     client: OkHttpClient = downloadHttpClient,
+    checkpointDir: File? = null,
     onHeaders: (totalBytes: Long?, validator: String?) -> Unit,
     onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
 ): Unit = coroutineScope {
+    if (item.sourceUrl.isHlsDownloadUrl()) {
+        require(File(item.fileName).name == item.fileName && item.fileName.isNotBlank())
+        HlsSegmentDownloader.download(
+            item = item,
+            sink = sink,
+            client = client,
+            checkpointDir = checkpointDir,
+            onHeaders = onHeaders,
+            onProgress = onProgress,
+        )
+        return@coroutineScope
+    }
+
     val activeCall = AtomicReference<Call?>()
     val transfer = async(Dispatchers.IO) {
         try {
@@ -43,7 +81,9 @@ internal suspend fun transferAndroidDownload(
                 val request = Request.Builder().url(item.sourceUrl).apply {
                     item.sourceHeaders.forEach { (key, value) ->
                         if (!key.equals("Range", true) && !key.equals("If-Range", true) &&
-                            !key.equals("Accept-Encoding", true)) header(key, value)
+                            !key.equals("Accept-Encoding", true)) {
+                            runCatching { header(key, value) }
+                        }
                     }
                     header("Accept-Encoding", "identity")
                     if (offset > 0L) {
@@ -67,27 +107,72 @@ internal suspend fun transferAndroidDownload(
                         throw IOException("Server returned an invalid download range")
                     }
                     val startingBytes = if (resumed) offset else 0L
-                    val body = response.body ?: throw IOException("Download response is empty")
+                    val body = response.body
                     val contentLength = body.contentLength().takeIf { it >= 0L }
                     val totalBytes = range?.second ?: contentLength?.let { startingBytes + it }
                     val responseValidator = response.header("ETag")?.takeUnless { it.startsWith("W/") }
                         ?: response.header("Last-Modified")
-                    onHeaders(totalBytes, responseValidator)
+                    val effectiveValidator = if (resumed) (responseValidator ?: validator) else responseValidator
+                    val resolvedUrl = response.request.url.toString()
+                    val acceptsRanges = resumed ||
+                        response.header("Accept-Ranges")?.contains("bytes", ignoreCase = true) == true
+                    val useParallelChunks = acceptsRanges &&
+                        totalBytes != null &&
+                        (totalBytes - startingBytes) >= HTTP_MIN_PARALLEL_FILE_SIZE
+                    val initialReadLimit = if (useParallelChunks && totalBytes != null) {
+                        (startingBytes + HTTP_CHUNK_SIZE_BYTES).coerceAtMost(totalBytes)
+                    } else {
+                        Long.MAX_VALUE
+                    }
+
+                    onHeaders(totalBytes, effectiveValidator)
                     var downloaded = startingBytes
                     onProgress(downloaded, totalBytes)
-                    body.byteStream().use { input ->
-                        sink.open(append = resumed && offset > 0L).use { output ->
+                    sink.open(append = resumed && offset > 0L).use { output ->
+                        body.byteStream().use { input ->
                             val buffer = ByteArray(64 * 1024)
-                            while (true) {
+                            while (downloaded < initialReadLimit) {
                                 ensureActive()
-                                val size = input.read(buffer)
+                                val maxToRead = (initialReadLimit - downloaded)
+                                    .coerceAtMost(buffer.size.toLong())
+                                    .toInt()
+                                val size = input.read(buffer, 0, maxToRead)
                                 if (size == -1) break
                                 output.write(buffer, 0, size)
                                 downloaded += size
                                 onProgress(downloaded, totalBytes)
                             }
-                            output.fd.sync()
                         }
+                        if (useParallelChunks && totalBytes != null && downloaded < totalBytes) {
+                            ensureActive()
+                            activeCall.get()?.cancel()
+                            downloaded = try {
+                                ParallelHttpDownloader.downloadRemainingChunksParallel(
+                                    client = client,
+                                    sourceUrl = resolvedUrl,
+                                    headers = item.sourceHeaders,
+                                    validator = effectiveValidator,
+                                    output = output,
+                                    startByte = downloaded,
+                                    totalBytes = totalBytes,
+                                    onProgress = onProgress,
+                                )
+                            } catch (fallback: ParallelChunkFallbackException) {
+                                ensureActive()
+                                downloadSequentiallyFrom(
+                                    client = client,
+                                    resolvedUrl = resolvedUrl,
+                                    headers = item.sourceHeaders,
+                                    validator = effectiveValidator,
+                                    output = output,
+                                    startByte = fallback.writtenBytes,
+                                    totalBytes = totalBytes,
+                                    activeCall = activeCall,
+                                    onProgress = onProgress,
+                                )
+                            }
+                        }
+                        output.fd.sync()
                     }
                     ensureActive()
                     if (totalBytes != null && downloaded != totalBytes) {
@@ -106,6 +191,53 @@ internal suspend fun transferAndroidDownload(
         transfer.await()
     } finally {
         activeCall.get()?.cancel()
+    }
+}
+
+private suspend fun downloadSequentiallyFrom(
+    client: OkHttpClient,
+    resolvedUrl: String,
+    headers: Map<String, String>,
+    validator: String?,
+    output: FileOutputStream,
+    startByte: Long,
+    totalBytes: Long,
+    activeCall: AtomicReference<Call?>,
+    onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
+): Long {
+    val request = Request.Builder().url(resolvedUrl).apply {
+        headers.forEach { (key, value) ->
+            if (!key.equals("Range", true) && !key.equals("If-Range", true) &&
+                !key.equals("Accept-Encoding", true)) {
+                runCatching { header(key, value) }
+            }
+        }
+        header("Accept-Encoding", "identity")
+        header("Range", "bytes=$startByte-")
+        validator?.let { header("If-Range", it) }
+    }.build()
+    val call = client.newCall(request)
+    activeCall.set(call)
+    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+    call.execute().use { response ->
+        if (!response.isSuccessful) throw DownloadHttpException(response.code)
+        val range = response.header("Content-Range")?.let(::parseDownloadContentRange)
+        if (response.code != 206 || range == null || range.first != startByte) {
+            throw IOException("Server failed sequential range fallback at $startByte")
+        }
+        var downloaded = startByte
+        response.body.byteStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (downloaded < totalBytes) {
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val size = input.read(buffer)
+                if (size == -1) break
+                output.write(buffer, 0, size)
+                downloaded += size
+                onProgress(downloaded, totalBytes)
+            }
+        }
+        return downloaded
     }
 }
 

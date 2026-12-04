@@ -33,8 +33,26 @@ internal class AndroidDownloadStore(private val directory: File) {
     fun begin(item: DownloadItem, exportTreeUri: String? = null): AndroidDownloadTransfer = synchronized(lock) {
         val previous = get(item.fileName)?.takeIf { it.item.id == item.id }
         if (previous?.item?.status == DownloadStatus.Downloading) return@synchronized previous
+        val mergedItem = if (previous != null && previous.item.attemptedMirrorCount > item.attemptedMirrorCount) {
+            item.copy(
+                sourceUrl = previous.item.sourceUrl,
+                sourceHeaders = previous.item.sourceHeaders,
+                sourceResponseHeaders = previous.item.sourceResponseHeaders,
+                fallbackMirrors = previous.item.fallbackMirrors,
+                attemptedMirrorCount = previous.item.attemptedMirrorCount,
+                streamTitle = previous.item.streamTitle,
+                streamSubtitle = previous.item.streamSubtitle,
+                providerName = previous.item.providerName,
+                providerAddonId = previous.item.providerAddonId,
+                bingeGroup = previous.item.bingeGroup ?: item.bingeGroup,
+                downloadedBytes = previous.item.downloadedBytes,
+                totalBytes = previous.item.totalBytes,
+            )
+        } else {
+            item
+        }
         val transfer = AndroidDownloadTransfer(
-            item = item.copy(status = DownloadStatus.Downloading, errorMessage = null, localFileUri = null),
+            item = mergedItem.copy(status = DownloadStatus.Downloading, errorMessage = null, localFileUri = null),
             jobId = previous?.jobId ?: ((state.value.values.maxOfOrNull { it.jobId } ?: 0) + 1),
             generation = UUID.randomUUID().toString(),
             validator = previous?.validator,

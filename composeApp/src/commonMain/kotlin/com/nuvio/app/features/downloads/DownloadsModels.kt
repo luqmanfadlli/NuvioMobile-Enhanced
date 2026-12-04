@@ -13,6 +13,7 @@ import nuvio.composeapp.generated.resources.downloads_enqueue_started
 import nuvio.composeapp.generated.resources.downloads_enqueue_unsupported_format
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.StringResource
+import nuvio.composeapp.generated.resources.downloads_resolution_addon_order
 import nuvio.composeapp.generated.resources.downloads_resolution_720p
 import nuvio.composeapp.generated.resources.downloads_resolution_1080p
 import nuvio.composeapp.generated.resources.downloads_resolution_2160p
@@ -30,6 +31,7 @@ enum class DownloadPreferredResolution(
     val resolution: Int,
     val label: StringResource,
 ) {
+    FOLLOW_ADDON_ORDER(0, Res.string.downloads_resolution_addon_order),
     P720(720, Res.string.downloads_resolution_720p),
     P1080(1080, Res.string.downloads_resolution_1080p),
     P2160(2160, Res.string.downloads_resolution_2160p);
@@ -87,6 +89,18 @@ data class SmartDownloadsSettings(
 }
 
 @Serializable
+data class DownloadFallbackMirror(
+    val sourceUrl: String,
+    val sourceHeaders: Map<String, String> = emptyMap(),
+    val sourceResponseHeaders: Map<String, String> = emptyMap(),
+    val streamTitle: String = "",
+    val streamSubtitle: String? = null,
+    val providerName: String = "",
+    val providerAddonId: String? = null,
+    val bingeGroup: String? = null,
+)
+
+@Serializable
 data class DownloadItem(
     val id: String,
     val contentType: String,
@@ -109,6 +123,8 @@ data class DownloadItem(
     val sourceUrl: String,
     val sourceHeaders: Map<String, String> = emptyMap(),
     val sourceResponseHeaders: Map<String, String> = emptyMap(),
+    val fallbackMirrors: List<DownloadFallbackMirror> = emptyList(),
+    val attemptedMirrorCount: Int = 0,
     val subtitleRequests: List<SubtitleAddonRequest> = emptyList(),
     val sourceSubtitles: List<StreamSubtitle> = emptyList(),
     val localFileUri: String? = null,

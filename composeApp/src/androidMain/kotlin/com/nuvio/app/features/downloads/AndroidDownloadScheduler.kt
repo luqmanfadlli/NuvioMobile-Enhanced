@@ -163,10 +163,16 @@ internal class AndroidDownloadScheduler(val context: Context) {
         cleanupScope.launch {
             lock(fileName).withLock {
                 if (store.get(fileName) == null) {
-                    File(directory, "$fileName.part").delete()
+                    val partFile = File(directory, "$fileName.part")
+                    partFile.delete()
+                    HlsSegmentDownloader.hlsIndexFileFor(partFile).delete()
+                    HlsSegmentDownloader.hlsCheckpointFileFor(File(context.filesDir, "download-transfers"), fileName).delete()
                     transfer?.partialDocumentUri?.let(AndroidDownloadExport::delete)
                     DownloadSubtitleStorage(File(directory, fileName).toURI().toString()).remove()
                 }
+            }
+            if (store.get(fileName) == null) {
+                locks.remove(fileName)
             }
         }
     }
@@ -208,108 +214,163 @@ internal class AndroidDownloadScheduler(val context: Context) {
             }
         }
         try {
-            var lastProgressAt = 0L
-            val onHeaders: (Long?, String?) -> Unit = { total, validator ->
-                updateActive(transfer) { it.copy(validator = validator, item = it.item.copy(totalBytes = total)) }
-            }
-            val reportProgress: (Long, Long?) -> Unit = { bytes, total ->
-                val now = SystemClock.elapsedRealtime()
-                if (now - lastProgressAt >= 1_000L || bytes == total) {
-                    lastProgressAt = now
-                    updateActive(transfer) {
-                        it.copy(
-                            retryCount = if (bytes > it.item.downloadedBytes) 0 else it.retryCount,
-                            item = it.item.copy(downloadedBytes = bytes, totalBytes = total),
+            var activeTransfer = store.get(fileName)?.takeIf { it.generation == transfer.generation } ?: transfer
+            val checkpointDir = File(context.filesDir, "download-transfers")
+            while (true) {
+                try {
+                    val lastProgressAt = java.util.concurrent.atomic.AtomicLong(0L)
+                    val onHeaders: (Long?, String?) -> Unit = { total, validator ->
+                        updateActive(activeTransfer) { it.copy(validator = validator, item = it.item.copy(totalBytes = total)) }
+                    }
+                    val reportProgress: (Long, Long?) -> Unit = { bytes, total ->
+                        val now = SystemClock.elapsedRealtime()
+                        val prev = lastProgressAt.get()
+                        val isComplete = total != null && total > 0L && bytes == total
+                        if ((now - prev >= 1_000L || isComplete) && lastProgressAt.compareAndSet(prev, now)) {
+                            updateActive(activeTransfer) {
+                                it.copy(
+                                    retryCount = if (bytes > it.item.downloadedBytes) 0 else it.retryCount,
+                                    item = it.item.copy(downloadedBytes = bytes, totalBytes = total),
+                                )
+                            }?.let(onProgress)
+                        }
+                    }
+
+                    val exportFolder = activeTransfer.exportTreeUri?.let { treeUri ->
+                        AndroidDownloadExport.writableFolder(treeUri).also {
+                            if (it == null) Log.w(TAG, "Download location unavailable, keeping $fileName in app storage")
+                        }
+                    }
+                    val partialDocument = if (exportFolder != null && !destination.isFile) {
+                        directPartial(activeTransfer, exportFolder)
+                    } else null
+                    if (!isActive(activeTransfer)) return@withLock false
+
+                    if (partialDocument != null) {
+                        transferAndroidDownload(
+                            item = activeTransfer.item,
+                            sink = AndroidDownloadExport.sink(partialDocument),
+                            validator = activeTransfer.validator,
+                            client = client,
+                            checkpointDir = checkpointDir,
+                            onHeaders = onHeaders,
+                            onProgress = reportProgress,
                         )
-                    }?.let(onProgress)
-                }
-            }
+                        currentCoroutineContext().ensureActive()
+                        subtitles.join()
+                        updateActive(activeTransfer) { current ->
+                            val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
+                            runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
+                            val bytes = runCatching { AndroidDownloadExport.sink(finalUri).length() }
+                                .getOrDefault(current.item.downloadedBytes)
+                            current.copy(
+                                partialDocumentUri = null,
+                                item = current.item.copy(
+                                    status = DownloadStatus.Completed,
+                                    localFileUri = finalUri,
+                                    downloadedBytes = bytes,
+                                    totalBytes = bytes,
+                                    errorMessage = null,
+                                ),
+                            )
+                        }
+                        return@withLock false
+                    }
 
-            val exportFolder = transfer.exportTreeUri?.let { treeUri ->
-                AndroidDownloadExport.writableFolder(treeUri).also {
-                    if (it == null) Log.w(TAG, "Download location unavailable, keeping $fileName in app storage")
-                }
-            }
-            val partialDocument = if (exportFolder != null && !destination.isFile) {
-                directPartial(transfer, exportFolder)
-            } else null
-            if (!isActive(transfer)) return@withLock false
-
-            if (partialDocument != null) {
-                transferAndroidDownload(
-                    item = transfer.item,
-                    sink = AndroidDownloadExport.sink(partialDocument),
-                    validator = transfer.validator,
-                    client = client,
-                    onHeaders = onHeaders,
-                    onProgress = reportProgress,
-                )
-                currentCoroutineContext().ensureActive()
-                subtitles.join()
-                updateActive(transfer) { current ->
-                    val finalUri = AndroidDownloadExport.finalizePartial(partialDocument, fileName).toString()
-                    runCatching { AndroidDownloadExport.moveSubtitles(destination, finalUri) }
-                    val bytes = runCatching { AndroidDownloadExport.sink(finalUri).length() }
-                        .getOrDefault(current.item.downloadedBytes)
-                    current.copy(
-                        partialDocumentUri = null,
-                        item = current.item.copy(
+                    val partialFile = File(directory, "$fileName.part")
+                    if (!destination.isFile) {
+                        transferAndroidDownload(
+                            item = activeTransfer.item,
+                            sink = FileDownloadSink(partialFile),
+                            validator = activeTransfer.validator,
+                            client = client,
+                            checkpointDir = checkpointDir,
+                            onHeaders = onHeaders,
+                            onProgress = reportProgress,
+                        )
+                    }
+                    currentCoroutineContext().ensureActive()
+                    if (!isActive(activeTransfer)) return@withLock false
+                    subtitles.join()
+                    if (!destination.isFile && !partialFile.renameTo(destination)) {
+                        throw IOException("Could not finalize the downloaded file")
+                    }
+                    val bytes = destination.length()
+                    val exportedUri = exportFolder?.let { AndroidDownloadExport.copyInto(it, destination).toString() }
+                    val completed = updateActive(activeTransfer) { current ->
+                        if (exportedUri != null) {
+                            AndroidDownloadExport.moveSubtitles(destination, exportedUri)
+                            destination.delete()
+                        }
+                        current.copy(item = current.item.copy(
                             status = DownloadStatus.Completed,
-                            localFileUri = finalUri,
+                            localFileUri = exportedUri ?: destination.toURI().toString(),
                             downloadedBytes = bytes,
                             totalBytes = bytes,
                             errorMessage = null,
-                        ),
+                        ))
+                    }
+                    if (exportedUri != null && completed?.item?.localFileUri != exportedUri) {
+                        AndroidDownloadExport.delete(exportedUri)
+                    }
+                    return@withLock false
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    currentCoroutineContext().ensureActive()
+                    val current = store.get(fileName)?.takeIf { it.generation == transfer.generation }
+                    if (current == null || !isActive(current)) return@withLock false
+                    val retry = shouldRetryAndroidDownload(
+                        error = error,
+                        retries = current.retryCount,
+                        hasFallbackMirrors = current.item.fallbackMirrors.isNotEmpty(),
                     )
+                    if (retry) {
+                        updateActive(current) { it.copy(retryCount = it.retryCount + 1) }
+                        return@withLock true
+                    }
+                    val nextMirror = current.item.fallbackMirrors.firstOrNull()
+                    if (nextMirror != null) {
+                        val partFile = File(directory, "$fileName.part")
+                        partFile.delete()
+                        HlsSegmentDownloader.hlsIndexFileFor(partFile).delete()
+                        HlsSegmentDownloader.hlsCheckpointFileFor(checkpointDir, fileName).delete()
+                        current.partialDocumentUri?.let(AndroidDownloadExport::delete)
+                        val switched = updateActive(current) { state ->
+                            val item = state.item
+                            state.copy(
+                                validator = null,
+                                retryCount = 0,
+                                partialDocumentUri = null,
+                                item = item.copy(
+                                    sourceUrl = nextMirror.sourceUrl,
+                                    sourceHeaders = nextMirror.sourceHeaders,
+                                    sourceResponseHeaders = nextMirror.sourceResponseHeaders,
+                                    streamTitle = nextMirror.streamTitle.ifBlank { item.streamTitle },
+                                    streamSubtitle = nextMirror.streamSubtitle ?: item.streamSubtitle,
+                                    providerName = nextMirror.providerName.ifBlank { item.providerName },
+                                    providerAddonId = nextMirror.providerAddonId ?: item.providerAddonId,
+                                    bingeGroup = nextMirror.bingeGroup ?: item.bingeGroup,
+                                    fallbackMirrors = item.fallbackMirrors.drop(1),
+                                    attemptedMirrorCount = item.attemptedMirrorCount + 1,
+                                    downloadedBytes = 0L,
+                                    totalBytes = null,
+                                    errorMessage = null,
+                                ),
+                            )
+                        }
+                        if (switched != null) {
+                            activeTransfer = switched
+                            onProgress(switched)
+                            continue
+                        }
+                    }
+                    fail(current, error)
+                    return@withLock false
                 }
-                return@withLock false
             }
-
-            val partialFile = File(directory, "$fileName.part")
-            if (!destination.isFile) {
-                transferAndroidDownload(
-                    item = transfer.item,
-                    sink = FileDownloadSink(partialFile),
-                    validator = transfer.validator,
-                    client = client,
-                    onHeaders = onHeaders,
-                    onProgress = reportProgress,
-                )
-            }
-            currentCoroutineContext().ensureActive()
-            if (!isActive(transfer)) return@withLock false
-            subtitles.join()
-            if (!destination.isFile && !partialFile.renameTo(destination)) {
-                throw IOException("Could not finalize the downloaded file")
-            }
-            val bytes = destination.length()
-            val exportedUri = exportFolder?.let { AndroidDownloadExport.copyInto(it, destination).toString() }
-            val completed = updateActive(transfer) { current ->
-                if (exportedUri != null) {
-                    AndroidDownloadExport.moveSubtitles(destination, exportedUri)
-                    destination.delete()
-                }
-                current.copy(item = current.item.copy(
-                    status = DownloadStatus.Completed,
-                    localFileUri = exportedUri ?: destination.toURI().toString(),
-                    downloadedBytes = bytes,
-                    totalBytes = bytes,
-                    errorMessage = null,
-                ))
-            }
-            if (exportedUri != null && completed?.item?.localFileUri != exportedUri) {
-                AndroidDownloadExport.delete(exportedUri)
-            }
+            @Suppress("UNREACHABLE_CODE")
             false
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            currentCoroutineContext().ensureActive()
-            if (!isActive(transfer)) return@withLock false
-            val retry = shouldRetryAndroidDownload(error, transfer.retryCount)
-            if (retry) updateActive(transfer) { it.copy(retryCount = it.retryCount + 1) }
-            else fail(transfer, error)
-            retry
         } finally {
             subtitles.cancel()
             if (network != null) withContext(NonCancellable + Dispatchers.IO) { client.connectionPool.evictAll() }
@@ -373,9 +434,15 @@ internal class AndroidDownloadScheduler(val context: Context) {
     }
 }
 
-internal fun shouldRetryAndroidDownload(error: Exception, retries: Int): Boolean =
-    retries < 4 && when (error) {
+internal fun shouldRetryAndroidDownload(
+    error: Exception,
+    retries: Int,
+    hasFallbackMirrors: Boolean = false,
+): Boolean {
+    val maxRetries = if (hasFallbackMirrors) 1 else 4
+    return retries < maxRetries && when (error) {
         is DownloadHttpException -> error.statusCode == 408 || error.statusCode == 429 || error.statusCode in 500..599
         is IOException -> true
         else -> false
     }
+}

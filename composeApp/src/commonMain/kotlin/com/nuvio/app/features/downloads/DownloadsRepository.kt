@@ -184,6 +184,7 @@ object DownloadsRepository {
         stream: StreamItem,
         episodeOverview: String? = null,
         showMeta: MetaDetails? = null,
+        fallbackStreams: List<StreamItem> = emptyList(),
     ): DownloadEnqueueResult {
         ensureLoaded()
 
@@ -195,6 +196,25 @@ object DownloadsRepository {
         if (!sourceUrl.isSupportedDownloadUrl()) {
             return DownloadEnqueueResult.UnsupportedFormat
         }
+
+        val fallbackMirrors = fallbackStreams
+            .mapNotNull { candidate ->
+                val url = candidate.playableDirectUrl?.trim()?.takeIf { it.isNotBlank() && it != sourceUrl }
+                    ?: return@mapNotNull null
+                if (!url.isSupportedDownloadUrl()) return@mapNotNull null
+                DownloadFallbackMirror(
+                    sourceUrl = url,
+                    sourceHeaders = sanitizeRequestHeaders(candidate.behaviorHints.proxyHeaders?.request),
+                    sourceResponseHeaders = sanitizeResponseHeaders(candidate.behaviorHints.proxyHeaders?.response),
+                    streamTitle = candidate.streamLabel,
+                    streamSubtitle = candidate.streamSubtitle,
+                    providerName = candidate.addonName,
+                    providerAddonId = candidate.addonId,
+                    bingeGroup = candidate.behaviorHints.bingeGroup?.trim()?.takeIf { it.isNotEmpty() },
+                )
+            }
+            .distinctBy { it.sourceUrl }
+            .take(4)
 
         val now = DownloadsClock.nowEpochMs()
         val logicalKey = buildLogicalKey(
@@ -259,6 +279,8 @@ object DownloadsRepository {
             sourceUrl = sourceUrl,
             sourceHeaders = sanitizeRequestHeaders(stream.behaviorHints.proxyHeaders?.request),
             sourceResponseHeaders = sanitizeResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
+            fallbackMirrors = fallbackMirrors,
+            attemptedMirrorCount = 0,
             subtitleRequests = addonSubtitleRequests(
                 type = contentType,
                 videoId = videoId,
@@ -616,6 +638,33 @@ object DownloadsRepository {
         activeHandles[item.id] = handle
     }
 
+    internal fun syncMirrorRotation(platformItem: DownloadItem) {
+        scope.launch {
+            mutateItem(platformItem.id) { current ->
+                if (platformItem.attemptedMirrorCount <= current.attemptedMirrorCount) {
+                    current
+                } else {
+                    current.copy(
+                        sourceUrl = platformItem.sourceUrl,
+                        sourceHeaders = platformItem.sourceHeaders,
+                        sourceResponseHeaders = platformItem.sourceResponseHeaders,
+                        fallbackMirrors = platformItem.fallbackMirrors,
+                        attemptedMirrorCount = platformItem.attemptedMirrorCount,
+                        streamTitle = platformItem.streamTitle,
+                        streamSubtitle = platformItem.streamSubtitle,
+                        providerName = platformItem.providerName,
+                        providerAddonId = platformItem.providerAddonId,
+                        bingeGroup = platformItem.bingeGroup ?: current.bingeGroup,
+                        downloadedBytes = platformItem.downloadedBytes,
+                        totalBytes = platformItem.totalBytes,
+                        updatedAtEpochMs = DownloadsClock.nowEpochMs(),
+                        errorMessage = null,
+                    )
+                }
+            }
+        }
+    }
+
     private fun mutateItem(downloadId: String, transform: (DownloadItem) -> DownloadItem) {
         var changed = false
         val updated = _uiState.value.items.map { item ->
@@ -821,6 +870,7 @@ private fun String.sanitizeFileName(): String =
     trim().replace(Regex("[^A-Za-z0-9._ -]"), "_")
 
 private fun String.fileExtensionFromUrl(): String {
+    if (isHlsDownloadUrl()) return "mp4"
     val withoutQuery = substringBefore('?').substringBefore('#')
     val suffix = withoutQuery.substringAfterLast('.', missingDelimiterValue = "")
         .lowercase()
@@ -833,10 +883,19 @@ private fun String.fileExtensionFromUrl(): String {
     }
 }
 
-internal fun String.isSupportedDownloadUrl(): Boolean {
+internal fun String.isHlsDownloadUrl(): Boolean {
+    val normalized = trim().lowercase()
+    return normalized.endsWith(".m3u8") ||
+        normalized.contains(".m3u8?") ||
+        normalized.contains(".m3u8#")
+}
+
+internal fun String.isSupportedDownloadUrl(
+    allowHls: Boolean = DownloadsPlatformDownloader.supportsHlsDownloads,
+): Boolean {
     val normalized = trim().lowercase()
     if (normalized.startsWith("magnet:")) return false
-    if (normalized.endsWith(".m3u8") || normalized.contains(".m3u8?")) return false
+    if (!allowHls && isHlsDownloadUrl()) return false
     if (normalized.endsWith(".mpd") || normalized.contains(".mpd?")) return false
     if (normalized.endsWith(".torrent") || normalized.contains(".torrent?")) return false
     return normalized.startsWith("http://") || normalized.startsWith("https://")

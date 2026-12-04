@@ -255,6 +255,10 @@ fun StreamsScreen(
     }
 
     val startStreamDownload: (StreamItem) -> Unit = { stream ->
+        val fallbackMirrors = uiState.groups
+            .flatMap { it.streams }
+            .filter { it != stream && !it.playableDirectUrl.isNullOrBlank() && StreamSourcePrefillSelector.isDownloadCapable(it) }
+            .take(StreamSourcePrefillSelector.MAX_FALLBACK_MIRRORS)
 
             if (DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)) {
                 downloadScope.launch {
@@ -280,6 +284,7 @@ fun StreamsScreen(
                                 episodeThumbnail = episodeThumbnail,
                                 stream = resolved.stream,
                                 episodeOverview = episodeOverview,
+                                fallbackStreams = fallbackMirrors,
                             )
                             NuvioToastController.show(result.toastMessage())
                         }
@@ -307,6 +312,7 @@ fun StreamsScreen(
                     episodeThumbnail = episodeThumbnail,
                     stream = stream,
                     episodeOverview = episodeOverview,
+                    fallbackStreams = fallbackMirrors,
                 )
                 NuvioToastController.show(result.toastMessage())
             }

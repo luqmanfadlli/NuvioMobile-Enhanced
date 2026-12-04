@@ -3,6 +3,8 @@ package com.nuvio.app.features.downloads
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaPerson
 import com.nuvio.app.features.details.MetaVideo
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -63,25 +65,26 @@ data class StoredOfflineMeta(
  * details page still works without a connection.
  */
 internal class OfflineMetadataStore {
+    private val lock = SynchronizedObject()
     private val byShowId = mutableMapOf<String, StoredOfflineMeta>()
 
-    operator fun get(showId: String): StoredOfflineMeta? = byShowId[showId]
+    operator fun get(showId: String): StoredOfflineMeta? = synchronized(lock) { byShowId[showId] }
 
-    fun snapshot(): Map<String, StoredOfflineMeta> = byShowId.toMap()
+    fun snapshot(): Map<String, StoredOfflineMeta> = synchronized(lock) { byShowId.toMap() }
 
-    fun replaceAll(stored: Map<String, StoredOfflineMeta>) {
+    fun replaceAll(stored: Map<String, StoredOfflineMeta>) = synchronized(lock) {
         byShowId.clear()
         byShowId.putAll(stored)
     }
 
-    fun clear() = byShowId.clear()
+    fun clear() = synchronized(lock) { byShowId.clear() }
 
-    fun remove(showId: String) {
+    fun remove(showId: String) = synchronized(lock) {
         byShowId.remove(showId)
     }
 
     /** Merges fresh details into the stored copy, keeping stored values the new copy lacks. */
-    fun merge(meta: MetaDetails): Boolean {
+    fun merge(meta: MetaDetails): Boolean = synchronized(lock) {
         val existing = byShowId[meta.id]
         val updated = StoredOfflineMeta(
             showId = meta.id,
@@ -99,9 +102,9 @@ internal class OfflineMetadataStore {
             videos = (meta.videos.map { it.toStored() }.ifEmpty { existing?.videos.orEmpty() }).take(MAX_STORED_VIDEOS),
             cast = (meta.cast.map { it.toStored() }.ifEmpty { existing?.cast.orEmpty() }).take(MAX_STORED_CAST),
         )
-        if (updated == existing) return false
+        if (updated == existing) return@synchronized false
         byShowId[meta.id] = updated
-        return true
+        true
     }
 
     /** Records what is known about a title when no full details are cached, e.g. from a deep link. */
@@ -113,7 +116,7 @@ internal class OfflineMetadataStore {
         poster: String?,
         background: String?,
         episode: StoredDownloadedVideoMeta?,
-    ) {
+    ) = synchronized(lock) {
         val existing = byShowId[showId] ?: StoredOfflineMeta(showId = showId, title = title.boundedTitle(), type = type)
         val isNewEpisode = episode != null &&
             existing.videos.none { it.season == episode.season && it.episode == episode.episode }

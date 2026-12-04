@@ -15,6 +15,8 @@ import java.io.File
 import java.net.URI
 
 internal actual object DownloadsPlatformDownloader {
+    actual val supportsHlsDownloads: Boolean = true
+
     // Transfers stream into a .part file and resume with a Range request.
     actual val restartKeepsProgress: Boolean = true
 
@@ -52,12 +54,20 @@ internal actual object DownloadsPlatformDownloader {
     ): DownloadsTaskHandle {
         val scheduler = checkNotNull(downloadScheduler) { "Downloads are not initialized" }
         val transfer = scheduler.enqueue(request.item)
+        var syncedMirrorCount = transfer.item.attemptedMirrorCount
+        if (syncedMirrorCount > request.item.attemptedMirrorCount) {
+            DownloadsRepository.syncMirrorRotation(transfer.item)
+        }
         val observer = observerScope.launch {
             scheduler.store.transfers.map { it[request.destinationFileName] }
                 .distinctUntilChanged()
                 .takeWhile { current ->
                     if (current == null || current.generation != transfer.generation) return@takeWhile false
                     val item = current.item
+                    if (item.attemptedMirrorCount > syncedMirrorCount) {
+                        syncedMirrorCount = item.attemptedMirrorCount
+                        DownloadsRepository.syncMirrorRotation(item)
+                    }
                     when (item.status) {
                         DownloadStatus.Downloading -> onProgress(item.downloadedBytes, item.totalBytes)
                         DownloadStatus.Completed -> onSuccess(checkNotNull(item.localFileUri), item.totalBytes)

@@ -26,6 +26,7 @@ internal data class BatchQueueItem(
     val season: Int,
     val episode: MetaVideo,
     val stream: StreamItem,
+    val fallbackStreams: List<StreamItem> = emptyList(),
 )
 
 /**
@@ -45,24 +46,42 @@ internal object BatchDownloadQueuer {
             for (item in items) {
                 if (ProfileRepository.activeProfileId != startingProfileId) break
                 val target = meta.batchTargetFor(item.episode, item.season)
-                val streamToEnqueue = when (val resolved = resolveDownloadableStream(item.stream, target)) {
-                    is StreamCandidateResolution.Success -> resolved.stream
-                    StreamCandidateResolution.MissingApiKey -> {
-                        // Only debrid sources need the key; other episodes may use direct links.
+                val allCandidates = listOf(item.stream) + item.fallbackStreams
+                var resolvedStream: StreamItem? = null
+                var remainingFallbacks: List<StreamItem> = emptyList()
+                var lastFailureReason: String? = null
+                var missingApiKey = false
+
+                for ((index, candidate) in allCandidates.withIndex()) {
+                    when (val resolved = resolveDownloadableStream(candidate, target)) {
+                        is StreamCandidateResolution.Success -> {
+                            resolvedStream = resolved.stream
+                            remainingFallbacks = allCandidates.drop(index + 1)
+                            break
+                        }
+                        StreamCandidateResolution.MissingApiKey -> {
+                            missingApiKey = true
+                        }
+                        is StreamCandidateResolution.Failed -> {
+                            lastFailureReason = resolved.reason
+                        }
+                    }
+                }
+
+                val streamToEnqueue = resolvedStream
+                if (streamToEnqueue == null) {
+                    if (missingApiKey && lastFailureReason == null) {
                         InAppLogger.warn("Downloads/Batch", "Missing debrid API key, skipping S${target.season}E${target.episode}")
-                        failedCount++
-                        continue
+                    } else {
+                        InAppLogger.warn("Downloads/Batch", "Skipping S${target.season}E${target.episode}: ${lastFailureReason ?: "No playable source"}")
                     }
-                    is StreamCandidateResolution.Failed -> {
-                        InAppLogger.warn("Downloads/Batch", "Skipping S${target.season}E${target.episode}: ${resolved.reason}")
-                        failedCount++
-                        continue
-                    }
+                    failedCount++
+                    continue
                 }
 
                 val didEnqueue = withContext(Dispatchers.Main) {
                     if (ProfileRepository.activeProfileId != startingProfileId) return@withContext false
-                    if (!enqueue(meta, item.episode, target, streamToEnqueue)) failedCount++
+                    if (!enqueue(meta, item.episode, target, streamToEnqueue, remainingFallbacks)) failedCount++
                     true
                 }
                 if (!didEnqueue) break
@@ -84,7 +103,13 @@ internal object BatchDownloadQueuer {
         queueJob = SupervisorJob()
     }
 
-    private fun enqueue(meta: MetaDetails, episode: MetaVideo, target: BatchEpisodeTarget, stream: StreamItem): Boolean {
+    private fun enqueue(
+        meta: MetaDetails,
+        episode: MetaVideo,
+        target: BatchEpisodeTarget,
+        stream: StreamItem,
+        fallbackStreams: List<StreamItem> = emptyList(),
+    ): Boolean {
         val episodeDetails = episode.takeUnless { target.isSingleTitle }
         val result = DownloadsRepository.enqueueFromStream(
             contentType = meta.type,
@@ -101,6 +126,7 @@ internal object BatchDownloadQueuer {
             episodeThumbnail = episodeDetails?.thumbnail,
             stream = stream,
             showMeta = meta,
+            fallbackStreams = fallbackStreams,
         )
         val succeeded = result.isSuccess
         if (!succeeded) InAppLogger.warn("Downloads/Batch", "Enqueue returned ${result.name} for S${target.season}E${target.episode}")

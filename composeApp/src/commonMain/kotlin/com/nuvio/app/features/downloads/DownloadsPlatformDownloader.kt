@@ -13,6 +13,9 @@ internal interface DownloadsTaskHandle {
 }
 
 internal expect object DownloadsPlatformDownloader {
+    /** Whether this platform downloads HLS (.m3u8) playlists natively. */
+    val supportsHlsDownloads: Boolean
+
     /** Whether cancelling and restarting a running transfer keeps its downloaded bytes. */
     val restartKeepsProgress: Boolean
 
