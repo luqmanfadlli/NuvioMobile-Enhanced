@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_anime_preset_title">Anime upscaler</string>
+    <string name="player_anime_preset_off">Off</string>
+    <string name="player_anime_preset_off_desc">No Anime4K processing</string>
+    <string name="player_anime_preset_fast">Fast</string>
+    <string name="player_anime_preset_fast_desc">Light chain for any device</string>
+    <string name="player_anime_preset_soft">Soft &amp; Clear</string>
+    <string name="player_anime_preset_soft_desc">Smooth lines &amp; balanced detail. Heavier on the GPU; uses Fast above 1080p</string>
+    <string name="player_anime_preset_sharp">Sharp &amp; Detailed</string>
+    <string name="player_anime_preset_sharp_desc">Maximum clarity &amp; fine lines. Heaviest, may warm the device; uses Fast above 1080p</string>
+    <string name="player_anime_scope_anime_only">Anime Only</string>
+    <string name="player_anime_scope_anime_only_desc">Anime and cartoons only</string>
+    <string name="player_anime_scope_all_media">All Media</string>
+    <string name="player_anime_scope_all_media_desc">For all contents</string>
+    <string name="player_anime_motion_title">Motion smoothing</string>
+    <string name="player_anime_motion_desc">Interpolates frames for smoother motion</string>
+    <string name="player_anime_motion_scope_anime_only_desc">60 FPS for Anime and Cartoons only</string>
+    <string name="player_anime_motion_scope_all_media_desc">60 FPS for all contents</string>
+</resources>

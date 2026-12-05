@@ -26,6 +26,32 @@ class MetaDetailsParserTest {
         assertEquals("2019-01-01", parse(""""releaseInfo":"","released":"2019-01-01""""))
         assertEquals("2019", parse(""""year":2019"""))
         assertNull(parse(""""videos":[{"id":"tt1234567:2:1","title":"Episode","released":"2024-01-01"}]"""))
+    fun `parse preserves addon cast IDs through duplicate entries`() {
+        val result = MetaDetailsParser.parse(
+            """
+            {
+              "meta": {
+                "id": "tt36586020",
+                "type": "movie",
+                "name": "Other Mommy",
+                "cast": ["Jessica Chastain", "Glenn Close"],
+                "app_extras": {
+                  "cast": [
+                    {"name":"Jessica Chastain","character":"Mom"},
+                    {"name":"jessica chastain","tmdbId":83002},
+                    {"name":"Glenn Close","tmdbId":"515"},
+                    {"name":"No ID","tmdbId":{"unexpected":7}},
+                    {"name":"Invalid ID","tmdbId":0}
+                  ]
+                }
+              }
+            }
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf(83002, 515, null, null), result.cast.map { it.tmdbId })
+        assertEquals("Jessica Chastain", result.cast.first().name)
+        assertEquals("Mom", result.cast.first().role)
     }
 
 

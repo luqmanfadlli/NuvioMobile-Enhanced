@@ -383,7 +383,7 @@ final class AudioSyncSherpaRecognizer: NSObject, AudioSyncNativeRecognizer {
     private var recognizer: OpaquePointer?
 
     init?(encoder: String, decoder: String, joiner: String, tokens: String, threads: Int32, provider: String) {
-        let strings = [encoder, decoder, joiner, tokens, provider, "transducer", "greedy_search"].map { strdup($0) }
+        let strings = [encoder, decoder, joiner, tokens, provider, "transducer", "greedy_search"].map { $0.withCString { strdup($0) } }
         defer { strings.forEach { free($0) } }
         var config = SherpaOnnxOfflineRecognizerConfig()
         config.feat_config.sample_rate = audioSyncSampleRate

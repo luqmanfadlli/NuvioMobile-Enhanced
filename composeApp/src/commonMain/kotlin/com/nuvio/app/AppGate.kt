@@ -1,6 +1,7 @@
 package com.nuvio.app
 
 import com.nuvio.app.features.settings.PreloadAppBrandWordmark
+import com.nuvio.app.features.settings.ThemeSettingsRepository
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -219,6 +220,7 @@ internal fun AppGate(
     }
 
     fun afterProfilePreload(profile: NuvioProfile, select: () -> Unit) {
+        ThemeSettingsRepository.applyProfileTheme(profile.profileIndex)
         gateScope.launch {
             ProfileRepository.preload(profile.profileIndex)
             if (transitioningProfile?.profileIndex != profile.profileIndex) return@launch
