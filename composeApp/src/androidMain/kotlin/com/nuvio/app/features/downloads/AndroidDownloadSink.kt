@@ -14,7 +14,7 @@ internal interface DownloadSink {
     fun open(append: Boolean): FileOutputStream
 }
 
-internal class FileDownloadSink(private val file: File) : DownloadSink {
+internal class FileDownloadSink(internal val file: File) : DownloadSink {
     override fun length(): Long = file.takeIf(File::isFile)?.length() ?: 0L
 
     override fun open(append: Boolean): FileOutputStream {

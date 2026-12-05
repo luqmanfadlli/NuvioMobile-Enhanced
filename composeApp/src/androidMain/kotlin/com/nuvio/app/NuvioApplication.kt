@@ -15,6 +15,12 @@ import com.nuvio.app.core.network.DnsPlatform
 import com.nuvio.app.core.network.SharedOkHttpClient
 import com.nuvio.app.core.network.NetworkErrorInterceptor
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
+import com.nuvio.app.features.downloads.DownloadNetworkGuard
+import com.nuvio.app.features.downloads.DownloadsLiveStatusPlatform
+import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
+import com.nuvio.app.features.downloads.DownloadsSettingsStorage
+import com.nuvio.app.features.downloads.DownloadsStorage
+import com.nuvio.app.features.downloads.DownloadsStoragePlatform
 import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
 import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
 import io.ktor.client.HttpClient
@@ -31,6 +37,12 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         DnsPlatform.initialize(this)
+        DownloadsStorage.initialize(this)
+        DownloadsStoragePlatform.initialize(this)
+        DownloadsSettingsStorage.initialize(this)
+        DownloadNetworkGuard.initialize(this)
+        DownloadsPlatformDownloader.initialize(this)
+        DownloadsLiveStatusPlatform.initialize(this)
     }
 
     override fun newImageLoader(context: android.content.Context): ImageLoader {

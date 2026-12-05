@@ -27,7 +27,8 @@ object StreamAutoPlaySelector {
 
         val (directDebridEntries, remainingEntries) = nonDownloadedGroups.partition { group ->
             group.addonId.startsWith("debrid:") ||
-                group.streams.any { stream -> stream.isAddonDebridCandidate && stream.isDirectDebridStream }
+                (group.addonName !in addonRankByName &&
+                    group.streams.any { stream -> stream.isAddonDebridCandidate && stream.isDirectDebridStream })
         }
         if (installedOrder.isEmpty()) return downloadedEntries + directDebridEntries + remainingEntries
 

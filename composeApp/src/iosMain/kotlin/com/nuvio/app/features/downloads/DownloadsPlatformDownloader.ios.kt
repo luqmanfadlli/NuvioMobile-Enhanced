@@ -217,6 +217,8 @@ private fun hasResumeData(fileName: String): Boolean =
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual object DownloadsPlatformDownloader {
+    actual val supportsHlsDownloads: Boolean = false
+
     // A running task's bytes live only in its resume data, which carries the task's cellular rule.
     // So a transfer started under Wi-Fi-only stays Wi-Fi-only until it finishes, even after mobile
     // data is allowed; restarting it under the new rule would discard its progress.

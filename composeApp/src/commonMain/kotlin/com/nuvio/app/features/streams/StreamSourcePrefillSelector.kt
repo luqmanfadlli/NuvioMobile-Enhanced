@@ -15,28 +15,39 @@ internal data class StreamSelectionResult(
 )
 
 /**
- * Picks the source to download for each episode of a batch download.
+ * Picks and ranks download-capable sources for each episode of a batch download.
  *
- * Only download-capable streams are considered. Among them it prefers, in order:
- * 1. the smallest stream at or above the preferred resolution;
- * 2. otherwise the highest lower resolution, smallest first;
- * 3. otherwise, when no resolution is known, the smallest stream.
- * A known size beats an unknown one, and ties keep the input order.
+ * When [DownloadPreferredResolution.FOLLOW_ADDON_ORDER] is selected, strictly preserves
+ * incoming installed-addon and AIOStreams top-to-bottom rank order.
+ * When a resolution cap (720p / 1080p / 2160p) is configured, prefers streams at or below the
+ * cap in incoming top-to-bottom order, then smallest higher resolution, then unknown resolution.
+ * If [preferredBingeGroup] is provided, matching streams are promoted first within that ranking.
  */
 internal object StreamSourcePrefillSelector {
 
     private const val MIN_VALID_FILE_SIZE_BYTES = 10_000_000L
     private const val MAX_VALID_FILE_SIZE_BYTES = 250_000_000_000L
+    const val MAX_FALLBACK_MIRRORS = 4
 
-    private val smallestFirst = compareBy<Candidate> { it.size == null }
-        .thenBy { it.size ?: Long.MAX_VALUE }
-        .thenBy { it.index }
+    private val topOrderFirst = compareBy<Candidate> { it.index }
 
     /** Debrid links count as eligible because they are resolved when the download is queued. */
     fun selectForBatch(
         streams: List<StreamItem>,
         preferredResolution: DownloadPreferredResolution = DownloadPreferredResolution.DEFAULT,
-    ): StreamSelectionResult? {
+        preferredBingeGroup: String? = null,
+    ): StreamSelectionResult? =
+        rankForBatch(
+            streams = streams,
+            preferredResolution = preferredResolution,
+            preferredBingeGroup = preferredBingeGroup,
+        ).firstOrNull()
+
+    fun rankForBatch(
+        streams: List<StreamItem>,
+        preferredResolution: DownloadPreferredResolution = DownloadPreferredResolution.DEFAULT,
+        preferredBingeGroup: String? = null,
+    ): List<StreamSelectionResult> {
         val candidates = streams
             .filter(::isDownloadCapable)
             .mapIndexed { index, stream ->
@@ -47,17 +58,39 @@ internal object StreamSourcePrefillSelector {
                     size = sizeBytes(stream),
                 )
             }
+        if (candidates.isEmpty()) return emptyList()
 
         val preferred = preferredResolution.resolution
-        val selected = candidates.filter { it.resolution >= preferred }.minWithOrNull(smallestFirst)
-            ?: candidates.filter { it.resolution in 1 until preferred }
-                .minWithOrNull(compareByDescending<Candidate> { it.resolution }.then(smallestFirst))
-            ?: candidates.minWithOrNull(smallestFirst)
-            ?: return null
-        return StreamSelectionResult(stream = selected.stream, facts = selected.facts, sizeBytes = selected.size)
+        val targetBinge = preferredBingeGroup?.trim()?.takeIf { it.isNotEmpty() }
+
+        val baseOrdered = if (preferred <= 0) {
+            candidates.sortedWith(topOrderFirst)
+        } else {
+            val atOrBelow = candidates.filter { it.resolution in 1..preferred }.sortedWith(topOrderFirst)
+            val above = candidates.filter { it.resolution > preferred }
+                .sortedWith(compareBy<Candidate> { it.resolution }.then(topOrderFirst))
+            val unknown = candidates.filter { it.resolution <= 0 }.sortedWith(topOrderFirst)
+            atOrBelow + above + unknown
+        }
+        val ordered = if (targetBinge != null) {
+            val (bingeMatches, others) = baseOrdered.partition {
+                it.stream.behaviorHints.bingeGroup?.trim() == targetBinge
+            }
+            bingeMatches + others
+        } else {
+            baseOrdered
+        }
+
+        return ordered.map { candidate ->
+            StreamSelectionResult(
+                stream = candidate.stream,
+                facts = candidate.facts,
+                sizeBytes = candidate.size,
+            )
+        }
     }
 
-    private fun isDownloadCapable(stream: StreamItem): Boolean {
+    internal fun isDownloadCapable(stream: StreamItem): Boolean {
         return isDownloadableDirectUrl(stream.playableDirectUrl) ||
             DirectDebridPlaybackResolver.shouldResolveToPlayableStream(stream)
     }
