@@ -44,7 +44,7 @@
         <activity
             android:exported="true"
             android:name="com.nuvio.app.MainActivity"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode"
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.Nuvio.Splash" />
 
@@ -108,7 +108,7 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconDefault"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode"
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
@@ -123,7 +123,7 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconArcticBlue"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_arctic_blue"
@@ -138,7 +138,7 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconEmerald"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_emerald"
@@ -153,7 +153,7 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconRoseGold"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_rose_gold"
@@ -168,7 +168,7 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconCopper"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_copper"
@@ -183,7 +183,7 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconGraphite"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_graphite"
@@ -198,7 +198,7 @@
 
         <activity
             android:name="com.nuvio.app.launcher.AppIconGold"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|uiMode"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_gold"
