@@ -145,7 +145,13 @@ import com.nuvio.app.features.details.components.TabletDetailHeroActions
 import com.nuvio.app.features.details.components.TrailerPlayerPopup
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
+import com.nuvio.app.features.library.matchingNativeRows
+import com.nuvio.app.features.library.nativeRepresentativeOrder
 import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.library.LibrarySourceMode
+import com.nuvio.app.features.library.NativeLibraryStatus
+import com.nuvio.app.features.library.NativeLibraryStatusPickerDialog
+import com.nuvio.app.features.library.isServerItem
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
 import com.nuvio.app.features.library.executeTrackingMembershipOperation
@@ -294,6 +300,7 @@ fun MetaDetailsScreen(
     var commentsError by remember(type, id) { mutableStateOf<String?>(null) }
     var selectedComment by remember(type, id) { mutableStateOf<TraktCommentReview?>(null) }
     val detailsScope = rememberCoroutineScope()
+    var showNativeStatusPicker by remember(type, id) { mutableStateOf(false) }
     var showLibraryListPicker by remember(type, id) { mutableStateOf(false) }
     var pickerTabs by remember(type, id) { mutableStateOf<List<TrackingLibraryTab>>(emptyList()) }
     var pickerMembership by remember(type, id) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
@@ -512,12 +519,16 @@ fun MetaDetailsScreen(
                 ) {
                     LibraryRepository.isSaved(meta.id, meta.type)
                 }
-                val isWatched = remember(watchedUiState.watchedKeys, fullyWatchedSeriesKeys, metaPreview) {
+                val movieIds = remember(meta, libraryUiState.items) {
+                    if (meta.type.lowercase() in setOf("movie", "film")) LibraryRepository.movieIdentityIds(meta.toLibraryItem(0L))
+                    else emptySet()
+                }
+                val isWatched = remember(watchedUiState.watchedKeys, fullyWatchedSeriesKeys, metaPreview, movieIds) {
                     WatchingState.isPosterWatched(
                         watchedKeys = watchedUiState.watchedKeys,
                         item = metaPreview,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    )
+                    ) || movieIds.any { WatchedRepository.isWatched(it, meta.type) }
                 }
                 val openLibraryListPicker = remember(meta) {
                     {
@@ -542,6 +553,13 @@ fun MetaDetailsScreen(
                         }
                         Unit
                     }
+                }
+                val libraryItem = remember(meta) { meta.toLibraryItem(savedAtEpochMs = 0L) }
+                val nativeLibrary = libraryUiState.sourceMode == LibrarySourceMode.LOCAL && !libraryItem.isServerItem
+                val onLibraryLongClick: () -> Unit = if (nativeLibrary) {
+                    { showNativeStatusPicker = true }
+                } else {
+                    openLibraryListPicker
                 }
                 val toggleSaved = remember(meta, trackingListsUpdateFailedMessage) {
                     {
@@ -583,10 +601,10 @@ fun MetaDetailsScreen(
                         Unit
                     }
                 }
-                val toggleWatched = remember(metaPreview) {
+                val toggleWatched = remember(metaPreview, libraryItem) {
                     {
                         detailsScope.launch {
-                            WatchingActions.togglePosterWatched(metaPreview)
+                            WatchingActions.togglePosterWatched(metaPreview, libraryItem)
                         }
                         Unit
                     }
@@ -823,12 +841,7 @@ fun MetaDetailsScreen(
                 val playText = stringResource(Res.string.action_play)
                 val resumeText = stringResource(Res.string.action_resume)
                 val watchAgainText = stringResource(Res.string.action_watch_again)
-                val isMovieWatched = remember(meta.id, meta.type, hasEpisodes, watchedUiState.watchedKeys) {
-                    meta.type != "series" && !hasEpisodes && WatchedRepository.isWatched(
-                        id = meta.id,
-                        type = meta.type,
-                    )
-                }
+                val isMovieWatched = meta.type != "series" && !hasEpisodes && isWatched
                 val chooseEpisodesText = stringResource(Res.string.shuffle_change_selection)
                 val playButtonLabel = remember(movieProgress, isMovieWatched, seriesAction, meta.type, hasEpisodes, playText, resumeText, watchAgainText, shufflePoolEmpty, chooseEpisodesText) {
                     when {
@@ -1280,7 +1293,7 @@ fun MetaDetailsScreen(
                                                             onShuffleClick = onShuffleClick,
                                                             onWatchedClick = toggleWatched,
                                                             onSaveClick = toggleSaved,
-                                                            onSaveLongClick = openLibraryListPicker,
+                                                            onSaveLongClick = onLibraryLongClick,
                                                             onDownloadClick = onDownloadClick,
                                                             onPlayFromStartClick = onPlayFromStartClick,
                                                             onPlayExternallyClick = onPlayExternallyClick,
@@ -1341,7 +1354,7 @@ fun MetaDetailsScreen(
                                         shuffleEnabled = shuffleSettings.enabled,
                                         onPrimaryPlayLongClick = onPrimaryPlayLongClick,
                                         onSaveClick = toggleSaved,
-                                        onSaveLongClick = openLibraryListPicker,
+                                        onSaveLongClick = onLibraryLongClick,
                                         onWatchedClick = toggleWatched,
                                         userRating = titleUserRating,
                                         onRateClick = openTitleRating,
@@ -1495,6 +1508,7 @@ fun MetaDetailsScreen(
                             headerBackground = null,
                             onBack = onBackFromDetails,
                             onToggleSaved = toggleSaved,
+                            onToggleSavedLongClick = onLibraryLongClick.takeIf { nativeLibrary },
                             glassBackdrop = cinematicContentBackdrop.takeIf { cinematicGlassEnabled && it.isReady },
                         )
 
@@ -1721,6 +1735,23 @@ fun MetaDetailsScreen(
                                 },
                                 onRetry = selectedTrailer?.let { trailer ->
                                     { resolveTrailer(trailer) }
+                                },
+                            )
+                        }
+
+                        if (showNativeStatusPicker && nativeLibrary) {
+                            NativeLibraryStatusPickerDialog(
+                                title = meta.name,
+                                initialStatus = libraryUiState.items.matchingNativeRows(libraryItem)
+                                    .minWithOrNull(nativeRepresentativeOrder)?.nativeStatus ?: NativeLibraryStatus.PLAN_TO_WATCH,
+                                onDismiss = { showNativeStatusPicker = false },
+                                onSave = { status ->
+                                    LibraryRepository.setNativeStatus(libraryItem, status)
+                                    showNativeStatusPicker = false
+                                },
+                                onManageLists = {
+                                    showNativeStatusPicker = false
+                                    openLibraryListPicker()
                                 },
                             )
                         }
@@ -2043,6 +2074,7 @@ private fun DetailHeaderOverlay(
     headerBackground: (@Composable () -> Unit)?,
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
+    onToggleSavedLongClick: (() -> Unit)?,
     glassBackdrop: Backdrop? = null,
 ) {
     val headerTarget = if (isHeroCollapsed.value) 1f else 0f
@@ -2079,6 +2111,7 @@ private fun DetailHeaderOverlay(
             background = headerBackground,
             onBack = onBack,
             onToggleSaved = onToggleSaved,
+            onToggleSavedLongClick = onToggleSavedLongClick,
             modifier = Modifier.zIndex(2f),
             glassBackdrop = glassBackdrop,
         )

@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CheckCircleOutline
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -126,9 +129,19 @@ import com.nuvio.app.features.library.warmLibraryReleaseSchedule
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.library.LibrarySection
+import com.nuvio.app.features.library.NativeLibraryViewAll
 import com.nuvio.app.features.library.rememberLibrarySectionTitleResolver
 import com.nuvio.app.features.library.LibrarySortOption
 import com.nuvio.app.features.library.LibrarySourceMode
+import com.nuvio.app.features.library.LibraryDisplaySettingsRepository
+import com.nuvio.app.features.library.NativeLibraryStatus
+import com.nuvio.app.features.library.NativeLibraryTab
+import com.nuvio.app.features.library.titleHistory
+import com.nuvio.app.features.library.matchingNativeRows
+import com.nuvio.app.features.library.watchedRecord
+import com.nuvio.app.features.library.nativeMoveDestinations
+import com.nuvio.app.features.library.isServerItem
+import com.nuvio.app.features.library.tab
 import com.nuvio.app.features.library.PendingTrackingMembershipRemoval
 import com.nuvio.app.features.library.TrackingMembershipRemovalConfirmationHost
 import com.nuvio.app.features.library.executeTrackingMembershipOperation
@@ -1380,7 +1393,7 @@ internal fun MainAppContent(
 
         val resolveLibrarySectionTitle = rememberLibrarySectionTitleResolver()
 
-        val onLibrarySectionViewAllClick: (LibrarySection, LibrarySortOption) -> Unit = { section, sortOption ->
+        val onLibrarySectionViewAllClick: (LibrarySection, LibrarySortOption, NativeLibraryViewAll?) -> Unit = { section, sortOption, nativeView ->
             val sectionTitle = resolveLibrarySectionTitle(section.type, section.displayTitle)
             val launchId = CatalogLaunchStore.put(
                 CatalogLaunch(
@@ -1390,6 +1403,7 @@ internal fun MainAppContent(
                         contentType = section.items.firstOrNull()?.type ?: "movie",
                         sectionType = section.type,
                         sortOption = sortOption,
+                        nativeView = nativeView,
                     ),
                 ),
             )
@@ -1695,12 +1709,13 @@ internal fun MainAppContent(
                                 },
                                 onLibraryPosterClick = openLibraryItem,
                                 onLibraryCalendarEpisodeClick = openLibraryCalendarEpisode,
-                                onLibraryPosterLongClick = { item, section ->
+                                onLibraryPosterLongClick = { item, section, watchingItem ->
                                     openPosterActions(
                                         PosterActionTarget(
                                             preview = item.toMetaPreview(),
                                             libraryItem = item,
                                             libraryListKey = section.type,
+                                            continueWatchingItem = watchingItem,
                                         ),
                                     )
                                 },
@@ -2114,13 +2129,53 @@ internal fun MainAppContent(
                 key(posterActionTarget) {
                     val preview = posterActionTarget.preview
                     val isSaved = LibraryRepository.isSaved(preview.id, preview.type)
+                    val watchedPreview = remember(preview, posterActionTarget.libraryItem, libraryItems, watchedUiState.items, isRemoteLibrarySource) {
+                        val target = posterActionTarget.libraryItem
+                        val seed = target ?: preview.toLibraryItem(0L)
+                        val record = if (isRemoteLibrarySource) null else {
+                            val history = watchedUiState.titleHistory()
+                            (libraryItems.matchingNativeRows(seed) + seed).firstNotNullOfOrNull { it.watchedRecord(history) }
+                        }
+                        if (record == null) preview else preview.copy(id = record.id, type = record.type)
+                    }
                     val isWatched = WatchingState.isPosterWatched(
                         watchedKeys = watchedUiState.watchedKeys,
-                        item = preview,
+                        item = watchedPreview,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                     )
                     val removesFromLibrary = isSaved &&
                         (posterActionTarget.libraryItem != null || !isRemoteLibrarySource)
+                    val moveActions = buildList {
+                        val target = posterActionTarget.libraryItem ?: return@buildList
+                        if (isRemoteLibrarySource || target.isServerItem || isWatched) return@buildList
+                        val saved = libraryItems.firstOrNull {
+                            it.id == target.id && it.type.equals(target.type, ignoreCase = true)
+                        }
+                        val tab = NativeLibraryTab.fromRowKey(posterActionTarget.libraryListKey)
+                            ?: LibraryDisplaySettingsRepository.uiState.value.nativeTab
+                        if (saved == null && tab != NativeLibraryTab.WATCHING) return@buildList
+                        val profileId = ProfileRepository.activeProfileId
+                        val account = AuthRepository.state.value
+                        for (destination in nativeMoveDestinations(tab, saved?.nativeStatus)) {
+                            add(PosterZoomOverlayAction(
+                                icon = when (destination) {
+                                    NativeLibraryStatus.PLAN_TO_WATCH -> Icons.Default.BookmarkBorder
+                                    NativeLibraryStatus.ON_HOLD -> Icons.Default.Pause
+                                    NativeLibraryStatus.DROPPED -> Icons.Default.Block
+                                },
+                                label = stringResource(Res.string.native_library_move_to, stringResource(destination.tab().label)),
+                                onSelected = {
+                                    if (AuthRepository.state.value == account && ProfileRepository.activeProfileId == profileId) {
+                                        if (saved != null) {
+                                            LibraryRepository.moveNativeItem(profileId, saved, destination)
+                                        } else if (!LibraryRepository.isSaved(target.id, target.type)) {
+                                            LibraryRepository.setNativeStatus(target, destination)
+                                        }
+                                    }
+                                },
+                            ))
+                        }
+                    }
                     NuvioPosterZoomActionOverlay(
                         imageUrl = selectedPosterAnchor?.imageUrl ?: preview.poster,
                         title = preview.name,
@@ -2132,7 +2187,25 @@ internal fun MainAppContent(
                             },
                         isWatched = isWatched,
                         anchor = selectedPosterAnchor,
-                        actions = listOf(
+                        actions = (posterActionTarget.continueWatchingItem?.let { item ->
+                            buildList<PosterZoomOverlayAction> {
+                                add(PosterZoomOverlayAction(
+                                    icon = Icons.Default.DeleteOutline,
+                                    label = stringResource(Res.string.cw_action_remove),
+                                    isDestructive = true,
+                                    onSelected = { onContinueWatchingRemove(item) },
+                                ))
+                                if (item.canMarkWatched()) {
+                                    add(PosterZoomOverlayAction(
+                                        icon = Icons.Default.CheckCircleOutline,
+                                        label = if (item.seasonNumber != null && item.episodeNumber != null) {
+                                            stringResource(Res.string.episode_mark_season_watched, "S${item.seasonNumber}E${item.episodeNumber}")
+                                        } else stringResource(Res.string.hero_mark_watched),
+                                        onSelected = { onContinueWatchingMarkWatched(item) },
+                                    ))
+                                }
+                            }
+                        } ?: listOf(
                             PosterZoomOverlayAction(
                                 icon = if (isSaved) Icons.Default.DeleteOutline else Icons.Default.Add,
                                 label = if (isSaved) {
@@ -2220,7 +2293,11 @@ internal fun MainAppContent(
                                             if (removesFromLibrary) {
                                                 animationKey?.let(libraryDisintegrationRequests::arm)
                                             }
-                                            LibraryRepository.remove(libraryItem.id)
+                                            if (isSaved) {
+                                                LibraryRepository.removeLocalSaved(libraryItem)
+                                            } else {
+                                                LibraryRepository.toggleLocalSaved(libraryItem)
+                                            }
                                         }
                                     } else {
                                         if (!isRemoteLibrarySource) {
@@ -2259,11 +2336,14 @@ internal fun MainAppContent(
                                 },
                                 onSelected = {
                                     coroutineScope.launch {
-                                        WatchingActions.togglePosterWatched(preview)
+                                        WatchingActions.togglePosterWatched(
+                                            watchedPreview,
+                                            posterActionTarget.libraryItem ?: watchedPreview.toLibraryItem(0L),
+                                        )
                                     }
                                 },
                             ),
-                        ),
+                        )) + moveActions,
                         backdrop = posterOverlayBackdrop,
                         onDismissed = {
                             selectedPosterActionTarget = null

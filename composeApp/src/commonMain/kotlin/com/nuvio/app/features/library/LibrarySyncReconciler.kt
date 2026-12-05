@@ -22,8 +22,9 @@ internal fun reconcileLibrarySnapshot(
     pendingUpsertKeysByKey: Map<String, LibrarySyncKey>,
     pendingDeleteKeysByKey: Map<String, LibrarySyncKey>,
 ): LibrarySnapshotReconciliation {
-    val serverItemsByKey = serverItems.associateByTo(mutableMapOf()) {
-        libraryItemKey(it.id, it.type)
+    val serverItemsByKey = serverItems.associateTo(mutableMapOf()) { item ->
+        val key = libraryItemKey(item.id, item.type)
+        key to item.withPreviousNativeFields(localItemsByKey[key])
     }
     val pendingUpserts = pendingUpsertKeysByKey.toMutableMap()
     val pendingDeletes = pendingDeleteKeysByKey.toMutableMap()
@@ -54,7 +55,7 @@ internal fun reconcileLibraryDelta(
         if (key in pendingUpsertKeysByKey || key in pendingDeleteKeysByKey) return@forEach
 
         when (event.operation.trim().lowercase()) {
-            "upsert" -> items[key] = event.item
+            "upsert" -> items[key] = event.item.withPreviousNativeFields(items[key])
             "delete" -> items.remove(key)
         }
     }
@@ -66,5 +67,15 @@ internal fun reconcileLibraryDelta(
             currentCursorEventId,
             events.maxOfOrNull(LibraryDeltaEvent::eventId) ?: currentCursorEventId,
         ),
+    )
+}
+
+private fun LibraryItem.withPreviousNativeFields(previous: LibraryItem?): LibraryItem {
+    if (previous == null) return this
+    return copy(
+        nativeStatus = nativeStatus ?: previous.nativeStatus?.takeIf { savedAtEpochMs == previous.savedAtEpochMs },
+        imdbId = imdbId ?: previous.imdbId,
+        tmdbId = tmdbId ?: previous.tmdbId,
+        mediaCategory = mediaCategory ?: previous.mediaCategory,
     )
 }

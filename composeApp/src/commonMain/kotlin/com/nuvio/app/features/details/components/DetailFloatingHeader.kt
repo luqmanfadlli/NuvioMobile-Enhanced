@@ -1,7 +1,8 @@
 package com.nuvio.app.features.details.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -72,6 +73,7 @@ fun DetailFloatingHeader(
     background: (@Composable () -> Unit)? = null,
     onBack: () -> Unit,
     onToggleSaved: () -> Unit,
+    onToggleSavedLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     glassBackdrop: Backdrop? = null,
 ) {
@@ -181,6 +183,7 @@ fun DetailFloatingHeader(
                     isSaved = isSaved,
                     enabled = interactive,
                     onClick = onToggleSaved,
+                    onLongClick = onToggleSavedLongClick,
                 )
             }
 
@@ -214,16 +217,18 @@ internal fun CinematicHeaderBackdrop(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DetailFloatingHeaderAction(
     isSaved: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)?,
 ) {
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clickable(enabled = enabled, onClick = onClick),
+            .combinedClickable(enabled = enabled, onClick = onClick, onLongClick = onLongClick),
         contentAlignment = Alignment.Center,
     ) {
         val contentDescription = if (isSaved) {
