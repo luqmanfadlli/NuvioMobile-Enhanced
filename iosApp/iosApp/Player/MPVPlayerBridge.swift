@@ -605,7 +605,7 @@ final class MPVPlayerViewController: UIViewController {
 
     // MARK: - Memory diagnostics (debugging jetsam after long sessions)
 
-    private static var livePlayerCount = 0
+    private(set) static var livePlayerCount = 0
 
     private final class WeakPlayer {
         weak var value: MPVPlayerViewController?
@@ -737,9 +737,9 @@ final class MPVPlayerViewController: UIViewController {
     private static let memoryLogQueue = DispatchQueue(label: "nuvio.mpv-memory-log")
     private static let memoryLogMaxBytes = 2 * 1024 * 1024
 
-    static func writeMemoryLog(_ message: String) {
+    static func writeMemoryLog(_ message: String, synchronously: Bool = false) {
         let line = "\(ISO8601DateFormatter().string(from: Date())) \(message)\n"
-        memoryLogQueue.async {
+        let write = {
             let fm = FileManager.default
             guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
             let dir = docs.appendingPathComponent("Diagnostics", isDirectory: true)
@@ -758,6 +758,11 @@ final class MPVPlayerViewController: UIViewController {
             } else {
                 try? data.write(to: url)
             }
+        }
+        if synchronously {
+            memoryLogQueue.sync(execute: write)
+        } else {
+            memoryLogQueue.async(execute: write)
         }
     }
 
@@ -3517,6 +3522,7 @@ final class MPVPlayerBridgeCreator: NSObject, NuvioPlayerBridgeCreator {
 enum NuvioPlayerRegistration {
     static func register() {
         NuvioPlayerBridgeFactory.shared.registerFactory(creator: MPVPlayerBridgeCreator())
+        AppMemoryMonitor.shared.start()
         NuvioSeekPreviewRegistry.shared.registerCreator(creator: FFmpegSeekPreviewGeneratorCreator())
     }
 }

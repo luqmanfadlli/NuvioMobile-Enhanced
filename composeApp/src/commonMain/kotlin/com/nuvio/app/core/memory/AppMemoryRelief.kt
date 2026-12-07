@@ -12,15 +12,18 @@ object AppMemoryRelief {
     }
 
     fun onMemoryWarning() {
+        AppMemoryDiagnostics.event("memory-warning-relief")
         MetaDetailsRepository.trimCachedMetadata()
         LiveTvRepository.releaseLoadedDataIfUnused()
         platformRelease?.invoke()
     }
 
     fun beforeSourceScraping() {
+        AppMemoryDiagnostics.event("scrape-relief-before")
         HomeHeroTrailerPlaybackController.forceStop()
         MetaDetailsRepository.trimCachedMetadata()
         LiveTvRepository.releaseLoadedDataIfUnused()
         platformRelease?.invoke()
+        AppMemoryDiagnostics.event("scrape-relief-after")
     }
 }

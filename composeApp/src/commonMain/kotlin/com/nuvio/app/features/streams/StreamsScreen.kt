@@ -1,5 +1,6 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.core.memory.AppMemoryDiagnostics
 import com.nuvio.app.core.memory.AppMemoryRelief
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.animation.AnimatedVisibility
@@ -212,6 +213,7 @@ fun StreamsScreen(
     val effectiveResumeProgressFraction = resumeState.progressFraction
 
     LaunchedEffect(type, videoId, seasonNumber, episodeNumber, manualSelection) {
+        AppMemoryDiagnostics.event("scrape-start", "type=$type")
         AppMemoryRelief.beforeSourceScraping()
         StreamsRepository.load(
             type = type,
@@ -221,6 +223,15 @@ fun StreamsScreen(
             episode = episodeNumber,
             manualSelection = manualSelection,
         )
+    }
+
+    LaunchedEffect(uiState.isAnyLoading) {
+        if (!uiState.isAnyLoading && uiState.groups.isNotEmpty()) {
+            AppMemoryDiagnostics.event(
+                "scrape-finished",
+                "groups=${uiState.groups.size} streams=${uiState.groups.sumOf { it.streams.size }}",
+            )
+        }
     }
 
     LaunchedEffect(uiState.groups, storedProgress?.providerAddonId, preferredFilterApplied) {

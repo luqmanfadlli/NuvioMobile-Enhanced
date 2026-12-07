@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.core.memory.AppMemoryDiagnostics
 import com.nuvio.app.core.memory.PlaybackActivity
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetText
@@ -73,6 +74,7 @@ object LiveTvRepository {
         epgGuideCache.clear()
         channelsRequested = false
         _uiState.value = state.copy(channels = emptyList(), epgPrograms = emptyMap())
+        AppMemoryDiagnostics.event("livetv-release", "channels=${state.channels.size}")
     }
 
     fun ensureLoaded() {
