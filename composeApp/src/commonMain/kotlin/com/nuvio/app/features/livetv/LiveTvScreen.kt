@@ -160,14 +160,20 @@ fun LiveTvScreen(
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
     onChannelClick: (LiveTvChannel) -> Unit,
     onVodClick: (LiveTvVodPlayback) -> Unit = {},
+    isSelectedTab: Boolean = true,
 ) {
     val uiState by remember {
         LiveTvRepository.ensureChannelsLoaded()
         LiveTvRepository.uiState
     }.collectAsStateWithLifecycle()
-    DisposableEffect(Unit) {
-        LiveTvRepository.holdLoadedData()
-        onDispose { LiveTvRepository.releaseLoadedDataWhenUnused() }
+    DisposableEffect(isSelectedTab) {
+        if (isSelectedTab) {
+            LiveTvRepository.holdLoadedData()
+            LiveTvRepository.ensureChannelsLoaded()
+        }
+        onDispose {
+            if (isSelectedTab) LiveTvRepository.releaseLoadedDataWhenUnused()
+        }
     }
     val listState = rememberLazyListState()
     var searchQuery by rememberSaveable { mutableStateOf("") }

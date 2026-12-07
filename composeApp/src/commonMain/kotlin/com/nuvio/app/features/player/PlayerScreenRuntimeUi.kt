@@ -520,8 +520,14 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     val canRate = rememberCanRate(userRatingTarget)
     val userRating = rememberUserRating(userRatingTarget.takeIf { canRate })
     val liveTvEpgNowMillis = rememberLiveTvEpgNowMillis()
-    LaunchedEffect(isLiveTvPlayback) {
-        if (isLiveTvPlayback) LiveTvRepository.ensureChannelsLoaded()
+    DisposableEffect(isLiveTvPlayback) {
+        if (isLiveTvPlayback) {
+            LiveTvRepository.holdLoadedData()
+            LiveTvRepository.ensureChannelsLoaded()
+        }
+        onDispose {
+            if (isLiveTvPlayback) LiveTvRepository.releaseLoadedDataWhenUnused()
+        }
     }
     val liveTvEpgState by LiveTvRepository.uiState.collectAsStateWithLifecycle()
     val liveTvNowProgramTitle = if (isLiveTvPlayback) {

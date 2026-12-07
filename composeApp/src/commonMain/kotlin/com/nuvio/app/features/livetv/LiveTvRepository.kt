@@ -1,7 +1,6 @@
 package com.nuvio.app.features.livetv
 
 import com.nuvio.app.core.memory.AppMemoryDiagnostics
-import com.nuvio.app.core.memory.PlaybackActivity
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.player.PlaybackDrm
@@ -57,13 +56,12 @@ object LiveTvRepository {
         releaseJob?.cancel()
         releaseJob = scope.launch {
             delay(LIVE_TV_RELEASE_DELAY_MILLIS)
-            PlaybackActivity.awaitIdle()
             if (loadedDataHolders == 0) releaseLoadedData()
         }
     }
 
     fun releaseLoadedDataIfUnused() {
-        if (loadedDataHolders == 0 && !PlaybackActivity.isActive) releaseLoadedData()
+        if (loadedDataHolders == 0) releaseLoadedData()
     }
 
     private fun releaseLoadedData() {
