@@ -62,11 +62,11 @@ object MetaDetailsRepository {
     private val _uiState = MutableStateFlow(MetaDetailsUiState())
     val uiState: StateFlow<MetaDetailsUiState> = _uiState.asStateFlow()
     private var activeRequestKey: String? = null
-    private val cachedMetaByRequestKey = mutableMapOf<String, CachedMetaEntry>()
+    private val cachedMetaByRequestKey = MetaCacheLru<CachedMetaEntry>(MAX_CACHED_META_ENTRIES)
 
     internal val debugCachedMetaCount: Int get() = cachedMetaByRequestKey.size
 
-    internal val debugCachedVideoCount: Int get() = cachedMetaByRequestKey.values.sumOf { it.baseMeta.videos.size }
+    internal val debugCachedVideoCount: Int get() = cachedMetaByRequestKey.snapshotValues().sumOf { it.baseMeta.videos.size }
 
     fun load(type: String, id: String) {
         log.d { "load() called — type=$type id=$id" }
@@ -282,6 +282,10 @@ object MetaDetailsRepository {
         cachedMetaByRequestKey.clear()
     }
 
+    fun trimCachedMetadata() {
+        cachedMetaByRequestKey.retainOnly(activeRequestKey)
+    }
+
     fun clear() {
         activeRequestKey = null
         cachedMetaByRequestKey.clear()
@@ -444,6 +448,7 @@ object MetaDetailsRepository {
     }
 
     private const val FETCH_TIMEOUT_MS = 5_000L
+    private const val MAX_CACHED_META_ENTRIES = 30
     private const val ADDON_META_TIMEOUT_MS = 10_000L
     private const val METADATA_PROVIDER_READY_TIMEOUT_MS = 10_000L
     private const val TMDB_ENRICH_TIMEOUT_MS = 5_000L
