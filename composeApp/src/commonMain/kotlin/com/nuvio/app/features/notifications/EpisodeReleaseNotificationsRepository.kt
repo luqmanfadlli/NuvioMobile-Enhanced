@@ -1,5 +1,6 @@
 package com.nuvio.app.features.notifications
 
+import com.nuvio.app.core.memory.PlaybackActivity
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.deeplink.buildMetaDeepLinkUrl
 import com.nuvio.app.features.addons.AddonRepository
@@ -459,6 +460,7 @@ object EpisodeReleaseNotificationsRepository {
     }
 
     private suspend fun buildRequestsForShow(trackedShow: TrackedFollowedShow): List<EpisodeReleaseNotificationRequest>? {
+        PlaybackActivity.awaitIdle()
         val meta = runCatching {
             MetaDetailsRepository.fetch(
                 type = trackedShow.contentType,

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.core.memory.PlaybackActivity
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
@@ -1203,6 +1204,7 @@ object TraktProgressRepository {
             "movie", "film" -> "movie"
             else -> "series"
         }
+        PlaybackActivity.awaitIdle()
         return try {
             withTimeoutOrNull(METADATA_FETCH_TIMEOUT_MS) {
                 MetaDetailsRepository.fetch(type = normalizedType, id = metaId)

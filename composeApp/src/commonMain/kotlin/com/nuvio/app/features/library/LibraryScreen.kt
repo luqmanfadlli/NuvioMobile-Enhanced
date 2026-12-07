@@ -1,5 +1,6 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.core.memory.PlaybackActivity
 import androidx.compose.material.icons.rounded.CalendarMonth
 import com.nuvio.app.core.ui.background.isGlassUiActive
 import com.nuvio.app.core.ui.background.appGlassBackdrop
@@ -3181,8 +3182,14 @@ private suspend fun buildLibraryEpisodeCalendarEvents(
             .map { item ->
                 async {
                     permits.withPermit {
+                        PlaybackActivity.awaitIdle()
                         val details = try {
-                            MetaDetailsRepository.fetch(item.type, item.id, useCache = !bypassMetaCacheFor(item))
+                            MetaDetailsRepository.fetch(
+                                item.type,
+                                item.id,
+                                cacheResult = false,
+                                useCache = !bypassMetaCacheFor(item),
+                            )
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Throwable) {
