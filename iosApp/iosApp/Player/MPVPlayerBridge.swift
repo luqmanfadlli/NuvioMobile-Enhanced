@@ -3268,7 +3268,21 @@ final class MPVPlayerViewController: UIViewController {
         setStringProperty("demuxer-max-bytes", "\(Self.lowMemoryDemuxerMaxBytes)")
         setStringProperty("demuxer-max-back-bytes", "0")
         PlaybackMemoryGuard.shared.onLowMemoryHighResolutionPlayback(availableMb: Int32(availableBytes / (1024 * 1024)))
+        guard availableBytes < Self.highResolutionCriticalAvailableBytes else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self, self.mpv != nil, !self.isPlayerDestroyed else { return }
+            let remaining = Int(os_proc_available_memory())
+            guard remaining < Self.highResolutionCriticalAvailableBytes else { return }
+            self.logMemory("startup-critical-memory")
+            InAppLogBridge.shared.warn(
+                tag: "MPV/iOS",
+                message: "High-resolution playback with only \(remaining / (1024 * 1024)) MB available after relief"
+            )
+            PlaybackMemoryGuard.shared.onHighResolutionPlaybackCritical()
+        }
     }
+
+    private static let highResolutionCriticalAvailableBytes = 450 * 1024 * 1024
 
     private static let highResolutionPixelThreshold = 3200 * 1600
 
