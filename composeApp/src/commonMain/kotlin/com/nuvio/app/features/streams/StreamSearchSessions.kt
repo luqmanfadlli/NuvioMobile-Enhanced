@@ -3,6 +3,7 @@ package com.nuvio.app.features.streams
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.memory.AppMemoryDiagnostics
+import com.nuvio.app.core.memory.PlaybackActivity
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.features.debrid.LocalDebridAvailabilityService
@@ -99,6 +100,7 @@ internal object StreamSearchSessions {
         var job: Job? = null
         var completedAtMs: Long? = null
         var invalidated = false
+        var pluginsSkipped = false
     }
 
     /**
@@ -155,7 +157,16 @@ internal object StreamSearchSessions {
                 session.job = scope.launch(start = CoroutineStart.LAZY) {
                     try {
                         coroutineScope {
-                            launchStreamSearchTasks(targets, forceRefresh) { completion ->
+                            val startedDuringPlayback = PlaybackActivity.isActive
+                            launchStreamSearchTasks(
+                                targets = targets,
+                                forceRefresh = forceRefresh,
+                                skipPlugins = {
+                                    val skip = !startedDuringPlayback && PlaybackActivity.isActive
+                                    if (skip) session.pluginsSkipped = true
+                                    skip
+                                },
+                            ) { completion ->
                                 session.progress.update { it.copy(completions = it.completions + completion) }
                             }
                         }
@@ -183,7 +194,7 @@ internal object StreamSearchSessions {
                     is StreamLoadCompletion.PluginScraper -> completion.streams.isNotEmpty()
                 }
             }
-            if (hasResults) session.completedAtMs = epochMs() else sessions.remove(key)
+            if (hasResults && !session.pluginsSkipped) session.completedAtMs = epochMs() else sessions.remove(key)
         }
     }
 
@@ -238,6 +249,7 @@ internal object StreamSearchSessions {
 private fun CoroutineScope.launchStreamSearchTasks(
     targets: StreamSearchTargets,
     forceRefresh: Boolean,
+    skipPlugins: () -> Boolean,
     onCompletion: (StreamLoadCompletion) -> Unit,
 ) {
     val log = Logger.withTag("StreamSearch")
@@ -299,7 +311,16 @@ private fun CoroutineScope.launchStreamSearchTasks(
                     "Streams/PluginFetch",
                     "Executing scraper=${scraper.name} provider=${providerGroup.addonName} type=${targets.type} id=${targets.videoId} season=${targets.season ?: -1} episode=${targets.episode ?: -1}",
                 )
+                var skipped = false
                 val completion = pluginPermits.withPermit {
+                    if (skipPlugins()) {
+                        skipped = true
+                        return@withPermit StreamLoadCompletion.PluginScraper(
+                            addonId = providerGroup.addonId,
+                            streams = emptyList(),
+                            error = null,
+                        )
+                    }
                     PluginRepository.executeScraper(
                         scraper = scraper,
                         tmdbId = pluginContentId(
@@ -337,7 +358,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
                         },
                     )
                 }
-                AppMemoryDiagnostics.event(
+                if (!skipped) AppMemoryDiagnostics.event(
                     "scrape-source",
                     "kind=plugin name=${scraper.name.diagnosticToken()} provider=${providerGroup.addonName.diagnosticToken()} streams=${completion.streams.size} failed=${completion.error != null}",
                 )
