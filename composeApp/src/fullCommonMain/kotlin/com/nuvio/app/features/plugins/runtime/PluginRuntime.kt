@@ -33,6 +33,7 @@ import nuvio.composeapp.generated.resources.generic_unknown
 import org.jetbrains.compose.resources.getString
 
 internal const val PLUGIN_TIMEOUT_MS = 60_000L
+internal const val PLUGIN_SCRAPE_TIMEOUT_MS = 15_000L
 internal const val MAX_CONCURRENT_PLUGINS = 4
 
 internal object PluginRuntime {
@@ -61,7 +62,7 @@ internal object PluginRuntime {
         )
 
         runCatching {
-            withTimeout(PLUGIN_TIMEOUT_MS) {
+            withTimeout(PLUGIN_SCRAPE_TIMEOUT_MS) {
                 executePluginInternal(
                     code = code,
                     tmdbId = tmdbId,
