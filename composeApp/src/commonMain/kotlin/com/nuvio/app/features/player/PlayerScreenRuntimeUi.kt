@@ -30,11 +30,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.onSizeChanged
+import com.nuvio.app.features.player.seekpreview.doneReason
+import com.nuvio.app.features.player.seekpreview.landingFor
 import com.nuvio.app.features.player.seekpreview.rememberSeekPreviewController
 import com.nuvio.app.features.player.skip.PlayerNextEpisodeRules
 import com.nuvio.app.core.logging.InAppLogger
@@ -566,6 +569,36 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             showParentalGuide = false
         }
     }
+    // After letting go of the seek bar, the chosen picture covers the old frame until the video
+    // has really got there (the stream can take a second or two to load the new spot).
+    var seekLanding by remember(seekPreview) {
+        mutableStateOf<com.nuvio.app.features.player.seekpreview.SeekLanding?>(null)
+    }
+    LaunchedEffect(seekLanding) {
+        val landing = seekLanding ?: return@LaunchedEffect
+        var sawLoading = false
+        while (true) {
+            delay(50)
+            if (isScrubbingTimeline || errorMessage != null) {
+                InAppLogger.info("Player/SeekPreview", "landing cover removed: ${if (errorMessage != null) "playback error" else "dragging again"}")
+                break
+            }
+            val snapshot = playbackSnapshot
+            if (snapshot.isLoading) sawLoading = true
+            val reason = landing.doneReason(snapshot.positionMs, snapshot.isPlaying, snapshot.isLoading, sawLoading)
+            if (reason != null) {
+                InAppLogger.info(
+                    "Player/SeekPreview",
+                    "landing cover removed after ${landing.started.elapsedNow().inWholeMilliseconds} ms at " +
+                        "${snapshot.positionMs / 1000}s (asked ${landing.targetMs / 1000}s): $reason" +
+                        if (sawLoading) ", stream was loading" else "",
+                )
+                break
+            }
+        }
+        if (seekLanding === landing) seekLanding = null
+    }
+    com.nuvio.app.features.player.seekpreview.SeekPreviewLandingCover(seekLanding, Modifier.fillMaxSize())
     AnimatedVisibility(
         visible = (controlsVisible || folded || showParentalGuide) && !playerControlsLocked && !isInPip &&
             !(folded && isPanelOpen),
@@ -828,6 +861,16 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                     isScrubbingTimeline = false
                     scrubbingPositionMs = null
                 } else {
+                    seekLanding = seekPreview?.landingFor(targetMs).also { landing ->
+                        InAppLogger.info(
+                            "Player/SeekPreview",
+                            "let go at ${targetMs / 1000}s: " + if (landing != null) {
+                                "showing the chosen picture until the video gets there"
+                            } else {
+                                "no picture close enough to show while it loads"
+                            },
+                        )
+                    }
                     finishTimelineScrub(targetMs)
                     playerController?.seekTo(targetMs)
                     scheduleProgressSyncAfterSeek()
