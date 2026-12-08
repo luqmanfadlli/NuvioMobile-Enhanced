@@ -2776,6 +2776,9 @@ private data class LibraryReleaseCalendarCacheState(
     val failedSeriesKeys: Set<String> = emptySet(),
 )
 
+internal val debugLibraryCalendarEventCount: Int
+    get() = LibraryReleaseCalendarCache.state.value.events.size
+
 private object LibraryReleaseCalendarCache {
     private val retryDelaysMs = longArrayOf(60_000L, 5L * 60_000L, 15L * 60_000L)
 

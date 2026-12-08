@@ -134,6 +134,18 @@ internal object StreamSearchSessions {
         )
     }
 
+    internal val debugSessionCount: Int get() = sessions.size
+
+    internal val debugHeldStreamCount: Int
+        get() = sessions.values.toList().sumOf { session ->
+            session.progress.value.completions.sumOf { completion ->
+                when (completion) {
+                    is StreamLoadCompletion.Addon -> completion.group.streams.size
+                    is StreamLoadCompletion.PluginScraper -> completion.streams.size
+                }
+            }
+        }
+
     /** Drops every held search, for example after the source setup or the profile changed. */
     suspend fun clear() = mutex.withLock {
         sessions.values.forEach { it.cancel() }

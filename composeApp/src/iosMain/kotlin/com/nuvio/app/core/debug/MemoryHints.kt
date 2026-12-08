@@ -1,6 +1,15 @@
 package com.nuvio.app.core.debug
 
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import com.nuvio.app.features.calendar.CalendarRepository
+import com.nuvio.app.features.catalog.CatalogRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.library.debugLibraryCalendarEventCount
+import com.nuvio.app.features.player.PlayerStreamsRepository
+import com.nuvio.app.features.streams.StreamSearchSessions
+import com.nuvio.app.features.trakt.TraktProgressRepository
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.streams.StreamsRepository
 import com.nuvio.app.features.library.LibraryRepository
@@ -33,6 +42,20 @@ fun memoryHints(): String {
         part("metaCache") { MetaDetailsRepository.debugCachedMetaCount },
         part("metaCacheVideos") { MetaDetailsRepository.debugCachedVideoCount },
         part("streamGroups") { StreamsRepository.uiState.value.groups.size },
+        part("searchSessions") { StreamSearchSessions.debugSessionCount },
+        part("searchStreams") { StreamSearchSessions.debugHeldStreamCount },
+        part("playerStreams") {
+            PlayerStreamsRepository.sourceState.value.groups.sumOf { it.streams.size } +
+                PlayerStreamsRepository.episodeStreamsState.value.groups.sumOf { it.streams.size }
+        },
+        part("calDays") { CalendarRepository.uiState.value.days.size },
+        part("libCalEvents") { debugLibraryCalendarEventCount },
+        part("cwEntries") { WatchProgressRepository.uiState.value.entries.size },
+        part("traktEntries") { TraktProgressRepository.uiState.value.entries.size },
+        part("catalogItems") { CatalogRepository.uiState.value.items.size },
+        part("imageCacheMB") {
+            SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.size?.div(1048576)
+        },
         part("gcLiveMB") {
             kotlin.native.runtime.GC.lastGCInfo?.memoryUsageAfter?.values
                 ?.sumOf { it.totalObjectsSizeBytes }?.div(1048576)
