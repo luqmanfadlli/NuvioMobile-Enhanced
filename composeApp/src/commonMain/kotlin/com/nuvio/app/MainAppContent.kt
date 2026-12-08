@@ -180,6 +180,7 @@ import com.nuvio.app.features.settings.MetaScreenSettingsScreen
 import com.nuvio.app.features.settings.PluginsSettingsScreen
 import com.nuvio.app.features.settings.PluginProviderTestScreen
 import com.nuvio.app.features.plugins.PluginProviderTestNavigator
+import com.nuvio.app.core.memory.AppMemoryDiagnostics
 import com.nuvio.app.features.settings.SupportersContributorsSettingsScreen
 import com.nuvio.app.features.settings.ThemeSettingsRepository
 import com.nuvio.app.features.whatsnew.WhatsNewSettingsScreen
@@ -274,6 +275,9 @@ internal fun MainAppContent(
             }
             remember {
                 CollectionSyncService.startObserving()
+            }
+            LaunchedEffect(Unit) {
+                AppMemoryDiagnostics.markAppReady()
             }
             remember {
                 ProfileSettingsSync.startObserving()

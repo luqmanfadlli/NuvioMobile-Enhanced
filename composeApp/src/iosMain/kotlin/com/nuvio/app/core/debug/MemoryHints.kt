@@ -1,7 +1,7 @@
 package com.nuvio.app.core.debug
 
-import coil3.PlatformContext
-import coil3.SingletonImageLoader
+import com.nuvio.app.core.memory.AppMemoryDiagnostics
+import com.nuvio.app.core.ui.imageMemoryCacheSizeBytes
 import com.nuvio.app.features.calendar.CalendarRepository
 import com.nuvio.app.features.catalog.CatalogRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
@@ -25,6 +25,7 @@ import com.nuvio.app.features.watched.WatchedRepository
  */
 @OptIn(kotlin.native.runtime.NativeRuntimeApi::class, kotlin.ExperimentalStdlibApi::class)
 fun memoryHints(): String {
+    if (!AppMemoryDiagnostics.isAppReady) return "kotlin[pending]"
     fun part(name: String, block: () -> Any?): String =
         "$name=" + (runCatching { block() }.getOrNull() ?: "?")
     return listOf(
@@ -54,7 +55,7 @@ fun memoryHints(): String {
         part("traktEntries") { TraktProgressRepository.uiState.value.entries.size },
         part("catalogItems") { CatalogRepository.uiState.value.items.size },
         part("imageCacheMB") {
-            SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache?.size?.div(1048576)
+            imageMemoryCacheSizeBytes()?.div(1048576)
         },
         part("gcLiveMB") {
             kotlin.native.runtime.GC.lastGCInfo?.memoryUsageAfter?.values

@@ -3,6 +3,13 @@ package com.nuvio.app.core.memory
 object AppMemoryDiagnostics {
     private var sink: ((String) -> Unit)? = null
 
+    var isAppReady: Boolean = false
+        private set
+
+    fun markAppReady() {
+        isAppReady = true
+    }
+
     fun registerSink(write: (String) -> Unit) {
         sink = write
     }

@@ -46,12 +46,17 @@ private val imageMemoryCacheBytes: Long by lazy {
 
 private var memoryWarningObserverInstalled = false
 
+private var configuredMemoryCache: MemoryCache? = null
+
+internal fun imageMemoryCacheSizeBytes(): Long? = configuredMemoryCache?.size
+
 internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoader.Builder {
     installMemoryWarningObserver()
     return memoryCache {
         MemoryCache.Builder()
             .maxSizeBytes(imageMemoryCacheBytes)
             .build()
+            .also { configuredMemoryCache = it }
     }
 }
 
