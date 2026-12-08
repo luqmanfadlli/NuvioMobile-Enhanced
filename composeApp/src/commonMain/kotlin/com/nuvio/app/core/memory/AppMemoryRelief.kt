@@ -6,6 +6,7 @@ import kotlin.time.TimeSource
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.components.HomeHeroTrailerPlaybackController
 import com.nuvio.app.features.livetv.LiveTvRepository
+import com.nuvio.app.features.streams.StreamSearchSessions
 
 object AppMemoryRelief {
     private var platformRelease: (() -> Unit)? = null
@@ -21,8 +22,15 @@ object AppMemoryRelief {
         lastWarningRelief = TimeSource.Monotonic.markNow()
         AppMemoryDiagnostics.event("memory-warning-relief")
         MetaDetailsRepository.trimCachedMetadata()
+        StreamSearchSessions.releaseIdleSessions()
         LiveTvRepository.releaseLoadedDataIfUnused()
         platformRelease?.invoke()
+    }
+
+    fun beforePlayback() {
+        MetaDetailsRepository.trimCachedMetadata()
+        StreamSearchSessions.releaseIdleSessions()
+        LiveTvRepository.releaseLoadedDataIfUnused()
     }
 
     fun beforeSourceScraping() {

@@ -83,7 +83,7 @@ private fun releaseImageAndKotlinMemory() {
  */
 @OptIn(kotlin.native.runtime.NativeRuntimeApi::class)
 fun trimImageMemoryForPlayback() {
-    MetaDetailsRepository.trimCachedMetadata()
+    AppMemoryRelief.beforePlayback()
     val memoryCache = SingletonImageLoader.get(PlatformContext.INSTANCE).memoryCache
     if (isPhone) memoryCache?.clear() else memoryCache?.trimToSize(IosImageMemoryCacheDuringPlaybackBytes)
     suspendAnimatedImagesForPlayback()

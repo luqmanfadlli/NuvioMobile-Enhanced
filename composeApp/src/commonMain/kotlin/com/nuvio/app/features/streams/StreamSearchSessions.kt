@@ -146,6 +146,22 @@ internal object StreamSearchSessions {
             }
         }
 
+    fun releaseIdleSessions() {
+        scope.launch {
+            mutex.withLock {
+                val latest = sessions.keys.lastOrNull()
+                val iterator = sessions.entries.iterator()
+                while (iterator.hasNext()) {
+                    val (key, session) = iterator.next()
+                    if (key != latest && session.completedAtMs != null) {
+                        iterator.remove()
+                        session.cancel()
+                    }
+                }
+            }
+        }
+    }
+
     /** Drops every held search, for example after the source setup or the profile changed. */
     suspend fun clear() = mutex.withLock {
         sessions.values.forEach { it.cancel() }
