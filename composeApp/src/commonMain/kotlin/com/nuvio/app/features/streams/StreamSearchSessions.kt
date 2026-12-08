@@ -371,7 +371,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
 private fun String.diagnosticToken(): String =
     trim().replace(Regex("\\s+"), "_").take(40).ifEmpty { "-" }
 
-private const val PLUGIN_SCRAPER_CONCURRENCY = 3
+internal const val PLUGIN_SCRAPER_CONCURRENCY = 3
 
 /**
  * Checks which torrents of an installed addon are cached with the debrid service, once per search

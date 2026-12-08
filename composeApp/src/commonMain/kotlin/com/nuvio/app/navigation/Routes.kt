@@ -112,6 +112,12 @@ data class AddonsSettingsRoute(override val title: String = "") : SettingsDestin
 data class PluginsSettingsRoute(override val title: String = "") : SettingsDestinationRoute
 
 @Serializable
+data class PluginProviderTestRoute(
+    override val title: String = "",
+    val scraperId: String? = null,
+) : SettingsDestinationRoute
+
+@Serializable
 data class AccountSettingsRoute(override val title: String = "") : SettingsDestinationRoute
 
 @Serializable
