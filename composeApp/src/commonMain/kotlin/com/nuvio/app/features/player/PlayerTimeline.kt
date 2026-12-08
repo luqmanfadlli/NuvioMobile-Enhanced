@@ -21,6 +21,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -160,8 +164,33 @@ internal fun PlayerTimeline(
     val sliderState = remember(rangeEnd) { SliderState(trackRange = 0f..rangeEnd) }
     sliderState.value = displayedPositionMs.coerceIn(0L, durationMs).toFloat()
 
+    // Slide your finger up while dragging to open the filmstrip.
+    var stripOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(isInteracting) { if (!isInteracting) stripOpen = false }
+    val stripSlidePx = with(LocalDensity.current) { 40.dp.toPx() }
+    val stripAllowed by rememberUpdatedState(seekPreview != null && enabled && durationMs > 0L)
+
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box {
+        Box(
+            Modifier.pointerInput(stripSlidePx) {
+                // Only watches the finger (never consumes), so the bar still drags normally.
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitPointerEvent(PointerEventPass.Initial)
+                        val first = down.changes.firstOrNull { it.changedToDownIgnoreConsumed() } ?: continue
+                        val startY = first.position.y
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == first.id } ?: break
+                            if (!change.pressed) break
+                            if (!stripOpen && stripAllowed && startY - change.position.y > stripSlidePx) {
+                                stripOpen = true
+                            }
+                        }
+                    }
+                }
+            },
+        ) {
             Slider(
                 state = sliderState,
                 onValueChange = { value ->
@@ -226,6 +255,7 @@ internal fun PlayerTimeline(
                 active = isInteracting,
                 positionMs = displayedPositionMs.coerceIn(0L, durationMs),
                 durationMs = durationMs,
+                strip = stripOpen,
                 modifier = Modifier.matchParentSize(),
             )
         }
