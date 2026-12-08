@@ -2,7 +2,6 @@ package com.nuvio.app.features.player.seekpreview
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.nuvio.app.core.logging.InAppLogger
-import com.nuvio.app.features.downloads.DownloadNetworkGuard
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import kotlinx.coroutines.CoroutineScope
@@ -75,11 +74,9 @@ private const val IdleHangUpMs = 20_000L
 private const val SettleBeforeStartMs = 10_000L
 private const val Tag = "Player/SeekPreview/Full"
 
-/**
- * One log line per picture (timings, size, which worker). Off by default so the in-app log isn't
- * flooded; switch on when tuning.
- */
-internal const val SeekPreviewDetailedLogs = false
+/** One log line per picture (timings, size, which worker): Settings > Playback > "Detailed seek-bar logs". */
+internal val SeekPreviewDetailedLogs: Boolean
+    get() = PlayerSettingsRepository.uiState.value.seekPreviewDetailedLogsEnabled
 
 /**
  * The movie's seek-bar pictures, made in the background and kept on the
@@ -90,8 +87,9 @@ internal const val SeekPreviewDetailedLogs = false
  * your finger when you drag. Up to 6 picture-makers (3 for 4K/HDR), 2 once the bar is covered unless
  * you're dragging, half when warm, 1 when hot; they wait (and hang up) when there's nothing to do.
  * Key frames only, decoded on the video chip. Pauses while the video buffers, in the background, in
- * Low Power Mode, below 20% battery, when very hot, and on mobile data (then only the picture under
- * the finger is made, as before). Files on the phone are always allowed.
+ * Low Power Mode, below 20% battery, when very hot, and on mobile data unless "Seek-bar previews on
+ * mobile data" is on (while paused, the picture under the finger is still made, as before). Files on
+ * the phone are always allowed.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class SeekPreviewFullSet(
@@ -469,7 +467,8 @@ internal class SeekPreviewFullSet(
         seekPreviewLowPowerMode() -> "Low Power Mode"
         seekPreviewBatteryLow() -> "battery below 20% (not charging)"
         seekPreviewThermalLevel() >= 3 -> "the phone is very hot"
-        !local && !DownloadNetworkGuard.transportState.value -> "on mobile data"
+        !local && !seekPreviewOnWifiOrCable() && !PlayerSettingsRepository.uiState.value.seekPreviewMobileDataEnabled ->
+            "on mobile data (\"Seek-bar previews on mobile data\" is off)"
         else -> null
     }
 
@@ -615,6 +614,14 @@ internal class SeekPreviewFullSet(
                 deleted++
             }
             InAppLogger.info(Tag, "clean-up: ${kept.size} sets kept (${total / 1024 / 1024} MB), $deleted removed")
+        }
+
+        /** Settings button: removes every saved set. */
+        fun clearAll(): Int {
+            val sets = SeekPreviewDisk.listSets()
+            sets.forEach(SeekPreviewDisk::delete)
+            InAppLogger.info(Tag, "cleared all seek-bar pictures (${sets.size} sets)")
+            return sets.size
         }
 
         private fun hash64(text: String): String {

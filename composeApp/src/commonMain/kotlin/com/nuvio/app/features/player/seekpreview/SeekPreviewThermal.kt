@@ -19,3 +19,10 @@ internal expect fun seekPreviewBatteryLow(): Boolean
 
 /** True when Low Power Mode is on (the background pictures pause). */
 internal expect fun seekPreviewLowPowerMode(): Boolean
+
+/**
+ * True on Wi-Fi or a cable connection (Low Data Mode counts as mobile data). Unlike the downloads
+ * check, a Wi-Fi network that iOS marks "expensive" still counts: iOS does that on some ordinary home
+ * broadband lines, and the background pictures would then never run there.
+ */
+internal expect fun seekPreviewOnWifiOrCable(): Boolean

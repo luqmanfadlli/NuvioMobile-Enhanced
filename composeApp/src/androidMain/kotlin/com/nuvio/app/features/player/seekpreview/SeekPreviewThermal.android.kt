@@ -6,3 +6,6 @@ internal actual fun seekPreviewThermalLevel(): Int = 0
 internal actual fun seekPreviewBatteryLow(): Boolean = false
 
 internal actual fun seekPreviewLowPowerMode(): Boolean = false
+
+internal actual fun seekPreviewOnWifiOrCable(): Boolean =
+    com.nuvio.app.features.downloads.DownloadNetworkGuard.isOnWifi()
