@@ -50,6 +50,7 @@ import com.nuvio.app.core.ui.themePalette
 import com.nuvio.app.core.ui.nuvioTypeScale
 import com.nuvio.app.features.player.seekpreview.SeekPreviewController
 import com.nuvio.app.features.player.seekpreview.SeekPreviewOverlay
+import com.nuvio.app.features.player.seekpreview.SeekPreviewDisk
 import com.nuvio.app.features.streams.StreamBadge
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -168,7 +169,10 @@ internal fun PlayerTimeline(
     var stripOpen by remember { mutableStateOf(false) }
     LaunchedEffect(isInteracting) { if (!isInteracting) stripOpen = false }
     val stripSlidePx = with(LocalDensity.current) { 40.dp.toPx() }
-    val stripAllowed by rememberUpdatedState(seekPreview != null && enabled && durationMs > 0L)
+    // The side tiles come from the saved pictures, so only where those exist (iOS).
+    val stripAllowed by rememberUpdatedState(
+        seekPreview != null && SeekPreviewDisk.supported && enabled && durationMs > 0L,
+    )
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
