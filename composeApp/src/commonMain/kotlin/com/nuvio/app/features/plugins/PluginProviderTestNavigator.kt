@@ -1,17 +1,18 @@
 package com.nuvio.app.features.plugins
 
 object PluginProviderTestNavigator {
-    private var opener: ((String?) -> Unit)? = null
+    private val openers = mutableListOf<(String?) -> Unit>()
 
     fun register(open: (String?) -> Unit) {
-        opener = open
+        openers.remove(open)
+        openers.add(open)
     }
 
     fun unregister(open: (String?) -> Unit) {
-        if (opener === open) opener = null
+        openers.remove(open)
     }
 
     fun open(scraperId: String? = null) {
-        opener?.invoke(scraperId)
+        openers.lastOrNull()?.invoke(scraperId)
     }
 }
