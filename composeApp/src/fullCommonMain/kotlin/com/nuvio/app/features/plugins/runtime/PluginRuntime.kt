@@ -14,6 +14,12 @@ import com.nuvio.app.features.plugins.runtime.network.FetchBridge
 import com.nuvio.app.features.plugins.runtime.network.UrlBridge
 import com.nuvio.app.features.plugins.runtime.wasm.WasmBridge
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -33,10 +39,12 @@ import nuvio.composeapp.generated.resources.generic_unknown
 import org.jetbrains.compose.resources.getString
 
 internal const val PLUGIN_TIMEOUT_MS = 60_000L
+internal const val PLUGIN_SCRAPE_TIMEOUT_MS = 15_000L
 internal const val MAX_CONCURRENT_PLUGINS = 4
 
 internal object PluginRuntime {
     private val json = Json { ignoreUnknownKeys = true }
+    private val detachedScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun setSearchPaused(paused: Boolean) = Unit
 
@@ -60,17 +68,24 @@ internal object PluginRuntime {
                 "settingsKeys=${scraperSettingsMap.keys.sorted().joinToString(",").ifBlank { "none" }}",
         )
 
+        val deadline = TimeSource.Monotonic.markNow() + PLUGIN_SCRAPE_TIMEOUT_MS.milliseconds
+        val run = detachedScope.async {
+            executePluginInternal(
+                code = code,
+                tmdbId = tmdbId,
+                mediaType = mediaType,
+                season = season,
+                episode = episode,
+                scraperId = scraperId,
+                scraperSettings = scraperSettingsMap,
+                deadline = deadline,
+            )
+        }
         runCatching {
-            withTimeout(PLUGIN_TIMEOUT_MS) {
-                executePluginInternal(
-                    code = code,
-                    tmdbId = tmdbId,
-                    mediaType = mediaType,
-                    season = season,
-                    episode = episode,
-                    scraperId = scraperId,
-                    scraperSettings = scraperSettingsMap,
-                )
+            try {
+                withTimeout(PLUGIN_SCRAPE_TIMEOUT_MS) { run.await() }
+            } finally {
+                run.cancel()
             }
         }.onSuccess { results ->
             InAppLogger.info("Plugins/Runtime", "Completed scraper=$scraperId results=${results.size}")
@@ -153,6 +168,7 @@ internal object PluginRuntime {
         episode: Int?,
         scraperId: String,
         scraperSettings: Map<String, JsonElement>,
+        deadline: TimeMark,
     ): List<PluginRuntimeResult> {
         val jsRuntime = JsRuntime()
         val deferred = CompletableDeferred<String>()
@@ -166,7 +182,7 @@ internal object PluginRuntime {
                     onResult = { deferred.complete(it) },
                 ),
             )
-            addModule(FetchBridge())
+            addModule(FetchBridge(deadline))
             addModule(UrlBridge())
             addModule(CryptoBridge())
             addModule(WasmBridge())

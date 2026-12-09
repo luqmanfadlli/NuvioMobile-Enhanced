@@ -8,7 +8,10 @@ import com.dokar.quickjs.binding.asyncFunction
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.plugins.runtime.host.HostModule
+import com.nuvio.app.features.plugins.runtime.PLUGIN_TIMEOUT_MS
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlin.time.TimeMark
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,7 +23,9 @@ import kotlin.io.encoding.ExperimentalEncodingApi
 private const val MAX_FETCH_HEADER_VALUE_CHARS = 8 * 1024
 private const val FETCH_TRUNCATION_SUFFIX = "\n...[truncated]"
 
-internal class FetchBridge : HostModule {
+internal class FetchBridge(
+    private val deadline: TimeMark? = null,
+) : HostModule {
     private val log = Logger.withTag("PluginRuntime")
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -75,15 +80,21 @@ internal class FetchBridge : HostModule {
                 "bodyKind=$bodyKind bodyChars=${body.length} followRedirects=$followRedirects",
         )
 
+        val remainingMs = deadline?.let { -it.elapsedNow().inWholeMilliseconds }
+        if (remainingMs != null && remainingMs <= 0L) {
+            error("Scraper time limit reached")
+        }
         val response = runBlocking {
-            httpRequestRaw(
-                method = method,
-                url = url,
-                headers = headers,
-                body = if (bodyKind == "text") body else "",
-                followRedirects = followRedirects,
-                bodyBytes = decodeBinaryBody(bodyKind, body),
-            )
+            withTimeout(remainingMs ?: PLUGIN_TIMEOUT_MS) {
+                httpRequestRaw(
+                    method = method,
+                    url = url,
+                    headers = headers,
+                    body = if (bodyKind == "text") body else "",
+                    followRedirects = followRedirects,
+                    bodyBytes = decodeBinaryBody(bodyKind, body),
+                )
+            }
         }
 
         val responseLogMessage = "$method ${InAppLogger.redactUrl(url)} -> ${response.status} ${response.statusText} " +
