@@ -128,66 +128,71 @@ class MetalLayer: CAMetalLayer {
 
     var onPreferredDrawableSizeRestored: ((CGSize, CGSize) -> Void)?
 
-    private func commitOffMainThread(_ change: () -> Void) {
+    private func applyOnMain(_ change: @escaping () -> Void) {
         if Thread.isMainThread {
             change()
-            return
+        } else {
+            DispatchQueue.main.async(execute: change)
         }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        change()
-        CATransaction.commit()
     }
 
     override var drawableSize: CGSize {
         get { return super.drawableSize }
         set {
             guard Int(newValue.width) > 1 && Int(newValue.height) > 1 else { return }
+            var target = newValue
             if let preferred = preferredDrawableSize,
                newValue.width < preferred.width || newValue.height < preferred.height {
-                commitOffMainThread { super.drawableSize = preferred }
+                target = preferred
                 onPreferredDrawableSizeRestored?(newValue, preferred)
-                return
             }
-            commitOffMainThread { super.drawableSize = newValue }
+            if !Thread.isMainThread && super.drawableSize == target { return }
+            applyOnMain { super.drawableSize = target }
         }
     }
 
     override var pixelFormat: MTLPixelFormat {
         get { return super.pixelFormat }
-        set { commitOffMainThread { super.pixelFormat = newValue } }
+        set {
+            if !Thread.isMainThread && super.pixelFormat == newValue { return }
+            applyOnMain { super.pixelFormat = newValue }
+        }
     }
 
     override var colorspace: CGColorSpace? {
         get { return super.colorspace }
-        set { commitOffMainThread { super.colorspace = newValue } }
+        set {
+            if !Thread.isMainThread && super.colorspace == newValue { return }
+            applyOnMain { super.colorspace = newValue }
+        }
     }
 
     override var framebufferOnly: Bool {
         get { return super.framebufferOnly }
-        set { commitOffMainThread { super.framebufferOnly = newValue } }
+        set {
+            if !Thread.isMainThread && super.framebufferOnly == newValue { return }
+            applyOnMain { super.framebufferOnly = newValue }
+        }
     }
 
     override var maximumDrawableCount: Int {
         get { return super.maximumDrawableCount }
-        set { commitOffMainThread { super.maximumDrawableCount = newValue } }
+        set {
+            if !Thread.isMainThread && super.maximumDrawableCount == newValue { return }
+            applyOnMain { super.maximumDrawableCount = newValue }
+        }
     }
 
     override var edrMetadata: CAEDRMetadata? {
         get { return super.edrMetadata }
-        set { commitOffMainThread { super.edrMetadata = newValue } }
+        set { applyOnMain { super.edrMetadata = newValue } }
     }
 
     override var wantsExtendedDynamicRangeContent: Bool {
         get { return super.wantsExtendedDynamicRangeContent }
         set {
-            if Thread.isMainThread {
-                super.wantsExtendedDynamicRangeContent = newValue
-            } else {
-                DispatchQueue.main.async {
-                    super.wantsExtendedDynamicRangeContent = newValue
-                }
-            }
+            if !Thread.isMainThread && super.wantsExtendedDynamicRangeContent == newValue { return }
+            applyOnMain { super.wantsExtendedDynamicRangeContent = newValue }
         }
     }
 
