@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="playback_low_memory_high_resolution">Memory is running low. 4K playback may stop unexpectedly.</string>
+    <string name="playback_low_memory_high_resolution_critical">Memory is very low. The app may close during this playback. If it does, choose a lower-resolution source.</string>
 </resources>

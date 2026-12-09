@@ -1288,6 +1288,7 @@ final class MPVPlayerViewController: UIViewController {
         isFileLoaded = false
         startupSubtitles = request.subtitles
         command("loadfile", args: [request.urlString, "replace"])
+        scheduleStartupWatchdog()
         if let audioUrl = request.audioUrl, !audioUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
                 self?.command("audio-add", args: [audioUrl, "select"], checkForErrors: false)
@@ -1709,6 +1710,7 @@ final class MPVPlayerViewController: UIViewController {
         playbackStateGeneration &+= 1
         invalidateMediaInfoCache()
         isFileLoaded = false
+        scheduleStartupWatchdog()
         let coreGeneration = mpvGeneration
         mpvQueue.async { [weak self] in
             guard let self, self.mpvGeneration == coreGeneration else { return }
@@ -2829,6 +2831,44 @@ final class MPVPlayerViewController: UIViewController {
         }
     }
 
+    private var startupWatchdogGeneration = 0
+
+    private static let startupTimeout: TimeInterval = 30
+
+    private static let lowMemoryStartupTimeout: TimeInterval = 15
+
+    private static let startupLowMemoryBytes = 500 * 1024 * 1024
+
+    private func scheduleStartupWatchdog() {
+        guard !isEmbeddedPreviewMode else { return }
+        startupWatchdogGeneration &+= 1
+        let generation = startupWatchdogGeneration
+        for delay in [Self.lowMemoryStartupTimeout, Self.startupTimeout] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.checkStartupWatchdog(generation: generation, timeout: delay)
+            }
+        }
+    }
+
+    private func checkStartupWatchdog(generation: Int, timeout: TimeInterval) {
+        guard generation == startupWatchdogGeneration, mpv != nil, !isPlayerDestroyed, !isPlayerEnded else { return }
+        if getInt("width") > 0 || getDouble("demuxer-cache-duration") >= 1 {
+            startupWatchdogGeneration &+= 1
+            return
+        }
+        let lowMemory = Int(os_proc_available_memory()) < Self.startupLowMemoryBytes
+        guard timeout >= Self.startupTimeout || lowMemory else { return }
+        startupWatchdogGeneration &+= 1
+        InAppLogBridge.shared.warn(
+            tag: "MPV/iOS",
+            message: "Stream produced no video after \(Int(timeout)) s (lowMemory=\(lowMemory)), stopping"
+        )
+        setPlaybackError("Stream did not start within \(Int(timeout)) seconds.")
+        isPlayerLoading = false
+        command("stop", checkForErrors: false)
+        updateState()
+    }
+
     private func setPlaybackError(_ fallback: String) {
         let trimmedFallback = fallback.trimmingCharacters(in: .whitespacesAndNewlines)
         errorStateLock.lock()
@@ -3024,7 +3064,20 @@ final class MPVPlayerViewController: UIViewController {
         setStringProperty("demuxer-max-bytes", "\(Self.lowMemoryDemuxerMaxBytes)")
         setStringProperty("demuxer-max-back-bytes", "0")
         PlaybackMemoryGuard.shared.onLowMemoryHighResolutionPlayback(availableMb: Int32(availableBytes / (1024 * 1024)))
+        guard availableBytes < Self.highResolutionCriticalAvailableBytes else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self, self.mpv != nil, !self.isPlayerDestroyed else { return }
+            let remaining = Int(os_proc_available_memory())
+            guard remaining < Self.highResolutionCriticalAvailableBytes else { return }
+            InAppLogBridge.shared.warn(
+                tag: "MPV/iOS",
+                message: "High-resolution playback with only \(remaining / (1024 * 1024)) MB available after relief"
+            )
+            PlaybackMemoryGuard.shared.onHighResolutionPlaybackCritical()
+        }
     }
+
+    private static let highResolutionCriticalAvailableBytes = 450 * 1024 * 1024
 
     private static let highResolutionPixelThreshold = 3200 * 1600
 
