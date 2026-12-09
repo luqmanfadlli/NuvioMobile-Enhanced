@@ -666,7 +666,7 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(
     val epResumeFraction = epEntry?.progressPercent
         ?.takeIf { it > 0f }
         ?.let { (it / 100f).coerceIn(0f, 1f) }
-    val epResumePositionMs = epEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L
+    val epResumePositionMs = epEntry?.playerResumePositionMs?.takeIf { it > 0L } ?: 0L
 
     externalSubtitles = DownloadSubtitles.localSubtitles(localFileUri)
     activeSourceUrl = localFileUri
@@ -840,7 +840,7 @@ private fun PlayerScreenRuntime.resolveEpisodeResume(epVideoId: String, episode:
     val epResumeFraction = epEntry?.progressPercent
         ?.takeIf { it > 0f }
         ?.let { (it / 100f).coerceIn(0f, 1f) }
-    val epResumePositionMs = epEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L
+    val epResumePositionMs = epEntry?.playerResumePositionMs?.takeIf { it > 0L } ?: 0L
     return EpisodeResume(positionMs = epResumePositionMs, fraction = epResumeFraction)
 }
 
