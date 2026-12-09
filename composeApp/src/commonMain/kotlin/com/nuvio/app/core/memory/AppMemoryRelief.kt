@@ -1,12 +1,10 @@
 package com.nuvio.app.core.memory
 
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeSource
-
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.home.components.HomeHeroTrailerPlaybackController
-import com.nuvio.app.features.livetv.LiveTvRepository
 import com.nuvio.app.features.streams.StreamSearchSessions
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 object AppMemoryRelief {
     private var platformRelease: (() -> Unit)? = null
@@ -23,21 +21,18 @@ object AppMemoryRelief {
         AppMemoryDiagnostics.event("memory-warning-relief")
         MetaDetailsRepository.trimCachedMetadata()
         StreamSearchSessions.releaseIdleSessions()
-        LiveTvRepository.releaseLoadedDataIfUnused()
         platformRelease?.invoke()
     }
 
     fun beforePlayback() {
         MetaDetailsRepository.trimCachedMetadata()
         StreamSearchSessions.releaseIdleSessions()
-        LiveTvRepository.releaseLoadedDataIfUnused()
     }
 
     fun beforeSourceScraping() {
         AppMemoryDiagnostics.event("scrape-relief-before")
         HomeHeroTrailerPlaybackController.forceStop()
         MetaDetailsRepository.trimCachedMetadata()
-        LiveTvRepository.releaseLoadedDataIfUnused()
         platformRelease?.invoke()
         AppMemoryDiagnostics.event("scrape-relief-after")
     }

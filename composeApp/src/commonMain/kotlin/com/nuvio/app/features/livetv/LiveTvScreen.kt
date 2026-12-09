@@ -1,6 +1,5 @@
 package com.nuvio.app.features.livetv
 
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.infiniteRepeatable
@@ -160,21 +159,11 @@ fun LiveTvScreen(
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
     onChannelClick: (LiveTvChannel) -> Unit,
     onVodClick: (LiveTvVodPlayback) -> Unit = {},
-    isSelectedTab: Boolean = true,
 ) {
     val uiState by remember {
         LiveTvRepository.ensureChannelsLoaded()
         LiveTvRepository.uiState
     }.collectAsStateWithLifecycle()
-    DisposableEffect(isSelectedTab) {
-        if (isSelectedTab) {
-            LiveTvRepository.holdLoadedData()
-            LiveTvRepository.ensureChannelsLoaded()
-        }
-        onDispose {
-            if (isSelectedTab) LiveTvRepository.releaseLoadedDataWhenUnused()
-        }
-    }
     val listState = rememberLazyListState()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var isSearchVisible by rememberSaveable { mutableStateOf(false) }

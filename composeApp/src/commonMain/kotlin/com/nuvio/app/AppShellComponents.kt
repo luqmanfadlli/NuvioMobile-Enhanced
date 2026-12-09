@@ -252,7 +252,6 @@ internal fun AppTabHost(
                     scrollToTopRequests = requests.liveTvScrollToTopRequests,
                     onChannelClick = actions.onLiveTvChannelClick,
                     onVodClick = actions.onLiveTvVodClick,
-                    isSelectedTab = selectedTab == AppScreenTab.LiveTv,
                 )
             }
 

@@ -1,6 +1,5 @@
 package com.nuvio.app.features.livetv
 
-import com.nuvio.app.core.memory.AppMemoryDiagnostics
 import co.touchlab.kermit.Logger
 import com.nuvio.app.features.addons.httpGetText
 import com.nuvio.app.features.player.PlaybackDrm
@@ -14,7 +13,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,47 +39,6 @@ object LiveTvRepository {
     private var epgJob: Job? = null
     private var detectedEpgUrls: List<String> = emptyList()
     private val epgGuideCache = mutableMapOf<String, LiveTvCachedEpgGuide>()
-    private var loadedDataHolders = 0
-    private var releaseJob: Job? = null
-
-    fun holdLoadedData() {
-        loadedDataHolders += 1
-        releaseJob?.cancel()
-        releaseJob = null
-    }
-
-    fun releaseLoadedDataWhenUnused() {
-        loadedDataHolders = (loadedDataHolders - 1).coerceAtLeast(0)
-        if (loadedDataHolders > 0) return
-        releaseJob?.cancel()
-        releaseJob = scope.launch {
-            delay(LIVE_TV_RELEASE_DELAY_MILLIS)
-            if (loadedDataHolders == 0) releaseLoadedData()
-        }
-    }
-
-    fun releaseLoadedDataIfUnused() {
-        if (loadedDataHolders == 0) releaseLoadedData()
-    }
-
-    private fun releaseLoadedData() {
-        val state = _uiState.value
-        if (state.channels.isEmpty() && state.epgPrograms.isEmpty() && !state.isLoading && !state.isEpgLoading) return
-        refreshJob?.cancel()
-        refreshJob = null
-        epgJob?.cancel()
-        epgJob = null
-        restoredEpg = null
-        epgGuideCache.clear()
-        channelsRequested = false
-        _uiState.value = state.copy(
-            channels = emptyList(),
-            epgPrograms = emptyMap(),
-            isLoading = false,
-            isEpgLoading = false,
-        )
-        AppMemoryDiagnostics.event("livetv-release", "channels=${state.channels.size}")
-    }
 
     fun ensureLoaded() {
         if (hasLoaded) return
@@ -707,7 +664,6 @@ object LiveTvRepository {
 }
 
 private const val LIVE_TV_MAX_RECENT_CHANNELS = 30
-private const val LIVE_TV_RELEASE_DELAY_MILLIS = 30_000L
 
 private const val LIVE_TV_EPG_CACHE_TTL_MILLIS = 24L * 60L * 60L * 1000L
 
