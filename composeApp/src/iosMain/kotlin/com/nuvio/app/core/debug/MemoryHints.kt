@@ -4,7 +4,9 @@ import com.nuvio.app.core.memory.AppMemoryDiagnostics
 import com.nuvio.app.core.ui.imageMemoryCacheSizeBytes
 import com.nuvio.app.features.calendar.CalendarRepository
 import com.nuvio.app.features.catalog.CatalogRepository
+import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.details.MetaDetailsRepository
+import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.library.debugLibraryCalendarEventCount
 import com.nuvio.app.features.player.PlayerStreamsRepository
 import com.nuvio.app.features.streams.StreamSearchSessions
@@ -54,6 +56,12 @@ fun memoryHints(): String {
         part("cwEntries") { WatchProgressRepository.uiState.value.entries.size },
         part("traktEntries") { TraktProgressRepository.uiState.value.entries.size },
         part("catalogItems") { CatalogRepository.uiState.value.items.size },
+        part("homeCachedItems") { HomeRepository.debugCachedSectionItemCount },
+        part("addons") { AddonRepository.uiState.value.addons.size },
+        part("pluginScrapers") { PluginRepository.uiState.value.scrapers.size },
+        part("pluginCodeMB") {
+            PluginRepository.uiState.value.scrapers.sumOf { it.code.length.toLong() } * 2 / 1048576
+        },
         part("imageCacheMB") {
             imageMemoryCacheSizeBytes()?.div(1048576)
         },
