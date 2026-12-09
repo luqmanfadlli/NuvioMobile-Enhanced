@@ -208,7 +208,13 @@ private fun LegacyButtonRowAction(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val tokens = MaterialTheme.nuvio
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
-        Icon(icon, contentDescription = description, modifier = Modifier.size(22.dp))
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = if (enabled) tokens.colors.textPrimary else tokens.colors.textSecondary.copy(alpha = 0.35f),
+            modifier = Modifier.size(22.dp),
+        )
     }
 }
