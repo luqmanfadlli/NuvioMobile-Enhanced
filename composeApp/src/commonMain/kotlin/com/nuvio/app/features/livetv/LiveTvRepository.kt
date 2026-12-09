@@ -66,12 +66,20 @@ object LiveTvRepository {
 
     private fun releaseLoadedData() {
         val state = _uiState.value
-        if (state.isLoading || state.isEpgLoading) return
-        if (state.channels.isEmpty() && state.epgPrograms.isEmpty()) return
+        if (state.channels.isEmpty() && state.epgPrograms.isEmpty() && !state.isLoading && !state.isEpgLoading) return
+        refreshJob?.cancel()
+        refreshJob = null
+        epgJob?.cancel()
+        epgJob = null
         restoredEpg = null
         epgGuideCache.clear()
         channelsRequested = false
-        _uiState.value = state.copy(channels = emptyList(), epgPrograms = emptyMap())
+        _uiState.value = state.copy(
+            channels = emptyList(),
+            epgPrograms = emptyMap(),
+            isLoading = false,
+            isEpgLoading = false,
+        )
         AppMemoryDiagnostics.event("livetv-release", "channels=${state.channels.size}")
     }
 
