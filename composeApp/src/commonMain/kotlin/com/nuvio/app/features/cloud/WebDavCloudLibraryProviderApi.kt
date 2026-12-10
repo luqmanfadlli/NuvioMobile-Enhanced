@@ -48,6 +48,7 @@ internal class WebDavCloudLibraryProviderApi : CloudLibraryProviderApi {
     private suspend fun crawl(connection: WebDavConnection): List<CloudLibraryItem> = coroutineScope {
         val permits = Semaphore(MaxConcurrentRequests)
         val items = mutableListOf<CloudLibraryItem>()
+        val seenVideos = mutableSetOf<String>()
         var level = listOf(connection.url to 0)
         var requests = 0
         while (level.isNotEmpty() && requests < MaxRequests) {
@@ -64,7 +65,9 @@ internal class WebDavCloudLibraryProviderApi : CloudLibraryProviderApi {
             }.awaitAll()
             val next = mutableListOf<Pair<String, Int>>()
             for ((folderUrl, depth, entries) in listed) {
-                val videos = entries.filter { !it.isCollection && it.isVideo() }
+                val videos = entries
+                    .filter { !it.isCollection && it.isVideo() }
+                    .filter { seenVideos.add(it.identity()) }
                 if (depth == 0) {
                     videos.forEach { video -> items += singleFileItem(connection, video) }
                 } else if (videos.isNotEmpty()) {
@@ -96,10 +99,14 @@ internal class WebDavCloudLibraryProviderApi : CloudLibraryProviderApi {
             providerName = connection.name,
             id = folderUrl.trimEnd('/').hashCode().toUInt().toString(36),
             type = CloudLibraryItemType.File,
-            name = WebDavClient.percentDecode(folderUrl.trimEnd('/').substringAfterLast('/')),
+            name = WebDavClient.percentDecode(folderUrl.trimEnd('/').substringAfterLast('/'))
+                .takeUnless { folderName -> videos.size == 1 && folderName.all(Char::isDigit) }
+                ?: videos.first().name,
             sizeBytes = videos.mapNotNull { it.sizeBytes }.takeIf { it.isNotEmpty() }?.sum(),
             files = videos.sortedBy { it.name.lowercase() }.map { it.toFile() },
         )
+
+    private fun WebDavEntry.identity(): String = "${name.lowercase()}|${sizeBytes ?: url}"
 
     private fun WebDavEntry.toFile(): CloudLibraryFile =
         CloudLibraryFile(
