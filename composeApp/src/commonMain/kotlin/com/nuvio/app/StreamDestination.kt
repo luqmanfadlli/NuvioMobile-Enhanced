@@ -67,6 +67,8 @@ import com.nuvio.app.features.party.matches
 import com.nuvio.app.features.party.partyMediaKey
 import com.nuvio.app.features.streams.LocalSharedStream
 import com.nuvio.app.features.streams.LocalStreamHighlight
+import com.nuvio.app.features.streams.LocalLastUsedStream
+import com.nuvio.app.features.streams.matches
 import com.nuvio.app.features.streams.SharedStream
 
 private data class PendingP2pStreamOpen(
@@ -998,6 +1000,21 @@ internal fun StreamDestination(
     )
     val partySource = party?.media?.takeIf { it.key == contentKey }?.source
     val partySourceLabel = stringResource(Res.string.party_source)
+    val streamLinkCacheChanges by StreamLinkCacheRepository.changes.collectAsStateWithLifecycle()
+    val lastUsedLink = remember(effectiveVideoId, streamLinkCacheChanges) {
+        StreamLinkCacheRepository.lastUsed(
+            StreamLinkCacheRepository.contentKey(
+                type = launch.type,
+                videoId = effectiveVideoId,
+                parentMetaId = launch.parentMetaId,
+                season = launch.seasonNumber,
+                episode = launch.episodeNumber,
+            ),
+        )
+    }
+    val lastUsedMatcher: (StreamItem) -> Boolean = remember(lastUsedLink) {
+        { stream -> lastUsedLink?.matches(stream) == true }
+    }
     val streamHighlight: (StreamItem) -> String? = remember(partySource, partySourceLabel) {
         { stream -> if (partySource?.matches(stream) == true) partySourceLabel else null }
     }
@@ -1012,6 +1029,7 @@ internal fun StreamDestination(
     Box(modifier = Modifier.fillMaxSize()) {
         CompositionLocalProvider(
             LocalStreamHighlight provides streamHighlight,
+            LocalLastUsedStream provides lastUsedMatcher,
             LocalSharedStream provides sharedStream,
         ) {
             StreamsScreen(
