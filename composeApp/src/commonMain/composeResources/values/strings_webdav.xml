@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_settings_page_webdav">WebDAV</string>
+    <string name="settings_integrations_webdav_description">Show files from WebDAV servers, such as debrid or NzbDAV, in the Cloud library</string>
+    <string name="webdav_section_connected">Servers</string>
+    <string name="webdav_empty">No WebDAV servers yet.</string>
+    <string name="webdav_add">Add WebDAV server</string>
+    <string name="webdav_add_description">Read-only. Videos appear in Library › Cloud.</string>
+    <string name="webdav_sheet_add_title">Add WebDAV</string>
+    <string name="webdav_sheet_edit_title">Edit WebDAV</string>
+    <string name="webdav_sheet_subtitle">Paste the full address, including the port and path. Saved on this device only.</string>
+    <string name="webdav_name">Name</string>
+    <string name="webdav_name_hint">e.g. NzbDAV</string>
+    <string name="webdav_url">Address</string>
+    <string name="webdav_url_hint">https://server:port/path</string>
+    <string name="webdav_username">Username (optional)</string>
+    <string name="webdav_password">Password (optional)</string>
+    <string name="webdav_save">Test and save</string>
+    <string name="webdav_testing">Connecting…</string>
+    <string name="webdav_remove">Remove server</string>
+    <string name="webdav_saved">%1$s connected</string>
+    <string name="webdav_error_url">Enter a valid http or https address.</string>
+    <string name="webdav_error_auth">Wrong username or password.</string>
+    <string name="webdav_error_not_found">No WebDAV folder at this address. Check the path.</string>
+    <string name="webdav_error_failed">Could not connect: %1$s</string>
+</resources>

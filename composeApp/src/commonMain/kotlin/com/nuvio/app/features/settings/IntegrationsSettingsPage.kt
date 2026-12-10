@@ -3,6 +3,7 @@ package com.nuvio.app.features.settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.FolderShared
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Theaters
@@ -24,6 +25,8 @@ import nuvio.composeapp.generated.resources.settings_integrations_section_title
 import nuvio.composeapp.generated.resources.settings_integrations_tmdb_description
 import nuvio.composeapp.generated.resources.compose_settings_page_usenet
 import nuvio.composeapp.generated.resources.settings_integrations_usenet_description
+import nuvio.composeapp.generated.resources.compose_settings_page_webdav
+import nuvio.composeapp.generated.resources.settings_integrations_webdav_description
 import com.nuvio.app.features.usenet.UsenetRepository
 import org.jetbrains.compose.resources.stringResource
 
@@ -36,6 +39,7 @@ internal fun LazyListScope.integrationsContent(
     onLiveTvClick: () -> Unit,
     onDiscordClick: () -> Unit,
     onUsenetClick: () -> Unit,
+    onWebDavClick: () -> Unit,
 ) {
     item {
         SettingsSection(
@@ -60,6 +64,14 @@ internal fun LazyListScope.integrationsContent(
                         onClick = onUsenetClick,
                     )
                 }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.compose_settings_page_webdav),
+                    description = stringResource(Res.string.settings_integrations_webdav_description),
+                    icon = Icons.Rounded.FolderShared,
+                    isTablet = isTablet,
+                    onClick = onWebDavClick,
+                )
                 SettingsGroupDivider(isTablet = isTablet)
                 SettingsNavigationRow(
                     title = stringResource(Res.string.compose_settings_page_tmdb_enrichment),
