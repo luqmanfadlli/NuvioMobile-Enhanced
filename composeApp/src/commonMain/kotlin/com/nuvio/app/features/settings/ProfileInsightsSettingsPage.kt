@@ -114,6 +114,7 @@ import com.nuvio.app.core.ui.accentBrush
 import com.nuvio.app.core.ui.gradientMask
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.themePalette
+import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioAsyncImage
 import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaLookupOutcome
@@ -1109,15 +1110,28 @@ private fun ProfileInsightPosterTile(
     var resolvedReleaseInfo by remember(item.id, cachedReleaseInfo) {
         mutableStateOf(cachedReleaseInfo)
     }
-
-    LaunchedEffect(item.id, item.lookupType, item.lookupId, cachedImageUrl, cachedReleaseInfo) {
-        resolvedImageUrl = cachedImageUrl
-        resolvedReleaseInfo = cachedReleaseInfo
-        if (cachedImageUrl != null && cachedReleaseInfo != null) return@LaunchedEffect
-        val (artwork, releaseInfo) = profileFetchPosterMetadata(item.lookupType, item.lookupId)
-        resolvedImageUrl = cachedImageUrl ?: artwork
-        resolvedReleaseInfo = cachedReleaseInfo ?: releaseInfo
+    val storedTitle = item.title.profileDisplayName(item.lookupId)
+    val cachedTitle = remember(item.id, storedTitle, cachedMeta) {
+        storedTitle ?: cachedMeta?.name.profileDisplayName(item.lookupId)
     }
+    var resolvedTitle by remember(item.id, cachedTitle) { mutableStateOf(cachedTitle) }
+    var imageFailed by remember(item.id) { mutableStateOf(false) }
+    val metaArtwork = remember(item.id, cachedMeta) { cachedMeta.profileMetaArtworkUrl() }
+
+    LaunchedEffect(item.id, item.lookupType, item.lookupId, cachedImageUrl, cachedReleaseInfo, cachedTitle, imageFailed) {
+        if (!imageFailed) resolvedImageUrl = cachedImageUrl
+        resolvedReleaseInfo = cachedReleaseInfo
+        resolvedTitle = cachedTitle
+        val needsArtwork = resolvedImageUrl == null || (imageFailed && metaArtwork == null)
+        if (!needsArtwork && cachedReleaseInfo != null && cachedTitle != null) return@LaunchedEffect
+        val fetched = profileFetchPosterMetadata(item.lookupType, item.lookupId)
+        if (needsArtwork) {
+            fetched.artwork?.takeIf { it != resolvedImageUrl }?.let { resolvedImageUrl = it }
+        }
+        resolvedReleaseInfo = cachedReleaseInfo ?: fetched.releaseInfo
+        resolvedTitle = cachedTitle ?: fetched.title
+    }
+    val displayTitle = resolvedTitle ?: item.title
 
     val cleanType = item.lookupType?.trim()?.takeIf { it.isNotBlank() }
     val cleanId = item.lookupId?.trim()?.takeIf { it.isNotBlank() }
@@ -1138,7 +1152,7 @@ private fun ProfileInsightPosterTile(
                     MetaPreview(
                         id = cleanId,
                         type = cleanType,
-                        name = item.title,
+                        name = displayTitle,
                         poster = resolvedImageUrl,
                         releaseInfo = resolvedReleaseInfo,
                     ),
@@ -1159,16 +1173,20 @@ private fun ProfileInsightPosterTile(
             contentAlignment = Alignment.Center,
         ) {
             if (resolvedImageUrl != null) {
-                NuvioAsyncImage(
-                    imageUrl = resolvedImageUrl.orEmpty(),
-                    contentDescription = item.title,
+                AsyncImage(
+                    model = resolvedImageUrl,
+                    contentDescription = displayTitle,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
-                    animateIfPossible = true,
+                    onError = {
+                        val fallback = metaArtwork?.takeIf { it != resolvedImageUrl }
+                        if (fallback != null) resolvedImageUrl = fallback
+                        imageFailed = true
+                    },
                 )
             } else {
                 Text(
-                    text = item.title.take(1).uppercase(),
+                    text = displayTitle.take(1).uppercase(),
                     style = MaterialTheme.typography.headlineMedium,
                     color = tokens.colors.textMuted,
                     fontWeight = FontWeight.Black,
@@ -1176,7 +1194,7 @@ private fun ProfileInsightPosterTile(
             }
         }
         Text(
-            text = item.title,
+            text = displayTitle,
             style = MaterialTheme.typography.labelLarge,
             color = tokens.colors.textPrimary,
             fontWeight = FontWeight.SemiBold,
@@ -2115,9 +2133,9 @@ private fun buildProfileWatchedContentBuckets(
             ProfileCompletedContentItem(
                 id = item.id,
                 kind = "movie",
-                title = item.name.trim().takeIf { it.isNotBlank() }
-                    ?: libraryItem?.name?.trim()?.takeIf { it.isNotBlank() }
-                    ?: progressItem?.title?.trim()?.takeIf { it.isNotBlank() }
+                title = item.name.profileDisplayName(item.id)
+                    ?: libraryItem?.name.profileDisplayName(item.id)
+                    ?: progressItem?.title.profileDisplayName(item.id)
                     ?: item.id,
                 releaseInfo = item.releaseInfo?.trim()?.takeIf { it.isNotBlank() }
                     ?: libraryItem?.releaseInfo?.trim()?.takeIf { it.isNotBlank() },
@@ -2153,10 +2171,10 @@ private fun buildProfileWatchedContentBuckets(
                 completedSeriesItems += ProfileCompletedContentItem(
                     id = representative.id,
                     kind = "series",
-                    title = topLevelMarker?.name?.trim()?.takeIf { it.isNotBlank() }
-                        ?: libraryItem?.name?.trim()?.takeIf { it.isNotBlank() }
-                        ?: progressItem?.title?.trim()?.takeIf { it.isNotBlank() }
-                        ?: representative.name.trim().takeIf { it.isNotBlank() }
+                    title = topLevelMarker?.name.profileDisplayName(representative.id)
+                        ?: libraryItem?.name.profileDisplayName(representative.id)
+                        ?: progressItem?.title.profileDisplayName(representative.id)
+                        ?: representative.name.profileDisplayName(representative.id)
                         ?: representative.id,
                     releaseInfo = topLevelMarker?.releaseInfo?.trim()?.takeIf { it.isNotBlank() }
                         ?: libraryItem?.releaseInfo?.trim()?.takeIf { it.isNotBlank() }
@@ -2175,9 +2193,9 @@ private fun buildProfileWatchedContentBuckets(
                 ongoingSeriesItems += ProfileCompletedContentItem(
                     id = representative.id,
                     kind = "series",
-                    title = libraryItem?.name?.trim()?.takeIf { it.isNotBlank() }
-                        ?: progressItem?.title?.trim()?.takeIf { it.isNotBlank() }
-                        ?: representative.name.trim().takeIf { it.isNotBlank() }
+                    title = libraryItem?.name.profileDisplayName(representative.id)
+                        ?: progressItem?.title.profileDisplayName(representative.id)
+                        ?: representative.name.profileDisplayName(representative.id)
                         ?: representative.id,
                     releaseInfo = libraryItem?.releaseInfo?.trim()?.takeIf { it.isNotBlank() }
                         ?: representative.releaseInfo?.trim()?.takeIf { it.isNotBlank() },
@@ -2411,9 +2429,16 @@ private fun WatchProgressEntry.profileArtworkUrl(): String? =
         ?: background?.takeIf { it.isNotBlank() }
         ?: episodeThumbnail?.takeIf { it.isNotBlank() }
 
-private suspend fun profileFetchPosterMetadata(type: String?, id: String?): Pair<String?, String?> {
+private data class ProfilePosterMetadata(
+    val artwork: String?,
+    val releaseInfo: String?,
+    val title: String?,
+)
+
+private suspend fun profileFetchPosterMetadata(type: String?, id: String?): ProfilePosterMetadata {
     var artwork: String? = null
     var releaseInfo: String? = null
+    var title: String? = null
 
     for ((lookupType, lookupId) in profileMetaLookupCandidates(type, id)) {
         val meta = MetaDetailsRepository.peek(type = lookupType, id = lookupId)
@@ -2428,14 +2453,25 @@ private suspend fun profileFetchPosterMetadata(type: String?, id: String?): Pair
         if (meta != null) {
             artwork = artwork ?: meta.profileMetaArtworkUrl()
             releaseInfo = releaseInfo ?: meta.releaseInfo?.trim()?.takeIf { it.isNotBlank() }
-            if (artwork != null && releaseInfo != null) {
-                return artwork to releaseInfo
+            title = title ?: meta.name.trim().takeIf { it.isNotBlank() && !it.looksLikeProfileContentId(id) }
+            if (artwork != null && releaseInfo != null && title != null) {
+                return ProfilePosterMetadata(artwork, releaseInfo, title)
             }
         }
     }
 
-    return artwork to releaseInfo
+    return ProfilePosterMetadata(artwork, releaseInfo, title)
 }
+
+private val profileContentIdRegex = Regex("^(tt\\d+|(tmdb|tvdb|kitsu|mal|anilist|anidb|trakt)[:_-]\\S+)$", RegexOption.IGNORE_CASE)
+
+private fun String.looksLikeProfileContentId(id: String?): Boolean {
+    val value = trim()
+    return value.equals(id?.trim(), ignoreCase = true) || profileContentIdRegex.matches(value)
+}
+
+private fun String?.profileDisplayName(id: String?): String? =
+    this?.trim()?.takeIf { it.isNotBlank() && !it.looksLikeProfileContentId(id) }
 
 private fun MetaDetails?.profileMetaArtworkUrl(): String? =
     this?.poster?.trim()?.takeIf { it.isNotBlank() }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_settings_page_webdav">WebDAV</string>
+    <string name="settings_integrations_webdav_description">Tampilkan file dari server WebDAV, seperti debrid atau NzbDAV, di library Cloud</string>
+    <string name="webdav_section_connected">Server</string>
+    <string name="webdav_empty">Belum ada server WebDAV.</string>
+    <string name="webdav_add">Tambah server WebDAV</string>
+    <string name="webdav_add_description">Hanya baca. Video muncul di Library › Cloud.</string>
+    <string name="webdav_sheet_add_title">Tambah WebDAV</string>
+    <string name="webdav_sheet_edit_title">Ubah WebDAV</string>
+    <string name="webdav_sheet_subtitle">Tempel alamat lengkap, termasuk port dan path. Hanya disimpan di perangkat ini.</string>
+    <string name="webdav_name">Nama</string>
+    <string name="webdav_name_hint">mis. NzbDAV</string>
+    <string name="webdav_url">Alamat</string>
+    <string name="webdav_url_hint">https://server:port/path</string>
+    <string name="webdav_username">Nama pengguna (opsional)</string>
+    <string name="webdav_password">Kata sandi (opsional)</string>
+    <string name="webdav_save">Uji dan simpan</string>
+    <string name="webdav_testing">Menghubungkan…</string>
+    <string name="webdav_remove">Hapus server</string>
+    <string name="webdav_saved">%1$s terhubung</string>
+    <string name="webdav_error_url">Masukkan alamat http atau https yang valid.</string>
+    <string name="webdav_error_auth">Nama pengguna atau kata sandi salah.</string>
+    <string name="webdav_error_not_found">Tidak ada folder WebDAV di alamat ini. Periksa path-nya.</string>
+    <string name="webdav_error_failed">Gagal terhubung: %1$s</string>
+</resources>

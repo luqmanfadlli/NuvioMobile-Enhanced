@@ -13,7 +13,7 @@ class PlayerToolbarLayoutTest {
 
         val custom = PlayerToolbarLayout.Default
             .withPlacement(PlayerToolbarButton.EPISODES, PlayerToolbarPlacement.BAR)
-            .withPlacement(PlayerToolbarButton.NIGHT_MODE, PlayerToolbarPlacement.HIDDEN)
+            .withPlacement(PlayerToolbarButton.CHAPTERS, PlayerToolbarPlacement.HIDDEN)
             .withAlignment(PlayerControlBarAlignment.CENTER)
             .moved(0, 2)
 
@@ -23,9 +23,9 @@ class PlayerToolbarLayoutTest {
         assertEquals(PlayerControlBarAlignment.CENTER, decoded.alignment)
         assertTrue(decoded.showOverflowArrow)
         assertTrue(PlayerToolbarButton.EPISODES in decoded.visibleButtons)
-        assertTrue(PlayerToolbarButton.NIGHT_MODE in decoded.hiddenButtons)
-        assertFalse(PlayerToolbarButton.NIGHT_MODE in decoded.visibleButtons)
-        assertFalse(PlayerToolbarButton.NIGHT_MODE in decoded.overflowButtons)
+        assertTrue(PlayerToolbarButton.CHAPTERS in decoded.hiddenButtons)
+        assertFalse(PlayerToolbarButton.CHAPTERS in decoded.visibleButtons)
+        assertFalse(PlayerToolbarButton.CHAPTERS in decoded.overflowButtons)
         assertEquals(custom.entries, decoded.entries)
 
         val allOff = decoded.entries.fold(decoded) { acc, entry ->

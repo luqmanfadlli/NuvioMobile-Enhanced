@@ -404,7 +404,7 @@ private fun ExoPlayerSurface(
     val audioAmplificationDb = remember { AtomicInteger(AUDIO_AMPLIFICATION_MIN_DB) }
     val centerMixLevelDb = remember { AtomicInteger(0) }
     // Starts at the saved level so the first audio of the session already has it.
-    val nightMode = remember { AtomicReference(playerSettings.effectiveNightMode) }
+    val nightMode = remember { AtomicReference(playerSettings.nightMode) }
     // The current player's FFmpeg audio renderer, for center mix changes during playback.
     val ffmpegAudioRenderer = remember { AtomicReference<FfmpegAudioRenderer?>(null) }
     val cueNormalizingOutputRef = remember(playerSourceKey) { AtomicReference<CueNormalizingTextOutput?>(null) }
@@ -2347,7 +2347,7 @@ private fun LibmpvPlayerSurface(
     LaunchedEffect(playerViewRef) {
         val view = playerViewRef ?: return@LaunchedEffect
         PlayerSettingsRepository.uiState
-            .map { it.effectiveNightMode }
+            .map { it.nightMode }
             .distinctUntilChanged()
             .collect { view.applyNightMode(it) }
     }

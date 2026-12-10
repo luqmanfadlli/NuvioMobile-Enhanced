@@ -5,6 +5,7 @@ import androidx.compose.material.icons.automirrored.filled.PlaylistPlay
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.LiveTv
@@ -262,6 +263,11 @@ internal enum class SettingsPage(
         category = SettingsCategory.Services,
         parentPage = Integrations,
     ),
+    WebDav(
+        titleRes = Res.string.compose_settings_page_webdav,
+        category = SettingsCategory.Services,
+        parentPage = Integrations,
+    ),
     Usenet(
         titleRes = Res.string.compose_settings_page_usenet,
         category = SettingsCategory.Services,
@@ -348,5 +354,6 @@ internal val SettingsPage.icon: ImageVector
         SettingsPage.Downloads -> Icons.Default.Download
         SettingsPage.Omdb -> Icons.Default.Link
         SettingsPage.LiveTv -> Icons.Default.LiveTv
+        SettingsPage.WebDav -> Icons.Default.FolderShared
         SettingsPage.DiscordRpc -> Icons.Default.Link
     }
