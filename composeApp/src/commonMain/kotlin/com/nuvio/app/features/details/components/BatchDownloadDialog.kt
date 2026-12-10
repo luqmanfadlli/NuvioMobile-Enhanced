@@ -46,8 +46,6 @@ import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogSurface
-import com.nuvio.app.features.debrid.DebridStreamMetadata
-import com.nuvio.app.features.debrid.DebridStreamPreferences
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.downloads.BatchDialogStep
 import com.nuvio.app.features.downloads.DownloadsRepository
@@ -58,12 +56,11 @@ import com.nuvio.app.features.downloads.BatchDownloadPlan
 import com.nuvio.app.features.downloads.batchEpisodeKey
 import com.nuvio.app.features.downloads.batchKey
 import com.nuvio.app.features.downloads.localizedEpisodeLabel
-import com.nuvio.app.features.downloads.formatBytes
-import com.nuvio.app.features.downloads.qualityBadge
 import com.nuvio.app.features.downloads.isBatchEpisodeUnavailable
 import com.nuvio.app.features.downloads.isBatchEpisodeDownloaded
 import com.nuvio.app.features.streams.StreamSourcePrefillSelector
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.releaseSummary
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -472,17 +469,25 @@ private fun EpisodeSourcePlanRow(
                         )
                     }
                     item.status == EpisodePlanStatus.Ready && item.streamCandidate != null -> {
-                        val badge = item.resolutionLabel
-                        val addon = item.streamCandidate.addonName.takeUnless { it.isNullOrBlank() }
-                        val size = item.sizeBytes?.takeIf { it > 0 }?.let { formatBytes(it) }
-                        val details = streamSourceSummary(badge, addon, size)
+                        val summary = remember(item.streamCandidate, item.sizeBytes) {
+                            item.streamCandidate.releaseSummary(item.sizeBytes)
+                        }
                         Text(
-                            text = details.ifBlank { item.streamCandidate.name ?: stringResource(Res.string.downloads_stream_selected) },
+                            text = summary.details.ifBlank { item.streamCandidate.name ?: stringResource(Res.string.downloads_stream_selected) },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        summary.releaseName?.let { releaseName ->
+                            Text(
+                                text = releaseName,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     else -> {
                         Text(
@@ -547,17 +552,14 @@ private fun StreamOverrideDialog(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 items(streams) { stream ->
-                    val facts = remember(stream) {
-                        DebridStreamMetadata.facts(stream, DebridStreamPreferences())
+                    val summary = remember(stream) {
+                        stream.releaseSummary(StreamSourcePrefillSelector.sizeBytes(stream))
                     }
                     val isCurrentSelection = stream == target.streamCandidate
 
-                    val badge = facts.qualityBadge()
-                    val size = StreamSourcePrefillSelector.sizeBytes(stream)?.let { formatBytes(it) }
-                    val addon = stream.addonName
-
-                    val titleText = stream.streamLabel.ifBlank { stream.name ?: stringResource(Res.string.downloads_stream_fallback_title) }
-                    val subtitleText = streamSourceSummary(badge, addon, size)
+                    val titleText = summary.releaseName
+                        ?: stream.streamLabel.ifBlank { stream.name ?: stringResource(Res.string.downloads_stream_fallback_title) }
+                    val subtitleText = summary.details
 
                     Surface(
                         modifier = Modifier
@@ -583,9 +585,9 @@ private fun StreamOverrideDialog(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = titleText,
-                                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (subtitleText.isNotBlank()) {
@@ -648,6 +650,3 @@ private fun FindingSourceIndicator(compact: Boolean) {
         )
     }
 }
-
-private fun streamSourceSummary(badge: String?, addon: String?, size: String?): String =
-    listOfNotNull(badge, addon, size).joinToString(" • ")
