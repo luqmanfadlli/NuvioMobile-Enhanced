@@ -1499,8 +1499,6 @@
     <string name="settings_playback_tunneled_playback">Pemutaran Tunneled</string>
     <string name="settings_playback_audio_passthrough">Audio Passthrough</string>
     <string name="settings_playback_audio_passthrough_description">Kirim audio Dolby dan DTS tanpa didekode ke soundbar atau AV receiver. Biarkan mati di ponsel: penguat volume dan downmix stereo yang ramah dialog hanya berfungsi saat aplikasi mendekode audio</string>
-    <string name="settings_playback_night_mode_button">Tombol Mode Malam</string>
-    <string name="settings_playback_night_mode_button_description">Tampilkan tombol player yang menyeimbangkan adegan keras dan pelan, untuk mendengarkan dengan volume rendah. Mematikannya juga mematikan mode malam. Tidak berpengaruh pada passthrough</string>
     <string name="settings_playback_exo_native_memory">Memori Native ExoPlayer (Eksperimental)</string>
     <string name="settings_playback_exo_native_memory_description">Simpan buffer pemutaran di memori native alih-alih Java heap, sehingga file besar bisa di-buffer lebih jauh tanpa tekanan memori. Memakai lebih banyak RAM.</string>
     <string name="settings_playback_exo_native_memory_info">Memori perangkat: %1$s GB. Batas buffer aman: %2$s MB.</string>
@@ -2966,9 +2964,6 @@
     <string name="settings_playback_toolbar_placement_off">Mati</string>
     <string name="player_toolbar_button_resize">Ubah ukuran</string>
     <string name="player_toolbar_button_quality">Kualitas</string>
-    <string name="player_night_mode">Mode malam</string>
-    <string name="player_night_mode_on">Aktif</string>
-    <string name="player_night_mode_off">Mati</string>
     <string name="settings_playback_legacy_bottom_buttons">Tombol bar bawah</string>
     <string name="settings_playback_legacy_bottom_buttons_description">Pilih tombol yang muncul di bar bawah beserta urutannya.</string>
     <string name="settings_playback_legacy_top_buttons">Tombol bar atas</string>

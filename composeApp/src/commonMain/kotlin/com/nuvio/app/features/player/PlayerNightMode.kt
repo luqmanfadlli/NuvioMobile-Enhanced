@@ -17,12 +17,3 @@ internal object PlayerNightMode {
             "]"
     }
 }
-
-internal val PlayerSettingsUiState.nightModeActive: Boolean
-    get() = nightModeButtonEnabled && nightModeEnabled
-
-internal val PlayerSettingsUiState.nightModeStrength: NightMode
-    get() = nightMode.takeUnless { it == NightMode.OFF } ?: NightMode.MEDIUM
-
-internal val PlayerSettingsUiState.effectiveNightMode: NightMode
-    get() = if (nightModeActive) nightModeStrength else NightMode.OFF
