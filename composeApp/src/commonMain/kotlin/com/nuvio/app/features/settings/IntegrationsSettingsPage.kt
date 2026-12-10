@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudQueue
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Theaters
 import androidx.compose.foundation.lazy.LazyListScope
 import com.nuvio.app.features.discord.DiscordRpcPlatform
@@ -54,6 +55,7 @@ internal fun LazyListScope.integrationsContent(
                     SettingsNavigationRow(
                         title = stringResource(Res.string.compose_settings_page_usenet),
                         description = stringResource(Res.string.settings_integrations_usenet_description),
+                        icon = Icons.Rounded.Newspaper,
                         isTablet = isTablet,
                         onClick = onUsenetClick,
                     )
