@@ -114,6 +114,7 @@ sealed interface CloudLibraryPlaybackResult {
         val url: String,
         val filename: String? = null,
         val videoSizeBytes: Long? = null,
+        val headers: Map<String, String> = emptyMap(),
     ) : CloudLibraryPlaybackResult
 
     data object MissingCredentials : CloudLibraryPlaybackResult

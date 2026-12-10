@@ -27,7 +27,7 @@ internal class CloudLibraryStore(
             .filter { credential -> credential.provider.supports(DebridProviderCapability.CloudLibrary) }
 
         val providerStates = credentials.map { credential ->
-            val api = providerApis.firstOrNull { it.provider.id == credential.provider.id }
+            val api = providerApis.firstOrNull { it.handles(credential.provider.id) }
             if (api == null) {
                 return@map CloudLibraryProviderState(
                     provider = credential.provider,
@@ -38,7 +38,7 @@ internal class CloudLibraryStore(
                 )
             }
 
-            api.listItems(credential.apiKey)
+            api.listItems(credential)
                 .fold(
                     onSuccess = { items ->
                         CloudLibraryProviderState(
@@ -70,7 +70,7 @@ internal class CloudLibraryStore(
         val credential = credentialsProvider()
             .firstOrNull { credential -> credential.provider.id == item.providerId }
             ?: return CloudLibraryPlaybackResult.MissingCredentials
-        val api = providerApis.firstOrNull { it.provider.id == item.providerId }
+        val api = providerApis.firstOrNull { it.handles(item.providerId) }
             ?: return CloudLibraryPlaybackResult.Failed()
         file.playbackUrl?.takeIf { it.isNotBlank() }?.let { url ->
             return CloudLibraryPlaybackResult.Success(
@@ -92,7 +92,7 @@ object CloudLibraryRepository {
     private val store = CloudLibraryStore(
         credentialsProvider = {
             DebridSettingsRepository.ensureLoaded()
-            DebridProviders.configuredServices(DebridSettingsRepository.snapshot())
+            DebridProviders.configuredServices(DebridSettingsRepository.snapshot()) + WebDavRepository.credentials()
         },
         providerApis = CloudLibraryProviderApis.all(),
     )
@@ -241,7 +241,7 @@ object CloudLibraryRepository {
     private fun connectedCloudCredentials(): List<DebridServiceCredential> =
         DebridSettingsRepository.snapshot()
             .takeIf { settings -> settings.cloudLibraryEnabled }
-            ?.let(DebridProviders::configuredServices)
+            ?.let { settings -> DebridProviders.configuredServices(settings) + WebDavRepository.credentials() }
             .orEmpty()
             .filter { credential -> credential.provider.supports(DebridProviderCapability.CloudLibrary) }
 
