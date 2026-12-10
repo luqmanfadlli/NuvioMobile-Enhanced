@@ -50,15 +50,12 @@ import com.nuvio.app.core.ui.NuvioScreenHeader
 import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioSurfaceCard
 import com.nuvio.app.core.ui.NuvioToastController
-import com.nuvio.app.features.streams.PLUGIN_SCRAPER_CONCURRENCY
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.TimeSource
@@ -225,11 +222,11 @@ internal fun PluginProviderTestPage(
             )
         }
         runJob = scope.launch {
-            val permits = Semaphore(PLUGIN_SCRAPER_CONCURRENCY)
+            val slots = PluginScraperSlots(PluginScrapingSettings.concurrency())
             coroutineScope {
                 chosen.filter { it.supportsType(mediaType) }.forEach { scraper ->
                     launch {
-                        permits.withPermit {
+                        slots.withSlot {
                             rows[scraper.id] = rows.getValue(scraper.id).copy(status = PluginTestStatus.Running)
                             val mark = TimeSource.Monotonic.markNow()
                             val result = PluginRepository.executeScraper(

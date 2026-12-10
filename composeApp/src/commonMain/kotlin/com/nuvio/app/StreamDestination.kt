@@ -67,6 +67,8 @@ import com.nuvio.app.features.party.matches
 import com.nuvio.app.features.party.partyMediaKey
 import com.nuvio.app.features.streams.LocalSharedStream
 import com.nuvio.app.features.streams.LocalStreamHighlight
+import com.nuvio.app.features.streams.LocalLastUsedStream
+import com.nuvio.app.features.streams.matches
 import com.nuvio.app.features.streams.SharedStream
 
 private data class PendingP2pStreamOpen(
@@ -215,7 +217,7 @@ internal fun StreamDestination(
     ) {
         val infoHash = stream.p2pInfoHash ?: return
         val sentinelUrl = p2pSentinelUrl(infoHash, stream.p2pFileIdx)
-        if (playerSettings.streamReuseLastLinkEnabled) {
+        run {
             val cacheKey = StreamLinkCacheRepository.contentKey(
                 type = launch.type,
                 videoId = effectiveVideoId,
@@ -645,7 +647,7 @@ internal fun StreamDestination(
         autoPlayHandled = true
         val serverResumeMs = serverResumePositionMs(stream)
         // An engine link ends with its session, so it is never kept for reuse.
-        if (playerSettings.streamReuseLastLinkEnabled && UsenetPlayback.isEngineUrl(sourceUrl)) {
+        if (UsenetPlayback.isEngineUrl(sourceUrl)) {
             // The release is kept instead, to open again with today's providers.
             val cacheKey = StreamLinkCacheRepository.contentKey(
                 type = launch.type,
@@ -656,7 +658,7 @@ internal fun StreamDestination(
             )
             UsenetPlayback.rememberForReuse(cacheKey, selectedStream, resolveLaunchContentLanguage())
         }
-        if (playerSettings.streamReuseLastLinkEnabled && stream.serverTarget == null && !UsenetPlayback.isEngineUrl(sourceUrl)) {
+        if (stream.serverTarget == null && !UsenetPlayback.isEngineUrl(sourceUrl)) {
             val cacheKey = StreamLinkCacheRepository.contentKey(
                 type = launch.type,
                 videoId = effectiveVideoId,
@@ -771,7 +773,7 @@ internal fun StreamDestination(
                     UsenetPlayback.prepareWithFallback(session, stream, launch.seasonNumber, launch.episodeNumber) { message ->
                         usenetFallbackMessage = message
                     }.also {
-                        if (saveForReuse && playerSettings.streamReuseLastLinkEnabled) {
+                        if (saveForReuse) {
                             // The release that opened, which fallback may have chosen in place of [stream].
                             val cacheKey = StreamLinkCacheRepository.contentKey(
                                 type = launch.type,
@@ -903,7 +905,7 @@ internal fun StreamDestination(
             return
         }
         val sourceUrl = stream.playableDirectUrl ?: return
-        if (saveForReuse && playerSettings.streamReuseLastLinkEnabled && stream.serverTarget == null && !stream.isLocalDownload) {
+        if (saveForReuse && stream.serverTarget == null && !stream.isLocalDownload) {
             val cacheKey = StreamLinkCacheRepository.contentKey(
                 type = launch.type,
                 videoId = effectiveVideoId,
@@ -998,6 +1000,21 @@ internal fun StreamDestination(
     )
     val partySource = party?.media?.takeIf { it.key == contentKey }?.source
     val partySourceLabel = stringResource(Res.string.party_source)
+    val streamLinkCacheChanges by StreamLinkCacheRepository.changes.collectAsStateWithLifecycle()
+    val lastUsedLink = remember(effectiveVideoId, streamLinkCacheChanges) {
+        StreamLinkCacheRepository.lastUsed(
+            StreamLinkCacheRepository.contentKey(
+                type = launch.type,
+                videoId = effectiveVideoId,
+                parentMetaId = launch.parentMetaId,
+                season = launch.seasonNumber,
+                episode = launch.episodeNumber,
+            ),
+        )
+    }
+    val lastUsedMatcher: (StreamItem) -> Boolean = remember(lastUsedLink) {
+        { stream -> lastUsedLink?.matches(stream) == true }
+    }
     val streamHighlight: (StreamItem) -> String? = remember(partySource, partySourceLabel) {
         { stream -> if (partySource?.matches(stream) == true) partySourceLabel else null }
     }
@@ -1012,6 +1029,7 @@ internal fun StreamDestination(
     Box(modifier = Modifier.fillMaxSize()) {
         CompositionLocalProvider(
             LocalStreamHighlight provides streamHighlight,
+            LocalLastUsedStream provides lastUsedMatcher,
             LocalSharedStream provides sharedStream,
         ) {
             StreamsScreen(

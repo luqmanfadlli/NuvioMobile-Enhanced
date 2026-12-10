@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugins_scraper_concurrency_title">Scraper bersamaan</string>
+    <string name="plugins_scraper_concurrency_desc">Berapa plugin scraper yang berjalan bersamaan saat mencari sumber. Lebih sedikit memakai lebih sedikit memori; tanpa batas paling cepat selesai di perangkat yang kuat.</string>
+    <string name="plugins_scraper_concurrency_unlimited">Tanpa batas</string>
+</resources>

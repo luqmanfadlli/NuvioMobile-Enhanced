@@ -8,6 +8,8 @@ import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.features.debrid.LocalDebridAvailabilityService
 import com.nuvio.app.features.plugins.PluginRepository
+import com.nuvio.app.features.plugins.PluginScraperSlots
+import com.nuvio.app.features.plugins.PluginScrapingSettings
 import com.nuvio.app.features.plugins.pluginContentId
 import com.nuvio.app.features.servers.ServerStreamSource
 import com.nuvio.app.features.usenet.UsenetStreamSource
@@ -26,8 +28,6 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import nuvio.composeapp.generated.resources.Res
@@ -281,7 +281,7 @@ private fun CoroutineScope.launchStreamSearchTasks(
     onCompletion: (StreamLoadCompletion) -> Unit,
 ) {
     val log = Logger.withTag("StreamSearch")
-    val pluginPermits = Semaphore(PLUGIN_SCRAPER_CONCURRENCY)
+    val pluginSlots = PluginScraperSlots(PluginScrapingSettings.concurrency())
     targets.streamAddons.forEach { addon ->
         launch {
             val url = buildAddonResourceUrl(
@@ -340,10 +340,10 @@ private fun CoroutineScope.launchStreamSearchTasks(
                     "Executing scraper=${scraper.name} provider=${providerGroup.addonName} type=${targets.type} id=${targets.videoId} season=${targets.season ?: -1} episode=${targets.episode ?: -1}",
                 )
                 var skipped = false
-                val completion = pluginPermits.withPermit {
+                val completion = pluginSlots.withSlot {
                     if (skipPlugins()) {
                         skipped = true
-                        return@withPermit StreamLoadCompletion.PluginScraper(
+                        return@withSlot StreamLoadCompletion.PluginScraper(
                             addonId = providerGroup.addonId,
                             streams = emptyList(),
                             error = null,
@@ -399,7 +399,6 @@ private fun CoroutineScope.launchStreamSearchTasks(
 private fun String.diagnosticToken(): String =
     trim().replace(Regex("\\s+"), "_").take(40).ifEmpty { "-" }
 
-internal const val PLUGIN_SCRAPER_CONCURRENCY = 3
 
 /**
  * Checks which torrents of an installed addon are cached with the debrid service, once per search

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugins_scraper_concurrency_title">Scrapers at once</string>
+    <string name="plugins_scraper_concurrency_desc">How many plugin scrapers run at the same time during a source search. Fewer uses less memory; unlimited finishes fastest on strong devices.</string>
+    <string name="plugins_scraper_concurrency_unlimited">Unlimited</string>
+</resources>

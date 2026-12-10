@@ -22,6 +22,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +48,7 @@ import com.nuvio.app.core.ui.NuvioBackButton
 import com.nuvio.app.core.ui.platformPhysicalTopInset
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.isIos
+import com.nuvio.app.navigation.LocalLibraryToolbarItem
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.painterResource
@@ -90,6 +93,18 @@ fun DetailFloatingHeader(
     }
     var logoLoadError by remember(meta.id, meta.logo) {
         mutableStateOf(false)
+    }
+    val libraryToolbarItem = LocalLibraryToolbarItem.current
+    if (libraryToolbarItem != null) {
+        val libraryLabel = stringResource(
+            if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library,
+        )
+        SideEffect {
+            libraryToolbarItem.update(interactive, isSaved, libraryLabel, onToggleSaved)
+        }
+        DisposableEffect(libraryToolbarItem) {
+            onDispose { libraryToolbarItem.hide() }
+        }
     }
 
     BoxWithConstraints(
@@ -177,11 +192,15 @@ fun DetailFloatingHeader(
                     }
                 }
 
-                DetailFloatingHeaderAction(
-                    isSaved = isSaved,
-                    enabled = interactive,
-                    onClick = onToggleSaved,
-                )
+                if (libraryToolbarItem != null) {
+                    Box(modifier = Modifier.size(40.dp))
+                } else {
+                    DetailFloatingHeaderAction(
+                        isSaved = isSaved,
+                        enabled = interactive,
+                        onClick = onToggleSaved,
+                    )
+                }
             }
 
             if (isIos) {

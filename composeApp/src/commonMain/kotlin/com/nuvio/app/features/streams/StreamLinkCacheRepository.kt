@@ -1,5 +1,8 @@
 package com.nuvio.app.features.streams
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -38,6 +41,13 @@ internal expect fun epochMs(): Long
 
 object StreamLinkCacheRepository {
     private val json = Json { ignoreUnknownKeys = true }
+    private val _changes = MutableStateFlow(0)
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+
+    fun lastUsed(contentKey: String): CachedStreamLink? {
+        val raw = StreamLinkCacheStorage.loadEntry(hashedKey(contentKey)) ?: return null
+        return runCatching { json.decodeFromString(CachedStreamLink.serializer(), raw) }.getOrNull()
+    }
 
     fun contentKey(
         type: String,
@@ -108,10 +118,12 @@ object StreamLinkCacheRepository {
         )
         val payload = json.encodeToString(CachedStreamLink.serializer(), entry)
         StreamLinkCacheStorage.saveEntry(hashedKey(contentKey), payload)
+        _changes.value += 1
     }
 
     fun remove(contentKey: String) {
         StreamLinkCacheStorage.removeEntry(hashedKey(contentKey))
+        _changes.value += 1
     }
 
     fun getValid(contentKey: String, maxAgeMs: Long): CachedStreamLink? {
@@ -158,4 +170,18 @@ object StreamLinkCacheRepository {
         val hash = contentKey.fold(0L) { acc, c -> acc * 31 + c.code }.toULong()
         return "stream_link_$hash"
     }
+}
+
+fun CachedStreamLink.matches(stream: StreamItem): Boolean {
+    nzbUrl?.takeIf { it.isNotBlank() }?.let { return it == stream.nzbUrl }
+    infoHash?.takeIf { it.isNotBlank() }?.let { hash ->
+        if (stream.p2pInfoHash.equals(hash, ignoreCase = true)) {
+            return fileIdx == null || stream.p2pFileIdx == null || fileIdx == stream.p2pFileIdx
+        }
+    }
+    if (url.isNotBlank() && (url == stream.url || url == stream.playableDirectUrl)) return true
+    if (addonId != stream.addonId) return false
+    val cachedFilename = filename?.takeIf { it.isNotBlank() }
+    if (cachedFilename != null && cachedFilename == stream.behaviorHints.filename) return true
+    return streamName == stream.streamLabel && !streamDescription.isNullOrBlank() && streamDescription == stream.streamSubtitle
 }

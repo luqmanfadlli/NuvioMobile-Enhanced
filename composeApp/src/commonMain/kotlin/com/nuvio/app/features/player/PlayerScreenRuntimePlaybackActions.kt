@@ -22,6 +22,9 @@ import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import nuvio.composeapp.generated.resources.player_error_stream_ended_early
+import com.nuvio.app.core.logging.InAppLogger
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.player_engine_switching_automatic_message
 import nuvio.composeapp.generated.resources.player_engine_switching_manual_message
@@ -39,7 +42,8 @@ internal fun PlayerScreenRuntime.updatePlaybackSnapshot(
     playbackKey: PlaybackKey = activePlaybackKey,
 ): Boolean {
     if (playbackKey != activePlaybackKey) return false
-    val reported = if (partyRateNudge != null) snapshot.copy(playbackSpeed = partyBaseRate()) else snapshot
+    val rated = if (partyRateNudge != null) snapshot.copy(playbackSpeed = partyBaseRate()) else snapshot
+    val reported = guardAbruptEnd(rated, playbackKey)
     playbackSnapshot = if (reported.durationMs <= 0L && playbackSnapshotKey == playbackKey) {
         reported.copy(durationMs = playbackSnapshot.durationMs)
     } else {
@@ -57,6 +61,42 @@ internal fun PlayerScreenRuntime.updatePlaybackSnapshot(
     }
     return true
 }
+
+private fun PlayerScreenRuntime.guardAbruptEnd(
+    snapshot: PlayerPlaybackSnapshot,
+    playbackKey: PlaybackKey,
+): PlayerPlaybackSnapshot {
+    if (!snapshot.isEnded) {
+        abruptEndPositionMs = null
+        return snapshot
+    }
+    val previous = playbackSnapshot.takeIf { playbackSnapshotKey == playbackKey }
+    if (abruptEndPositionMs == null && previous != null && !previous.isEnded) {
+        val durationMs = snapshot.durationMs.takeIf { it > 0L } ?: previous.durationMs
+        val lastPositionMs = scrubbingPositionMs ?: previous.positionMs
+        if (durationMs > 0L && !isShortPlaceholderDuration(durationMs) &&
+            durationMs - lastPositionMs > AbruptEndMinRemainingMs
+        ) {
+            abruptEndPositionMs = lastPositionMs.coerceAtLeast(0L)
+            InAppLogger.warn(
+                "Player",
+                "Playback ended at ${snapshot.positionMs}ms of ${durationMs}ms right after ${lastPositionMs}ms; keeping progress",
+            )
+            scope.launch { errorMessage = getString(Res.string.player_error_stream_ended_early) }
+        }
+    }
+    val keptPositionMs = abruptEndPositionMs ?: return snapshot
+    return snapshot.copy(
+        isEnded = false,
+        isPlaying = false,
+        isLoading = false,
+        isOpening = false,
+        positionMs = keptPositionMs,
+        bufferedPositionMs = keptPositionMs,
+    )
+}
+
+private const val AbruptEndMinRemainingMs = 60_000L
 
 internal val PlayerScreenRuntime.activePlaybackIdentity: String
     get() = activeTorrentInfoHash

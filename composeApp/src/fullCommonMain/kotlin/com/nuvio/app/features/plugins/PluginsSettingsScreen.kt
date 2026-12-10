@@ -1,5 +1,11 @@
 package com.nuvio.app.features.plugins
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.nuvio.app.core.ui.Chip
+import nuvio.composeapp.generated.resources.plugins_scraper_concurrency_desc
+import nuvio.composeapp.generated.resources.plugins_scraper_concurrency_title
+import nuvio.composeapp.generated.resources.plugins_scraper_concurrency_unlimited
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -83,6 +89,8 @@ fun PluginsSettingsPageContent(
     }
 
     val uiState by PluginRepository.uiState.collectAsStateWithLifecycle()
+    val scraperConcurrency by PluginScrapingSettings.concurrencyState.collectAsStateWithLifecycle()
+    val unlimitedLabel = stringResource(Res.string.plugins_scraper_concurrency_unlimited)
     val coroutineScope = rememberCoroutineScope()
 
     var repositoryUrl by rememberSaveable { mutableStateOf("") }
@@ -184,6 +192,39 @@ fun PluginsSettingsPageContent(
                     checked = uiState.groupStreamsByRepository,
                     onCheckedChange = { PluginRepository.setGroupStreamsByRepository(it) },
                 )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Text(
+                text = stringResource(Res.string.plugins_scraper_concurrency_title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = stringResource(Res.string.plugins_scraper_concurrency_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PluginScrapingSettings.concurrencyOptions.forEach { option ->
+                    Chip(
+                        label = if (option == PluginScrapingSettings.UNLIMITED) {
+                            unlimitedLabel
+                        } else {
+                            option.toString()
+                        },
+                        selected = scraperConcurrency == option,
+                        onClick = { PluginScrapingSettings.setConcurrency(option) },
+                    )
+                }
             }
         }
 
