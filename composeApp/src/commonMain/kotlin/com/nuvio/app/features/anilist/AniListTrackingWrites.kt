@@ -1,5 +1,6 @@
 package com.nuvio.app.features.anilist
 
+import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.tracking.TrackingHistoryItem
 import com.nuvio.app.features.tracking.TrackingHistoryWriter
 import com.nuvio.app.features.tracking.TrackingListStatus
@@ -26,11 +27,26 @@ class AniListTrackingWrites internal constructor(
 
     override suspend fun scrobble(profileId: Int, action: TrackingScrobbleAction, event: TrackingScrobbleEvent) {
         if (action != TrackingScrobbleAction.STOP) return
-        if (event.progressPercent < COMPLETION_THRESHOLD_PERCENT) return
+        if (event.progressPercent < COMPLETION_THRESHOLD_PERCENT) {
+            InAppLogger.info(LogTag, "Scrobble skipped at ${event.progressPercent.toInt()}%: below $COMPLETION_THRESHOLD_PERCENT% (${event.media.describe()})")
+            return
+        }
         val scope = scope(profileId)
-        val target = resolve(event.media) ?: return
-        writeLock.withLock {
-            updateProgress(scope, target.mediaId, target.episode, onlyIfGreater = true)
+        val target = resolve(event.media)
+        if (target == null) {
+            InAppLogger.warn(LogTag, "Scrobble skipped: no AniList match for ${event.media.describe()}")
+            return
+        }
+        try {
+            writeLock.withLock {
+                updateProgress(scope, target.mediaId, target.episode, onlyIfGreater = true)
+            }
+            InAppLogger.info(LogTag, "Scrobbled media=${target.mediaId} episode=${target.episode}")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            InAppLogger.warn(LogTag, "Scrobble failed for media=${target.mediaId} episode=${target.episode}: ${error::class.simpleName} ${error.message}")
+            throw error
         }
     }
 
@@ -168,8 +184,10 @@ class AniListTrackingWrites internal constructor(
     } catch (error: CancellationException) {
         throw error
     } catch (error: AniListAuthException) {
+        InAppLogger.warn(LogTag, "Match failed: AniList sign-in is no longer valid")
         throw error
-    } catch (_: Exception) {
+    } catch (error: Exception) {
+        InAppLogger.warn(LogTag, "Match failed for ${media.describe()}: ${error::class.simpleName} ${error.message}")
         null
     }
 
@@ -194,10 +212,17 @@ class AniListTrackingWrites internal constructor(
     }
 
     private fun scope(profileId: Int): AniListAuthScope = sync.currentScope().also {
-        if (it.profileId != profileId) throw CancellationException("AniList profile changed")
+        if (it.profileId != profileId) {
+            InAppLogger.warn(LogTag, "Write skipped: AniList is signed in on profile ${it.profileId}, playback on $profileId")
+            throw CancellationException("AniList profile changed")
+        }
     }
+
+    private fun TrackingMediaReference.describe(): String =
+        "kind=$kind ids=$ids episode=${episode?.season}x${episode?.number} video=${catalog?.videoId}"
 
     companion object {
         const val COMPLETION_THRESHOLD_PERCENT = 80.0
+        private const val LogTag = "Tracking/AniList"
     }
 }
