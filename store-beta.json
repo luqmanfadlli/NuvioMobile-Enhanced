@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0-beta.7",
+          "buildVersion": "165",
+          "date": "2026-12-11T02:27:48Z",
+          "localizedDescription": "## 1.1.0-beta.7 release notes\r\n\r\n### Nuvio Enhanced\r\n\r\n- a39fbe9a0 fix(player-ios): keep every Metal layer change off mpv's video thread @luqmanfadlli  \r\n- e2a371ca4 fix(cloud): list each WebDAV video once @luqmanfadlli  \r\n- bf0cf9882 feat(library): list WebDAV servers in the Cloud library @luqmanfadlli  \r\n- 15d77bc7d feat(WebDAV): add WebDAV servers under Integration settings @luqmanfadlli  \r\n- 46b6f579a fix(settings): give the Usenet integration row an icon @luqmanfadlli  \r\n- 9f9be92cf fix(profile-insight): show real titles and working posters for watched items @luqmanfadlli  \r\n- a63fb3260 refactor(player): drop the night mode toolbar toggle in favour of the audio panel levels @luqmanfadlli  \r\n- ad3d1ac7b fix(player): keep watch progress when a stream ends far before its duration @luqmanfadlli  \r\n- ef921408c feat(downloads): show release details when picking batch download sources @luqmanfadlli  \r\n- bd4c53007 feat(streams): mark the last used source in stream results @luqmanfadlli  \r\n- 809501a22 feat(streams): remember the last played link even when Reuse Last Link is off @luqmanfadlli  \r\n- 9da522187 fix(downloads-ios): fit the expanded Dynamic Island download activity @luqmanfadlli  \r\n\r\n### Upstream (NuvioMedia/NuvioMobile)\r\n\r\n- b727960da raise ios release timeout @tapframe  \r\n- [i18n(vi): update strings.xml and strings_usenet.xml (#2970)](https://github.com/NuvioMedia/NuvioMobile/pull/2970) @blueocean2308  \r\n- [i18n: add French strings for library badge and Usenet license (#2959)](https://github.com/NuvioMedia/NuvioMobile/pull/2959) @SK-Gits  \r\n- [Update Hungarian translation (library badge, iOS Usenet license) (#2958)](https://github.com/NuvioMedia/NuvioMobile/pull/2958) @emgeje  \r\n- [i18n(zh): Update Traditional Chinese Transcription (#2957)](https://github.com/NuvioMedia/NuvioMobile/pull/2957) @raymondlo88  \r\n- [fix(downloads): download media server streams from the server's original file (#2944)](https://github.com/NuvioMedia/NuvioMobile/pull/2944) @skoruppa  ",
+          "downloadURL": "https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases/download/1.1.0-beta.7/nuvio-1.1.0-beta.7-enhanced-release.ipa",
+          "size": 98027691,
+          "sha256": "a3fa7de375a430327ad017b63a97837671501038a281b83ee425d945b567bac8",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.0-beta.6",
           "buildVersion": "164",
           "date": "2026-12-09T08:17:29Z",
