@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_stream_source">Cloud</string>
+    <string name="cloud_library_view_list">Tampilkan sebagai daftar</string>
+    <string name="cloud_library_view_posters">Tampilkan sebagai poster</string>
+</resources>

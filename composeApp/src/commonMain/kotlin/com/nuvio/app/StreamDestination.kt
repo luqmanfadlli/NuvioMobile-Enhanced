@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.features.cloud.CloudStreamSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -763,6 +764,30 @@ internal fun StreamDestination(
         forceInternal: Boolean,
         saveForReuse: Boolean = true,
     ) {
+        if (CloudStreamSource.isCloudStream(stream) && stream.directPlaybackUrl == null) {
+            if (preparingServerStream) return
+            streamRouteScope.launch {
+                preparingServerStream = true
+                val resolved = try {
+                    CloudStreamSource.resolve(stream)
+                } finally {
+                    preparingServerStream = false
+                }
+                if (resolved == null) {
+                    NuvioToastController.show(getString(Res.string.cloud_library_play_failed))
+                    return@launch
+                }
+                openSelectedStream(
+                    stream = resolved,
+                    resolvedResumePositionMs = resolvedResumePositionMs,
+                    resolvedResumeProgressFraction = resolvedResumeProgressFraction,
+                    forceExternal = forceExternal,
+                    forceInternal = forceInternal,
+                    saveForReuse = false,
+                )
+            }
+            return
+        }
         if (stream.needsUsenetPreparation) {
             if (preparingServerStream) return
             streamRouteScope.launch {
