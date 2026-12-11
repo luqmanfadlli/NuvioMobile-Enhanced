@@ -1,7 +1,9 @@
 package com.nuvio.app.features.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.cloud.CloudLibraryItem
 import com.nuvio.app.features.cloud.CloudMetadataRepository
+import com.nuvio.app.features.cloud.CloudStreamSource
 import com.nuvio.app.features.cloud.CloudTitleMeta
 import com.nuvio.app.features.cloud.cloudTitleFiles
 import com.nuvio.app.features.home.MetaPreview
@@ -65,6 +68,9 @@ internal fun LazyListScope.cloudPosterGrid(
 ) {
     item(key = "cloud-poster-metadata") {
         LaunchedEffect(cloudItems) { CloudMetadataRepository.request(cloudItems) }
+        CloudFixMatch.entry?.let { entry ->
+            CloudFixMatchSheet(entry = entry, onDismiss = { CloudFixMatch.entry = null })
+        }
     }
     val rows = buildCloudPosterEntries(cloudItems, metas).chunked(columns.coerceAtLeast(1))
     items(rows, key = { row -> "cloud-poster-row-" + row.first().key }) { row ->
@@ -86,9 +92,20 @@ internal fun LazyListScope.cloudPosterGrid(
                             banner = meta.background,
                             releaseInfo = meta.year?.toString(),
                         )
-                        HomePosterCard(item = preview, onClick = { onOpenTitle(preview) })
+                        HomePosterCard(
+                            item = preview,
+                            onClick = {
+                                CloudStreamSource.focus(meta.contentId)
+                                onOpenTitle(preview)
+                            },
+                            onLongClick = { CloudFixMatch.entry = entry },
+                        )
                     } else {
-                        CloudFilenameCard(item = entry.items.first(), onClick = { onOpenItem(entry.items.first()) })
+                        CloudFilenameCard(
+                            item = entry.items.first(),
+                            onClick = { onOpenItem(entry.items.first()) },
+                            onLongClick = { CloudFixMatch.entry = entry },
+                        )
                     }
                 }
             }
@@ -97,11 +114,12 @@ internal fun LazyListScope.cloudPosterGrid(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CloudFilenameCard(item: CloudLibraryItem, onClick: () -> Unit) {
+private fun CloudFilenameCard(item: CloudLibraryItem, onClick: () -> Unit, onLongClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(12.dp)
-    Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Column(modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
