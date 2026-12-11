@@ -1364,6 +1364,13 @@
     <string name="settings_playback_hold_to_speed_description">Long-press anywhere on the player surface to temporarily boost playback speed.</string>
     <string name="settings_playback_seek_preview">Seek Bar Thumbnails</string>
     <string name="settings_playback_seek_preview_description">Show a preview frame above the seek bar while you drag it. Frames are fetched from the stream only while you scrub.</string>
+    <string name="settings_playback_seek_preview_mobile_data">Seek Bar Thumbnails on Mobile Data</string>
+    <string name="settings_playback_seek_preview_mobile_data_description">On Wi-Fi, thumbnails for the whole video are made in the background while you watch (one every 30 seconds, every 10 seconds near where you watch or drag). Turn on to do this on mobile data too (about 30-60 MB for a movie).</string>
+    <string name="settings_playback_seek_preview_detailed_logs">Detailed Seek Bar Logs</string>
+    <string name="settings_playback_seek_preview_detailed_logs_description">Adds a line with timings for every seek bar thumbnail to Debug Logs, for fixing problems. Short summary lines are always kept.</string>
+    <string name="settings_playback_seek_preview_clear">Clear Saved Seek Bar Thumbnails</string>
+    <string name="settings_playback_seek_preview_clear_description">Thumbnails are kept while Reuse Last Link remembers the link you played, otherwise for 24 hours (1.5 GB at most).</string>
+    <string name="settings_playback_seek_preview_cleared">Cleared %1$d saved sets.</string>
     <string name="settings_playback_touch_gestures">Touch Gestures</string>
     <string name="settings_playback_touch_gestures_description">Allow swipes and double-taps on the player surface to seek, adjust brightness, or adjust volume.</string>
     <string name="settings_playback_swipe_to_seek">Swipe to Seek</string>

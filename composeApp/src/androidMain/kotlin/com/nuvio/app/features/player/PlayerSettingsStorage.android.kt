@@ -45,6 +45,8 @@ actual object PlayerSettingsStorage {
     private const val showSkipButtonsKey = "player_show_skip_buttons"
     private const val showEndTimeKey = "player_show_end_time"
     private const val seekPreviewEnabledKey = "seek_preview_enabled"
+    private const val seekPreviewMobileDataKey = "seek_preview_mobile_data_enabled"
+    private const val seekPreviewDetailedLogsKey = "seek_preview_detailed_logs_enabled"
     private const val movieRecommendationsEnabledKey = "movie_recommendations_enabled"
     private const val autoShowSubtitlesOnRewindEnabledKey = "auto_show_subtitles_on_rewind_enabled"
     private const val autoShowSubtitlesOnMuteEnabledKey = "auto_show_subtitles_on_mute_enabled"
@@ -551,6 +553,24 @@ actual object PlayerSettingsStorage {
             ?.edit()
             ?.putBoolean(ProfileScopedKey.of(seekPreviewEnabledKey), enabled)
             ?.apply()
+    }
+
+    actual fun loadSeekPreviewMobileDataEnabled(): Boolean? = loadSeekPreviewFlag(seekPreviewMobileDataKey)
+
+    actual fun saveSeekPreviewMobileDataEnabled(enabled: Boolean) = saveSeekPreviewFlag(seekPreviewMobileDataKey, enabled)
+
+    actual fun loadSeekPreviewDetailedLogsEnabled(): Boolean? = loadSeekPreviewFlag(seekPreviewDetailedLogsKey)
+
+    actual fun saveSeekPreviewDetailedLogsEnabled(enabled: Boolean) = saveSeekPreviewFlag(seekPreviewDetailedLogsKey, enabled)
+
+    private fun loadSeekPreviewFlag(name: String): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(name)
+            if (sharedPreferences.contains(key)) sharedPreferences.getBoolean(key, false) else null
+        }
+
+    private fun saveSeekPreviewFlag(name: String, enabled: Boolean) {
+        preferences?.edit()?.putBoolean(ProfileScopedKey.of(name), enabled)?.apply()
     }
 
     actual fun loadMovieRecommendationsEnabled(): Boolean? =

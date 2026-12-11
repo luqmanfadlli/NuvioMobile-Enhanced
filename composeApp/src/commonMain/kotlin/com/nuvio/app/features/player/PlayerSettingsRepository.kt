@@ -58,6 +58,8 @@ data class PlayerSettingsUiState(
     val showSkipButtons: Boolean = true,
     val showEndTime: Boolean = true,
     val seekPreviewEnabled: Boolean = true,
+    val seekPreviewMobileDataEnabled: Boolean = false,
+    val seekPreviewDetailedLogsEnabled: Boolean = false,
     val movieRecommendationsEnabled: Boolean = true,
     val autoShowSubtitlesOnRewindEnabled: Boolean = true,
     val autoShowSubtitlesOnMuteEnabled: Boolean = true,
@@ -204,6 +206,8 @@ object PlayerSettingsRepository {
     private var showSkipButtons = true
     private var showEndTime = true
     private var seekPreviewEnabled = true
+    private var seekPreviewMobileDataEnabled = false
+    private var seekPreviewDetailedLogsEnabled = false
     private var movieRecommendationsEnabled = true
     private var autoShowSubtitlesOnRewindEnabled = true
     private var autoShowSubtitlesOnMuteEnabled = true
@@ -336,6 +340,8 @@ object PlayerSettingsRepository {
         showSkipButtons = true
         showEndTime = true
         seekPreviewEnabled = true
+        seekPreviewMobileDataEnabled = false
+        seekPreviewDetailedLogsEnabled = false
         movieRecommendationsEnabled = true
         autoShowSubtitlesOnRewindEnabled = true
         autoShowSubtitlesOnMuteEnabled = true
@@ -463,6 +469,8 @@ object PlayerSettingsRepository {
         showSkipButtons = PlayerSettingsStorage.loadShowSkipButtons() ?: true
         showEndTime = PlayerSettingsStorage.loadShowEndTime() ?: true
         seekPreviewEnabled = PlayerSettingsStorage.loadSeekPreviewEnabled() ?: true
+        seekPreviewMobileDataEnabled = PlayerSettingsStorage.loadSeekPreviewMobileDataEnabled() ?: false
+        seekPreviewDetailedLogsEnabled = PlayerSettingsStorage.loadSeekPreviewDetailedLogsEnabled() ?: false
         movieRecommendationsEnabled = PlayerSettingsStorage.loadMovieRecommendationsEnabled() ?: true
         autoShowSubtitlesOnRewindEnabled = PlayerSettingsStorage.loadAutoShowSubtitlesOnRewindEnabled() ?: true
         autoShowSubtitlesOnMuteEnabled = PlayerSettingsStorage.loadAutoShowSubtitlesOnMuteEnabled() ?: true
@@ -834,6 +842,22 @@ object PlayerSettingsRepository {
         seekPreviewEnabled = enabled
         publish()
         PlayerSettingsStorage.saveSeekPreviewEnabled(enabled)
+    }
+
+    fun setSeekPreviewMobileDataEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (seekPreviewMobileDataEnabled == enabled) return
+        seekPreviewMobileDataEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveSeekPreviewMobileDataEnabled(enabled)
+    }
+
+    fun setSeekPreviewDetailedLogsEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (seekPreviewDetailedLogsEnabled == enabled) return
+        seekPreviewDetailedLogsEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveSeekPreviewDetailedLogsEnabled(enabled)
     }
 
     fun setMovieRecommendationsEnabled(enabled: Boolean) {
@@ -1739,6 +1763,8 @@ object PlayerSettingsRepository {
             showSkipButtons = showSkipButtons,
             showEndTime = showEndTime,
             seekPreviewEnabled = seekPreviewEnabled,
+            seekPreviewMobileDataEnabled = seekPreviewMobileDataEnabled,
+            seekPreviewDetailedLogsEnabled = seekPreviewDetailedLogsEnabled,
             movieRecommendationsEnabled = movieRecommendationsEnabled,
             autoShowSubtitlesOnRewindEnabled = autoShowSubtitlesOnRewindEnabled,
             autoShowSubtitlesOnMuteEnabled = autoShowSubtitlesOnMuteEnabled,
