@@ -830,6 +830,7 @@ final class MPVPlayerViewController: UIViewController {
         view.layer.masksToBounds = true
 
         metalLayer.contentsGravity = .resize
+        if metalLayer.device == nil { metalLayer.device = MTLCreateSystemDefaultDevice() }
         metalLayer.contentsScale = renderScale()
         metalLayer.framebufferOnly = true
         metalLayer.backgroundColor = UIColor.black.cgColor

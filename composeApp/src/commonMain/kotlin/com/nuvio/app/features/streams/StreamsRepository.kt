@@ -1,5 +1,7 @@
 package com.nuvio.app.features.streams
 
+import com.nuvio.app.features.cloud.CloudStreamSource
+import nuvio.composeapp.generated.resources.cloud_stream_source
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.build.AppFeaturePolicy
@@ -171,6 +173,21 @@ object StreamsRepository {
         }
 
         val downloadedGroup = findDownloadedStreamGroup(type, videoId, parentMetaId, season, episode)
+        val cloudGroup = CloudStreamSource.group(type, videoId, parentMetaId, season, episode, runBlocking { getString(Res.string.cloud_stream_source) })
+        if (cloudGroup != null && CloudStreamSource.isFocused(videoId, parentMetaId)) {
+            val single = cloudGroup.streams.singleOrNull()
+            _uiState.value = StreamsUiState(
+                requestToken = requestToken,
+                groups = listOf(cloudGroup),
+                activeAddonIds = setOf(cloudGroup.addonId),
+                isAnyLoading = false,
+                autoPlayDecided = true,
+                autoPlayStream = single,
+                isDirectAutoPlayFlow = single != null,
+                showDirectAutoPlayOverlay = single != null,
+            )
+            return
+        }
 
         val embeddedStreams = MetaDetailsRepository.findEmbeddedStreams(videoId)
         if (embeddedStreams.isNotEmpty()) {
@@ -186,7 +203,7 @@ object StreamsRepository {
                 groups = listOf(group),
                 rules = streamBadgeRules,
             ).firstOrNull() ?: group
-            val finalGroups = listOfNotNull(downloadedGroup, presentedGroup)
+            val finalGroups = listOfNotNull(downloadedGroup, cloudGroup, presentedGroup)
             _uiState.value = StreamsUiState(
                 requestToken = requestToken,
                 groups = finalGroups,
@@ -214,11 +231,12 @@ object StreamsRepository {
         val usenetSource = if (isNativeServerRequest) null else UsenetStreamSource.create(type, videoId, season, episode, parentMetaId)
 
         fun showOnlyDownloadedOrEmpty(reason: StreamsEmptyStateReason, logMessage: String) {
-            _uiState.value = if (downloadedGroup != null) {
+            val localGroups = listOfNotNull(downloadedGroup, cloudGroup)
+            _uiState.value = if (localGroups.isNotEmpty()) {
                 StreamsUiState(
                     requestToken = requestToken,
-                    groups = listOf(downloadedGroup),
-                    activeAddonIds = setOf(DOWNLOADED_ADDON_ID),
+                    groups = localGroups,
+                    activeAddonIds = localGroups.map { it.addonId }.toSet(),
                     isAnyLoading = false,
                     autoPlayDecided = true,
                 )
@@ -302,7 +320,7 @@ object StreamsRepository {
             )
         } + serverSources.map { it.loadingGroup() } + listOfNotNull(usenetSource?.loadingGroup()),
             installedAddonOrder, preferredGroupIds)
-        val initialGroups = listOfNotNull(downloadedGroup) + placeholderGroups
+        val initialGroups = listOfNotNull(downloadedGroup, cloudGroup) + placeholderGroups
         val isInitiallyLoading = initialGroups.any { it.isLoading }
         _uiState.value = StreamsUiState(
             requestToken = requestToken,
