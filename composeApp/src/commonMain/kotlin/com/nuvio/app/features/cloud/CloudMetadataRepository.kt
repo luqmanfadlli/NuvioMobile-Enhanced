@@ -81,7 +81,7 @@ object CloudMetadataRepository {
         _metas.update { restored + it }
     }
 
-    fun metaFor(parsed: CloudParsedTitle?): CloudTitleMeta? {
+    internal fun metaFor(parsed: CloudParsedTitle?): CloudTitleMeta? {
         ensureLoaded()
         return parsed?.let { _metas.value[it.lookupKey] }?.takeIf { it.found }
     }
