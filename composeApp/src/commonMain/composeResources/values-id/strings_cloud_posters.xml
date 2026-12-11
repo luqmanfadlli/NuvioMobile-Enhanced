@@ -3,4 +3,11 @@
     <string name="cloud_stream_source">Cloud</string>
     <string name="cloud_library_view_list">Tampilkan sebagai daftar</string>
     <string name="cloud_library_view_posters">Tampilkan sebagai poster</string>
+    <string name="cloud_fix_match_title">Perbaiki judul</string>
+    <string name="cloud_fix_match_movie">Film</string>
+    <string name="cloud_fix_match_series">Series</string>
+    <string name="cloud_fix_match_search">Cari judul</string>
+    <string name="cloud_fix_match_no_results">Judul tidak ditemukan.</string>
+    <string name="cloud_fix_match_auto">Cocokkan otomatis</string>
+    <string name="cloud_fix_match_unmatch">Hapus kecocokan</string>
 </resources>

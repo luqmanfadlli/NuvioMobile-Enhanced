@@ -32,6 +32,7 @@ data class CloudTitleMeta(
     val background: String? = null,
     val year: Int? = null,
     val checkedAtMs: Long = 0,
+    val manual: Boolean = false,
 ) {
     val found: Boolean
         get() = tmdbId > 0
@@ -61,6 +62,7 @@ internal fun CloudLibraryItem.cloudTitleFiles(): List<CloudTitleFile> {
 object CloudMetadataRepository {
     private const val CachePath = "cloud_library/title_metadata.json"
     private const val RetryNotFoundMs = 3L * 24 * 60 * 60 * 1000
+    private const val MaxSearchResults = 12
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), CloudTitleMeta.serializer())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -93,7 +95,7 @@ object CloudMetadataRepository {
             .distinctBy { it.lookupKey }
             .filter { parsed ->
                 val cached = _metas.value[parsed.lookupKey]
-                cached == null || (!cached.found && now - cached.checkedAtMs > RetryNotFoundMs)
+                cached == null || (!cached.found && !cached.manual && now - cached.checkedAtMs > RetryNotFoundMs)
             }
             .toList()
         if (wanted.isEmpty()) return
@@ -115,6 +117,55 @@ object CloudMetadataRepository {
                 lock.withLock { inFlight.removeAll(pending.map { it.lookupKey }.toSet()) }
             }
         }
+    }
+
+    suspend fun search(query: String, series: Boolean): List<CloudTitleMeta> {
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        return if (series) {
+            search<TvSearch>("search/tv", trimmed, null)?.results.orEmpty().take(MaxSearchResults).map { result ->
+                CloudTitleMeta(
+                    tmdbId = result.id,
+                    type = "series",
+                    name = result.name ?: trimmed,
+                    poster = result.posterPath?.let(::posterUrl),
+                    background = result.backdropPath?.let(::backdropUrl),
+                    year = result.firstAirDate?.take(4)?.toIntOrNull(),
+                )
+            }
+        } else {
+            search<MovieSearch>("search/movie", trimmed, null)?.results.orEmpty().take(MaxSearchResults).map { result ->
+                CloudTitleMeta(
+                    tmdbId = result.id,
+                    type = "movie",
+                    name = result.title ?: trimmed,
+                    poster = result.posterPath?.let(::posterUrl),
+                    background = result.backdropPath?.let(::backdropUrl),
+                    year = result.releaseDate?.take(4)?.toIntOrNull(),
+                )
+            }
+        }
+    }
+
+    suspend fun override(lookupKeys: Collection<String>, chosen: CloudTitleMeta?) {
+        ensureLoaded()
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val meta = if (chosen == null) {
+            CloudTitleMeta(checkedAtMs = now, manual = true)
+        } else {
+            val endpoint = if (chosen.type == "series") "tv" else "movie"
+            val imdb = runCatching { fetch<ExternalIds>("$endpoint/${chosen.tmdbId}/external_ids")?.imdbId }
+                .getOrNull()
+            chosen.copy(imdbId = imdb ?: chosen.imdbId, checkedAtMs = now, manual = true)
+        }
+        _metas.update { current -> current + lookupKeys.associateWith { meta } }
+        persist()
+    }
+
+    fun resetMatch(lookupKeys: Collection<String>) {
+        ensureLoaded()
+        _metas.update { current -> current - lookupKeys.toSet() }
+        persist()
     }
 
     private fun persist() {
