@@ -174,6 +174,20 @@ object StreamsRepository {
 
         val downloadedGroup = findDownloadedStreamGroup(type, videoId, parentMetaId, season, episode)
         val cloudGroup = CloudStreamSource.group(type, videoId, parentMetaId, season, episode, runBlocking { getString(Res.string.cloud_stream_source) })
+        if (cloudGroup != null && CloudStreamSource.isFocused(videoId, parentMetaId)) {
+            val single = cloudGroup.streams.singleOrNull()
+            _uiState.value = StreamsUiState(
+                requestToken = requestToken,
+                groups = listOf(cloudGroup),
+                activeAddonIds = setOf(cloudGroup.addonId),
+                isAnyLoading = false,
+                autoPlayDecided = true,
+                autoPlayStream = single,
+                isDirectAutoPlayFlow = single != null,
+                showDirectAutoPlayOverlay = single != null,
+            )
+            return
+        }
 
         val embeddedStreams = MetaDetailsRepository.findEmbeddedStreams(videoId)
         if (embeddedStreams.isNotEmpty()) {

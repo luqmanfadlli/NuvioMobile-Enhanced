@@ -13,7 +13,26 @@ object CloudStreamSource {
     private val lock = SynchronizedObject()
     private val targets = mutableMapOf<String, Pair<String, String>>()
 
+    private var focusedContentId: String? = null
+
     fun isCloudStream(stream: StreamItem): Boolean = stream.addonId == CLOUD_ADDON_ID
+
+    fun focus(contentId: String) {
+        focusedContentId = contentId
+    }
+
+    fun isFocused(videoId: String, parentMetaId: String?): Boolean {
+        val focused = focusedContentId ?: return false
+        if (focused.equals(contentIdOf(videoId, parentMetaId), ignoreCase = true)) return true
+        focusedContentId = null
+        return false
+    }
+
+    private fun contentIdOf(videoId: String, parentMetaId: String?): String {
+        val raw = parentMetaId ?: videoId
+        val head = raw.substringBefore(':')
+        return if (head.equals("tmdb", ignoreCase = true)) "tmdb:" + raw.split(':').getOrNull(1).orEmpty() else head
+    }
 
     fun group(
         type: String,
@@ -27,9 +46,7 @@ object CloudStreamSource {
         val state = CloudLibraryRepository.uiState.value
         if (!state.isEnabled || state.items.isEmpty()) return null
         CloudMetadataRepository.request(state.items)
-        val contentId = (parentMetaId ?: videoId).substringBefore(':').let { id ->
-            if (id.equals("tmdb", ignoreCase = true)) "tmdb:" + (parentMetaId ?: videoId).split(':').getOrNull(1).orEmpty() else id
-        }
+        val contentId = contentIdOf(videoId, parentMetaId)
         val isSeries = !type.equals("movie", ignoreCase = true)
         val streams = state.items.asSequence()
             .flatMap { it.cloudTitleFiles().asSequence() }
