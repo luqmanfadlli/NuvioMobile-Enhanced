@@ -1081,7 +1081,7 @@ object PlayerSettingsRepository {
 
     fun setAnimePresetIndex(index: Int) {
         ensureLoaded()
-        val coerced = index.coerceIn(0, 3)
+        val coerced = index.coerceIn(0, 2)
         if (animePresetIndex == coerced) return
         animePresetIndex = coerced
         publish()

@@ -19,7 +19,7 @@ internal actual object SubtitleFontStorage {
     actual fun defaultFamily(): FontFamily = FontFamily.SansSerif
 
     private fun file(name: String): File {
-        require(name == "fonts.json" || name.matches(Regex("custom-[a-f0-9-]{36}")))
+        require(name == "fonts.json" || name == "app-font" || name == "app-font.json" || name.matches(Regex("custom-[a-f0-9-]{36}")))
         val context = requireNotNull(PlayerSettingsStorage.applicationContext())
         return File(context.filesDir, "subtitle-fonts").resolve(name)
     }
