@@ -3310,4 +3310,10 @@
     <string name="notifications_test_preview_body">Preview episode release alert.</string>
     <string name="notifications_test_send_failed">Failed to send a test notification.</string>
     <string name="notifications_test_sent_for">Test notification sent for %1$s.</string>
+    <string name="settings_appearance_custom_font">Custom font</string>
+    <string name="settings_appearance_custom_font_default">Default font</string>
+    <string name="settings_appearance_custom_font_add">Add font</string>
+    <string name="settings_appearance_custom_font_remove">Remove font</string>
+    <string name="settings_appearance_custom_font_hint">Choose a .ttf or .otf file, up to 10 MB. The font is used across the whole app and stays on this device.</string>
+    <string name="settings_appearance_custom_font_error">Could not add this font. Choose a valid .ttf or .otf file under 10 MB.</string>
 </resources>

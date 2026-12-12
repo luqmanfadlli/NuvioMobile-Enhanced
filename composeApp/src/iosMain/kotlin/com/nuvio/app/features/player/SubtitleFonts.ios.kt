@@ -47,7 +47,7 @@ internal actual object SubtitleFontStorage {
     private val directory get() = "${NSHomeDirectory()}/Library/Application Support/subtitle-fonts"
 
     private fun path(name: String): String {
-        require(name == "fonts.json" || name.matches(Regex("custom-[a-f0-9-]{36}")))
+        require(name == "fonts.json" || name == "app-font" || name == "app-font.json" || name.matches(Regex("custom-[a-f0-9-]{36}")))
         return "$directory/$name"
     }
 
@@ -80,7 +80,7 @@ internal actual object SubtitleFontStorage {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun readFontFile(path: String): ByteArray? {
+internal fun readFontFile(path: String): ByteArray? {
     val file = fopen(path, "rb") ?: return null
     return try {
         if (fseek(file, 0, SEEK_END) != 0) return null
