@@ -2,6 +2,7 @@ package com.nuvio.app.features.trakt
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class TraktAuthRepositoryTest {
 
@@ -34,4 +35,20 @@ class TraktAuthRepositoryTest {
             )
         }
     }
+
+    @Test
+    fun `PKCE challenge matches the RFC 7636 S256 test vector`() {
+        assertEquals(
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            traktPkceCodeChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"),
+        )
+    }
+
+    @Test
+    fun `PKCE verifier is a URL-safe 43 character random value`() {
+        val verifier = generateTraktCodeVerifier()
+        assertEquals(43, verifier.length)
+        assertTrue(verifier.matches(Regex("^[A-Za-z0-9_-]{43}$")))
+    }
+
 }

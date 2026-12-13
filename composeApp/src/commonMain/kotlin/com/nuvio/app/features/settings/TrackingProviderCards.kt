@@ -81,7 +81,6 @@ import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktAuthUiState
 import com.nuvio.app.features.trakt.TraktBrandAsset
 import com.nuvio.app.features.trakt.TraktConnectionMode
-import com.nuvio.app.features.trakt.TraktAuthenticationMethod
 import com.nuvio.app.features.trakt.traktBrandPainter
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import kotlinx.coroutines.launch
@@ -196,11 +195,6 @@ internal fun TrackingProviderCards(
     val uriHandler = LocalUriHandler.current
     var showSyncInfo by rememberSaveable { mutableStateOf(false) }
     var deviceCodeBrand by remember { mutableStateOf<TrackingBrand?>(null) }
-    val onTraktConnectWithCode: () -> Unit = {
-        TraktAuthRepository.setAuthenticationMethod(TraktAuthenticationMethod.DEVICE_CODE)
-        TraktAuthRepository.onConnectRequested()
-        deviceCodeBrand = TrackingBrand.TRAKT
-    }
     val onSimklConnectWithCode: () -> Unit = {
         SimklAuthRepository.setAuthenticationMethod(SimklAuthenticationMethod.DEVICE_CODE)
         SimklAuthRepository.onConnectRequested()
@@ -224,7 +218,6 @@ internal fun TrackingProviderCards(
     ) {
         TraktProviderCard(
             uiState = traktUiState,
-            onConnectWithCodeRequested = onTraktConnectWithCode,
             modifier = Modifier.fillMaxWidth(),
         )
         SimklProviderCard(
@@ -242,32 +235,13 @@ internal fun TrackingProviderCards(
         PublicMetaDbProviderCard(Modifier.fillMaxWidth())
     }
 
-    deviceCodeBrand?.let { brand ->
-        val isTrakt = brand == TrackingBrand.TRAKT
+    deviceCodeBrand?.let {
         TrackingDeviceCodeSheet(
-            userCode = if (isTrakt) {
-                TraktAuthRepository.pendingDeviceUserCode()
-            } else {
-                SimklAuthRepository.pendingDeviceUserCode()
-            },
-            verificationUrl = if (isTrakt) {
-                TraktAuthRepository.ACTIVATE_URL
-            } else {
-                SimklAuthRepository.pendingDeviceVerificationUrl()
-            },
-            isConnected = if (isTrakt) {
-                traktUiState.mode == TraktConnectionMode.CONNECTED
-            } else {
-                simklUiState.mode == SimklConnectionMode.CONNECTED
-            },
+            userCode = SimklAuthRepository.pendingDeviceUserCode(),
+            verificationUrl = SimklAuthRepository.pendingDeviceVerificationUrl(),
+            isConnected = simklUiState.mode == SimklConnectionMode.CONNECTED,
             onOpenVerificationPage = { url -> uriHandler.openUri(url) },
-            onCancel = {
-                if (isTrakt) {
-                    TraktAuthRepository.onCancelAuthorization()
-                } else {
-                    SimklAuthRepository.onCancelAuthorization()
-                }
-            },
+            onCancel = SimklAuthRepository::onCancelAuthorization,
             onDismiss = { deviceCodeBrand = null },
         )
     }
@@ -280,7 +254,6 @@ internal fun TrackingProviderCards(
 @Composable
 private fun TraktProviderCard(
     uiState: TraktAuthUiState,
-    onConnectWithCodeRequested: () -> Unit,
     modifier: Modifier,
 ) {
     TrackingProviderCard(
@@ -304,11 +277,8 @@ private fun TraktProviderCard(
             uiState.mode == TraktConnectionMode.CONNECTED
         },
         errorMessage = uiState.errorMessage,
-        onConnectRequested = {
-            TraktAuthRepository.setAuthenticationMethod(TraktAuthenticationMethod.BROWSER_REDIRECT)
-            TraktAuthRepository.onConnectRequested()
-        },
-        onConnectWithCodeRequested = onConnectWithCodeRequested,
+        onConnectRequested = { TraktAuthRepository.onConnectRequested() },
+        onConnectWithCodeRequested = null,
         onResumeAuthorization = {
             TraktAuthRepository.pendingAuthorizationUrl()
                 ?: TraktAuthRepository.onConnectRequested()
