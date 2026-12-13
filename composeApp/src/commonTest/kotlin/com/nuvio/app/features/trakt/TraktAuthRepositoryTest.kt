@@ -7,9 +7,21 @@ import kotlin.test.assertTrue
 class TraktAuthRepositoryTest {
 
     @Test
-    fun `HTTP 400 permanently invalidates a rejected refresh token`() {
+    fun `HTTP 400 invalid_grant permanently invalidates a rejected refresh token`() {
         assertEquals(
             TraktTokenRefreshResponseAction.INVALIDATE,
+            traktTokenRefreshResponseAction(400, "invalid_grant"),
+        )
+    }
+
+    @Test
+    fun `other HTTP 400 errors preserve credentials for a later attempt`() {
+        assertEquals(
+            TraktTokenRefreshResponseAction.TRANSIENT_FAILURE,
+            traktTokenRefreshResponseAction(400, "invalid_request"),
+        )
+        assertEquals(
+            TraktTokenRefreshResponseAction.TRANSIENT_FAILURE,
             traktTokenRefreshResponseAction(400),
         )
     }
