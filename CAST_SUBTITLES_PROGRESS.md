@@ -88,10 +88,18 @@ installed by URL.
   break the movie-to-IMDb-id lookup the add-ons need. Workaround being tried: a personal TMDB key in the app's
   TMDB settings ("Personal API key", see `TmdbSettingsRepository.effectiveApiKey`).
 
+- Later test: a Torrentio Remux stream (Predator Badlands, MKV) plays and casts. Picking a built-in subtitle
+  shows the toast `player_cast_subtitle_builtin_unavailable` on the phone, so the bridge code runs on device.
+  **OpenSubtitles results do not appear in the subtitle list** (only Built-in tracks: English x2 incl. Forced,
+  Spanish LatAm, French). Not yet known whether the add-on is installed correctly or its request fails.
+
 ## Next steps
 
 1. Run "PR Full Debug Build" on `claude/lucid-darwin-kl3mzw`, fix compile errors if any, install the APK, and test:
    add-on SRT in several languages, OpenSubtitles add-on results, delay change, AutoSync, Off/on, style, HLS stream.
-2. Possible improvement: text subtitles embedded in MKV Remux files (SRT/ASS tracks; not PGS images) could be
+2. **User priority:** debug why add-on subtitles (OpenSubtitles v3,
+   `https://opensubtitles-v3.strem.io/manifest.json`) don't appear in the fork build (check the add-on fetch in
+   `SubtitleRepository`, the add-on's request id format, and the user's Addons screen).
+3. **User wants built-in Remux subtitles on the TV too.** Possible improvement: text subtitles embedded in MKV Remux files (SRT/ASS tracks; not PGS images) could be
    extracted and served too. That needs reading the MKV over HTTP (Media3 extractor) on the phone; not started.
-3. Optional: translate the 5 new strings into the other `values-*` folders.
+4. Optional: translate the 5 new strings into the other `values-*` folders.
