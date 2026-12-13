@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.logging.InAppLogger
+
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -343,10 +345,16 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         networkCondition,
     ) {
         if (activeSourceUrl.startsWith("file:") && externalSubtitles.isNotEmpty()) return@LaunchedEffect
-        val fetchKey = addonSubtitleFetchKey ?: return@LaunchedEffect
+        val fetchKey = addonSubtitleFetchKey ?: run {
+            InAppLogger.info("Subtitles/AddonFetch", "skipped: no fetch key for the playing item")
+            return@LaunchedEffect
+        }
         // For P2P streams, wait until the local engine URL is available before
         // triggering the fetch so that hash computation can use the real HTTP URL.
-        if (activeTorrentInfoHash != null && p2pResolvedSourceUrl == null) return@LaunchedEffect
+        if (activeTorrentInfoHash != null && p2pResolvedSourceUrl == null) {
+            InAppLogger.info("Subtitles/AddonFetch", "waiting: torrent stream not resolved yet")
+            return@LaunchedEffect
+        }
         val effectiveFetchKey = if (p2pResolvedSourceUrl != null) "$fetchKey|p2p" else fetchKey
         if (autoFetchedAddonSubtitlesForKey == effectiveFetchKey) return@LaunchedEffect
         // Offline: leave the key unset so the fetch can run once connectivity returns.

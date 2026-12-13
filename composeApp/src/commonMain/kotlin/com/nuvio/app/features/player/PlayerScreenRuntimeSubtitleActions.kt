@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.logging.InAppLogger
+
 import com.nuvio.app.core.i18n.localizedNoSubtitleLinesFound
 import com.nuvio.app.core.i18n.localizedSubtitleLinesLoadError
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
@@ -14,8 +16,14 @@ internal fun PlayerScreenRuntime.fetchAddonSubtitlesForActiveItem() {
     }
     // Without a network the addon lookup can only hang; keep the local state untouched.
     if (isNetworkOffline()) return
-    val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: return
-    val videoId = activeVideoId?.takeIf { it.isNotBlank() } ?: return
+    val type = activeAddonSubtitleType.takeIf { it.isNotBlank() } ?: run {
+        InAppLogger.info("Subtitles/AddonFetch", "skipped: no content type for the playing item")
+        return
+    }
+    val videoId = activeVideoId?.takeIf { it.isNotBlank() } ?: run {
+        InAppLogger.info("Subtitles/AddonFetch", "skipped: no video id for the playing item")
+        return
+    }
     val extras = activeSubtitleExtras
     // For P2P streams activeSourceUrl is a torrent:// sentinel — the real HTTP URL
     // comes from the local engine once the stream is resolved, mirroring NuvioTV where

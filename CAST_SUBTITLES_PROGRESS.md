@@ -104,7 +104,11 @@ installed by URL.
    add-ons whose `idPrefixes` don't match the video id; `loadAddonSubtitles` has a 10 s timeout and swallows
    errors silently (no log line), so a slow/failed OpenSubtitles request is invisible. Torrentio works, so the
    id is probably `tt…`. Asked the user for: Addons screen screenshot, a test with an older popular movie,
-   and Settings → Advanced → Debug Logs.
+   and Settings → Advanced → Debug Logs. Addons screen: OpenSubtitles v3 installed, Active, "1 id rules".
+   Everything works in the user's regular Nuvio Enhanced app, so the issue is specific to this build/setup.
+   Added `Subtitles/AddonFetch` log lines (AddonSubtitleLoader.kt, PlayerScreenRuntimeSubtitleActions.kt,
+   PlayerScreenRuntimeEffects.kt): video id/type used, add-ons asked or skipped (with their types/idPrefixes),
+   per-add-on result count, timeout, or error. Next: user rebuilds, plays a movie, sends Debug Logs.
 3. **User wants built-in Remux subtitles on the TV too.** Possible improvement: text subtitles embedded in MKV Remux files (SRT/ASS tracks; not PGS images) could be
    extracted and served too. That needs reading the MKV over HTTP (Media3 extractor) on the phone; not started.
 4. Optional: translate the 5 new strings into the other `values-*` folders.

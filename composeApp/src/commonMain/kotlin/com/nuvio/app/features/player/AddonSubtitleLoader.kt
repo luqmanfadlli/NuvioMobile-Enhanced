@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.AddonResource
 import com.nuvio.app.features.addons.buildAddonResourceUrl
@@ -92,21 +93,40 @@ internal fun addonSubtitleRequests(
     videoId: String,
     extras: SubtitleRequestExtras? = null,
 ): List<SubtitleAddonRequest> {
-    if (ServerItemRef.isServerId(videoId)) return emptyList()
+    if (ServerItemRef.isServerId(videoId)) {
+        InAppLogger.info(SUBTITLE_FETCH_LOG_TAG, "no add-on lookup for server item id=$videoId")
+        return emptyList()
+    }
     val requestType = canonicalSubtitleType(type)
-    return AddonRepository.uiState.value.addons.enabledAddons().mapNotNull { addon ->
+    val enabled = AddonRepository.uiState.value.addons.enabledAddons()
+    val requests = enabled.mapNotNull { addon ->
         val manifest = addon.manifest ?: return@mapNotNull null
-        if (manifest.resources.none { resource ->
-                (resource.name.equals("subtitles", true) || resource.name.equals("subtitle", true)) &&
-                    resource.supportsSubtitleType(requestType, videoId)
-            }) return@mapNotNull null
+        val subtitleResources = manifest.resources.filter { resource ->
+            resource.name.equals("subtitles", true) || resource.name.equals("subtitle", true)
+        }
+        if (subtitleResources.isEmpty()) return@mapNotNull null
+        if (subtitleResources.none { it.supportsSubtitleType(requestType, videoId) }) {
+            InAppLogger.info(
+                SUBTITLE_FETCH_LOG_TAG,
+                "skip ${addon.displayTitle}: type=$requestType id=$videoId not in " +
+                    subtitleResources.joinToString { "types=${it.types} idPrefixes=${it.idPrefixes}" },
+            )
+            return@mapNotNull null
+        }
         SubtitleAddonRequest(
             url = buildSubtitleRequestUrl(manifest.transportUrl, requestType, videoId, extras),
             addonId = manifest.id,
             addonName = addon.displayTitle,
         )
     }
+    InAppLogger.info(
+        SUBTITLE_FETCH_LOG_TAG,
+        "type=$requestType id=$videoId enabled=${enabled.size} asking=${requests.joinToString { it.addonName }}",
+    )
+    return requests
 }
+
+private const val SUBTITLE_FETCH_LOG_TAG = "Subtitles/AddonFetch"
 
 internal suspend fun loadAddonSubtitles(
     requests: List<SubtitleAddonRequest>,
@@ -115,11 +135,21 @@ internal suspend fun loadAddonSubtitles(
     requests.map { request ->
         async {
             val subtitles = try {
-                withTimeoutOrNull(10_000L) {
+                val loaded = withTimeoutOrNull(10_000L) {
                     parseAddonSubtitles(fetchAddonResponseText(request.url), request)
-                }.orEmpty()
+                }
+                if (loaded == null) {
+                    InAppLogger.warn(SUBTITLE_FETCH_LOG_TAG, "${request.addonName}: no answer within 10 s")
+                } else {
+                    InAppLogger.info(SUBTITLE_FETCH_LOG_TAG, "${request.addonName}: ${loaded.size} subtitles")
+                }
+                loaded.orEmpty()
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
+                InAppLogger.warn(
+                    SUBTITLE_FETCH_LOG_TAG,
+                    "${request.addonName}: failed ${error::class.simpleName}: ${error.message?.take(200)}",
+                )
                 emptyList()
             }
             currentCoroutineContext().ensureActive()
