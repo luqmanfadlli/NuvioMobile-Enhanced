@@ -109,6 +109,15 @@ installed by URL.
    Added `Subtitles/AddonFetch` log lines (AddonSubtitleLoader.kt, PlayerScreenRuntimeSubtitleActions.kt,
    PlayerScreenRuntimeEffects.kt): video id/type used, add-ons asked or skipped (with their types/idPrefixes),
    per-add-on result count, timeout, or error. Next: user rebuilds, plays a movie, sends Debug Logs.
+   **Logs received — root cause found:** the user opens titles from Torrentio TB's TorBox library catalog
+   (meta `type=other`, `id=torbox:torrents-N`, embedded stream). `addonSubtitleFetchKey`
+   (`buildAddonSubtitleFetchKey`, PlayerTrackSelection.kt) is null because no subtitle add-on supports type
+   `other` / prefix `torbox:` → "skipped: no fetch key". The meta's first video id IS an IMDb id
+   (`tt31227572`, or `tt20859904:4:19` for episodes). The regular app works because the user opens movies
+   from Cinemeta (type movie, tt id). Workaround: install Cinemeta (`https://v3-cinemeta.strem.io/manifest.json`)
+   and open movies via Search. Planned fix: for non-movie/series items, use the meta video's `tt…` id with
+   type movie (or series when `:s:e`) for the subtitle lookup.
+   Also seen: Predator Badlands MKV carries text (SubRip) built-in subtitles; Dirty Rotten Scoundrels carries PGS (image).
 3. **User wants built-in Remux subtitles on the TV too.** Possible improvement: text subtitles embedded in MKV Remux files (SRT/ASS tracks; not PGS images) could be
    extracted and served too. That needs reading the MKV over HTTP (Media3 extractor) on the phone; not started.
 4. Optional: translate the 5 new strings into the other `values-*` folders.
