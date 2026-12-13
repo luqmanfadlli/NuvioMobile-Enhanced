@@ -348,6 +348,7 @@ object TraktAuthRepository : TrackingAuthProvider {
             return
         }
 
+        refreshRetryNotBeforeMillis = 0L
         authState = authState.copy(
             accessToken = parsed.accessToken,
             refreshToken = parsed.refreshToken,
@@ -371,6 +372,7 @@ object TraktAuthRepository : TrackingAuthProvider {
         // A public PKCE client does not ship a client secret. Clear local tokens;
         // users can revoke the app from Trakt connected-app settings if needed.
         publish(isLoading = true, errorMessage = null)
+        refreshRetryNotBeforeMillis = 0L
         authState = TraktAuthState()
         persist(profileId)
         publish(
@@ -481,8 +483,10 @@ object TraktAuthRepository : TrackingAuthProvider {
             ?.value
             ?.trim()
             ?.toLongOrNull()
-        val waitSeconds = (retryAfterSeconds ?: fallbackSeconds).coerceIn(1L, 3_600L)
-        refreshRetryNotBeforeMillis = TraktPlatformClock.nowEpochMs() + waitSeconds * 1_000L
+        val now = TraktPlatformClock.nowEpochMs()
+        val waitSeconds = (retryAfterSeconds ?: fallbackSeconds).coerceAtLeast(1L)
+        val safeMaximumSeconds = (Long.MAX_VALUE - now) / 1_000L
+        refreshRetryNotBeforeMillis = now + waitSeconds.coerceAtMost(safeMaximumSeconds) * 1_000L
     }
 
     private fun invalidateCredentials(profileId: Int) {
