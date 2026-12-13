@@ -38,7 +38,7 @@ All files are in `composeApp/src/`.
 | `androidMain/.../player/PlayerSidecarSubtitles.kt` | `applyRtlFix` parameter (default true, unchanged for existing callers) |
 | `commonMain/.../player/PlayerModels.kt` | `PlayerPlaybackSnapshot.isCastingMedia` |
 | `commonMain/.../player/PlayerScreenRuntimeAutoSubtitles.kt` | Auto-show-on-rewind skipped while casting |
-| `commonMain/composeResources/values/strings.xml` | 4 new `player_cast_subtitle_*` toasts (English) |
+| `commonMain/composeResources/values/strings.xml` | 7 new `player_cast_subtitle_*` toasts (English) |
 | `androidHostTest/.../player/CastSubtitle*Test.kt` | Tests for VTT building, variants, HTTP server, cue conversion |
 
 Behavior:
@@ -48,7 +48,7 @@ Behavior:
 - Style (size, colors, outline, bold) is sent as the Cast `TextTrackStyle`.
 - HLS/DASH subtitle renditions are matched to the receiver's own tracks.
 - Subtitles **embedded in MKV/MP4** (e.g. Remux releases) cannot reach the Default
-  Media Receiver. A same-language stream or add-on subtitle is used instead, silently (toast only when none exists; user asked to remove the stand-in toast).
+  Media Receiver. A same-language stream or add-on subtitle is used instead. Toasts (user's wording request): stand-in named by its add-on ("a subtitle from OpenSubtitles v3 ... instead"), or the stream's own; no subtitle add-on installed → "Install the OpenSubtitles v3 add-on to cast subtitles"; add-ons but no same-language file → `player_cast_subtitle_builtin_unavailable`.
 - If the receiver fails media that carries a subtitle, it is reloaded without one.
 - The phone and the Chromecast must be on the same network.
 

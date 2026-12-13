@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
 import android.app.Activity
 import android.content.Context
@@ -472,9 +474,8 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         // HLS and DASH subtitle renditions are the receiver's own tracks too.
         receiverTextTrackFor(src, track)?.let { return CastRemoteText.InBand(it) }
         // Subtitles inside an MKV or MP4 file never reach the receiver; a file in the same language stands in.
-        // A same-language stand-in is shown quietly; only having nothing to show is worth a notice.
         val fallback = builtInFallback(src, track)
-        if (fallback == null) noticeBuiltInSubtitleUnavailable(src, choice)
+        noticeBuiltInSubtitle(src, choice, fallback)
         return fallback ?: CastRemoteText.None
     }
 
@@ -536,12 +537,39 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         return sideloadedText(src, url)
     }
 
-    private fun noticeBuiltInSubtitleUnavailable(src: PlayerCastSource, choice: CastSubtitleChoice.BuiltIn) {
-        val key = "${src.url}|${choice.index}"
+    /** Tells the user what the TV shows for a built-in pick: a named stand-in, or why there is none. */
+    private fun noticeBuiltInSubtitle(
+        src: PlayerCastSource,
+        choice: CastSubtitleChoice.BuiltIn,
+        fallback: CastRemoteText.Sideloaded?,
+    ) {
+        val key = "${src.url}|${choice.index}|${fallback?.source?.url.orEmpty()}"
         if (builtInNoticeKey == key) return
         builtInNoticeKey = key
-        showMessage(Res.string.player_cast_subtitle_builtin_unavailable)
+        when {
+            fallback != null -> {
+                val addonName = SubtitleRepository.addonSubtitles.value
+                    .firstOrNull { it.url == fallback.source.url }
+                    ?.addonName
+                    ?.takeIf { it.isNotBlank() }
+                if (addonName != null && src.subtitles.none { it.url == fallback.source.url }) {
+                    showMessage(Res.string.player_cast_subtitle_builtin_fallback, addonName)
+                } else {
+                    showMessage(Res.string.player_cast_subtitle_builtin_fallback_stream)
+                }
+            }
+            !hasSubtitleAddon() -> showMessage(Res.string.player_cast_subtitle_builtin_needs_addon)
+            else -> showMessage(Res.string.player_cast_subtitle_builtin_unavailable)
+        }
     }
+
+    private fun hasSubtitleAddon(): Boolean =
+        AddonRepository.uiState.value.addons.enabledAddons().any { addon ->
+            addon.manifest?.resources.orEmpty().any { resource ->
+                resource.name.equals("subtitles", ignoreCase = true) ||
+                    resource.name.equals("subtitle", ignoreCase = true)
+            }
+        }
 
     private fun localSubtitleTrack(index: Int): SubtitleTrack? =
         runCatching { delegate?.getSubtitleTracks()?.firstOrNull { it.index == index } }.getOrNull()
