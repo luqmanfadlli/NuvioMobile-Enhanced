@@ -98,6 +98,14 @@ installed by URL.
 
 - **Latest build confirmed working by the user**, including the built-in stand-in / install-add-on notices.
 
+## Proposing upstream
+
+Upstream is `luqmanfadlli/NuvioMobile-Enhanced` (base `enhanced`). Its CONTRIBUTING.md requires an approved
+**Feature Request issue** before any feature PR; unapproved feature PRs are closed. Plan: the user files the
+feature request (drafted in chat: Claude disclosure, tested only with OpenSubtitles v3), waits for approval,
+then a PR is opened following `.github/PULL_REQUEST_TEMPLATE.md`, linking the approved issue. Before the PR,
+drop this notes file from the branch (and consider dropping the `Subtitles/AddonFetch` logging commit).
+
 ## Next steps
 
 1. Run "PR Full Debug Build" on `claude/lucid-darwin-kl3mzw`, fix compile errors if any, install the APK, and test:
