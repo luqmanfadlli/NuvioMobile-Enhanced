@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="composeApp/src/commonMain/composeResources/drawable/app_icon_original.png" alt="Nuvio Eren" width="128" height="128" />
+<img src="https://wsrv.nl/?url=raw.githubusercontent.com/peacefulnessisme/Nuvio-Eren/enhanced/composeApp/src/commonMain/composeResources/drawable/app_icon_original.png&mask=rounded&mtrim=4" alt="Nuvio Eren" width="128" height="128" />
 
 # Nuvio Eren
 
@@ -50,49 +50,4 @@ Nuvio Eren includes everything from Nuvio Mobile Enhanced, plus what is listed u
 
 | Feature | Where to find it |
 |---|---|
-| **Custom interface font.** Add your own `.ttf` or `.otf` font (up to 10 MB). The whole app uses it, including the navigation bar. **Remove font** brings back the original one. | Settings -> Appearance -> Custom font |
-| **Own identity.** Separate name, package id and project, so it never clashes with other Nuvio apps. | - |
-
-More features are on the way.
-
-### From Nuvio Mobile Enhanced
-
-- Addons, catalogs and a library with artwork, ratings and your place saved on every screen
-- Player with subtitles, subtitle auto-sync and audio sync
-- Profiles with PIN lock, watch progress and release calendar
-- Trakt, Simkl, MDBList and AniList integration
-- Downloads, trailers and watch parties
-- Live TV, media servers and many themes and colour options
-
-Some of these need your own accounts or API keys.
-
----
-
-## Updates
-
-Nuvio Eren follows Nuvio Mobile Enhanced. New upstream versions are merged automatically with the **Merge upstream Nuvio Enhanced** workflow in the **Actions** tab, then a new APK is published to **Releases**.
-
-The upstream version this project is on is written in [`UPSTREAM_VERSION`](UPSTREAM_VERSION).
-
----
-
-## For developers
-
-Everything is built on GitHub, no local setup needed.
-
-| Workflow | What it does |
-|---|---|
-| **Build Android** | Builds the app and uploads the APK as an artifact |
-| **Publish Android release** | Turns the latest successful build into a release others can download |
-| **Merge upstream Nuvio Enhanced** | Merges a new upstream version into this project |
-
-The Android build reads its settings from the `LOCAL_PROPERTIES_BASE64` secret (your `local.properties`, base64 encoded). A signed release build also needs `RELEASE_KEYSTORE_BASE64`.
-
----
-
-## Credits
-
-- [Nuvio Mobile](https://github.com/NuvioMedia/NuvioMobile): the original project
-- [Nuvio Mobile Enhanced](https://github.com/luqmanfadlli/NuvioMobile-Enhanced) by luqmanfadlli: the base of this fork
-
-See [LICENSE](LICENSE) for the license of the original code.
+| **Custom interface font.** Add your own `.ttf` or `.otf` font
