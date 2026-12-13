@@ -1,6 +1,7 @@
 package com.nuvio.app.features.trakt
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import com.nuvio.app.features.addons.httpPostJsonWithHeaders
 import com.nuvio.app.features.addons.httpRequestRaw
@@ -47,6 +48,7 @@ object TraktAuthRepository : TrackingAuthProvider {
     }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val refreshMutex = Mutex()
+    private var refreshRetryNotBeforeMillis: Long = 0L
 
     private val _uiState = MutableStateFlow(TraktAuthUiState())
     val uiState: StateFlow<TraktAuthUiState> = _uiState.asStateFlow()
@@ -383,6 +385,10 @@ object TraktAuthRepository : TrackingAuthProvider {
         val refreshToken = authState.refreshToken?.takeIf { it.isNotBlank() }
             ?: return@withLock false
 
+        if (TraktPlatformClock.nowEpochMs() < refreshRetryNotBeforeMillis) {
+            return@withLock false
+        }
+
         if (!force && !isTokenExpiredOrExpiring(authState)) {
             return@withLock true
         }
@@ -408,21 +414,32 @@ object TraktAuthRepository : TrackingAuthProvider {
         }.onFailure { error ->
             if (error is CancellationException) throw error
             log.w { "Trakt token refresh transport failure: ${error.message}" }
+            deferRefreshRetry(fallbackSeconds = 15L)
         }.getOrNull() ?: return@withLock false
 
         if (ProfileRepository.activeProfileId != profileId || authState.refreshToken != refreshToken) {
             return@withLock false
         }
 
-        when (traktTokenRefreshResponseAction(response.status)) {
+        val oauthError = runCatching {
+            json.decodeFromString<TraktOAuthErrorResponse>(response.body).error
+        }.getOrNull()
+
+        when (traktTokenRefreshResponseAction(response.status, oauthError)) {
             TraktTokenRefreshResponseAction.INVALIDATE -> {
-                log.w { "Trakt rejected the refresh token with HTTP 400; clearing local credentials" }
+                log.w { "Trakt rejected the refresh token as invalid_grant; clearing local credentials" }
                 invalidateCredentials(profileId)
                 return@withLock false
             }
 
             TraktTokenRefreshResponseAction.TRANSIENT_FAILURE -> {
-                log.w { "Trakt token refresh failed with HTTP ${response.status}" }
+                log.w { "Trakt token refresh failed with HTTP ${response.status}; preserving credentials" }
+                val fallbackSeconds = when {
+                    response.status == 429 -> 30L
+                    response.status >= 500 -> 30L
+                    else -> 60L
+                }
+                deferRefreshRetry(response, fallbackSeconds)
                 return@withLock false
             }
 
@@ -431,7 +448,15 @@ object TraktAuthRepository : TrackingAuthProvider {
 
         val parsed = runCatching {
             json.decodeFromString<TraktTokenResponse>(response.body)
-        }.getOrNull() ?: return@withLock false
+        }.getOrNull() ?: run {
+            deferRefreshRetry(response, 30L)
+            return@withLock false
+        }
+
+        if (parsed.accessToken.isBlank() || parsed.refreshToken.isBlank() || parsed.expiresIn <= 0) {
+            deferRefreshRetry(response, 30L)
+            return@withLock false
+        }
 
         authState = authState.copy(
             accessToken = parsed.accessToken,
@@ -440,12 +465,28 @@ object TraktAuthRepository : TrackingAuthProvider {
             createdAt = parsed.createdAt,
             expiresIn = parsed.expiresIn,
         )
+        refreshRetryNotBeforeMillis = 0L
         persist(profileId)
         publish()
         true
     }
 
+    private fun deferRefreshRetry(
+        response: RawHttpResponse? = null,
+        fallbackSeconds: Long,
+    ) {
+        val retryAfterSeconds = response?.headers
+            ?.entries
+            ?.firstOrNull { (name, _) -> name.equals("retry-after", ignoreCase = true) }
+            ?.value
+            ?.trim()
+            ?.toLongOrNull()
+        val waitSeconds = (retryAfterSeconds ?: fallbackSeconds).coerceIn(1L, 3_600L)
+        refreshRetryNotBeforeMillis = TraktPlatformClock.nowEpochMs() + waitSeconds * 1_000L
+    }
+
     private fun invalidateCredentials(profileId: Int) {
+        refreshRetryNotBeforeMillis = 0L
         authState = TraktAuthState()
         persist(profileId)
         publish(
@@ -458,6 +499,7 @@ object TraktAuthRepository : TrackingAuthProvider {
     private fun loadFromDisk(profileId: Int) {
         currentProfileId = profileId
         profileGeneration += 1L
+        refreshRetryNotBeforeMillis = 0L
         hasLoaded = true
         val payload = TraktAuthStorage.loadPayload(profileId).orEmpty().trim()
         authState = if (payload.isBlank()) {
@@ -558,11 +600,19 @@ internal enum class TraktTokenRefreshResponseAction {
     TRANSIENT_FAILURE,
 }
 
-internal fun traktTokenRefreshResponseAction(status: Int): TraktTokenRefreshResponseAction = when {
-    status == 400 -> TraktTokenRefreshResponseAction.INVALIDATE
+internal fun traktTokenRefreshResponseAction(
+    status: Int,
+    oauthError: String? = null,
+): TraktTokenRefreshResponseAction = when {
     status in 200..299 -> TraktTokenRefreshResponseAction.ACCEPT
+    status == 400 && oauthError == "invalid_grant" -> TraktTokenRefreshResponseAction.INVALIDATE
     else -> TraktTokenRefreshResponseAction.TRANSIENT_FAILURE
 }
+
+@Serializable
+private data class TraktOAuthErrorResponse(
+    @SerialName("error") val error: String? = null,
+)
 
 @Serializable
 private data class TraktAuthorizationCodeRequest(
