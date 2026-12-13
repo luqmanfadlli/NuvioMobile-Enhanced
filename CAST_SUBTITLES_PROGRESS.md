@@ -100,6 +100,11 @@ installed by URL.
 2. **User priority:** debug why add-on subtitles (OpenSubtitles v3,
    `https://opensubtitles-v3.strem.io/manifest.json`) don't appear in the fork build (check the add-on fetch in
    `SubtitleRepository`, the add-on's request id format, and the user's Addons screen).
+   A TMDB key was added on the phone: no change. Leads: `addonSubtitleRequests` (AddonSubtitleLoader.kt) skips
+   add-ons whose `idPrefixes` don't match the video id; `loadAddonSubtitles` has a 10 s timeout and swallows
+   errors silently (no log line), so a slow/failed OpenSubtitles request is invisible. Torrentio works, so the
+   id is probably `tt…`. Asked the user for: Addons screen screenshot, a test with an older popular movie,
+   and Settings → Advanced → Debug Logs.
 3. **User wants built-in Remux subtitles on the TV too.** Possible improvement: text subtitles embedded in MKV Remux files (SRT/ASS tracks; not PGS images) could be
    extracted and served too. That needs reading the MKV over HTTP (Media3 extractor) on the phone; not started.
 4. Optional: translate the 5 new strings into the other `values-*` folders.
