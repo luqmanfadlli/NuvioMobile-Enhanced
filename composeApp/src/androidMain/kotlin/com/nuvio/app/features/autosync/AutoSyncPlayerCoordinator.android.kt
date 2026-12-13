@@ -7,6 +7,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.ExoPlayer
 import com.nuvio.app.features.audiosync.AudioSyncFallback
+import com.nuvio.app.features.player.CastSubtitleRetimes
 import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerSubtitleUtils
 import com.nuvio.app.features.player.SidecarSubtitleController
@@ -103,6 +104,7 @@ internal class AutoSyncPlayerCoordinator(
     /** The subtitle is replaced or cleared: libass must load the original again next time. */
     fun forgetLibassCopies() {
         AutoSyncLibassSubtitles.clear(player.getAssHandlerCompat())
+        CastSubtitleRetimes.clear()
     }
 
     fun attachWithoutAutoSync(url: String, attach: (String) -> Unit) {
@@ -254,6 +256,7 @@ internal class AutoSyncPlayerCoordinator(
                     AutoSyncSyncedSubtitle.mark(url, AutoSyncState.FAILED)
                     return@launch
                 }
+                if (!withinTolerance) CastSubtitleRetimes.record(chosenUrl, resolved.timeline)
                 onMimeTypeSelected(PlayerSubtitleUtils.mimeTypeFromUrl(chosenUrl))
                 onSubtitleDelayChanged(0)
                 appliedListener?.invoke(chosenUrl, 0)
@@ -355,6 +358,7 @@ internal class AutoSyncPlayerCoordinator(
                         }
                         return@launch
                     }
+                    CastSubtitleRetimes.record(chosenUrl, resolved.timeline)
                     onMimeTypeSelected(PlayerSubtitleUtils.mimeTypeFromUrl(chosenUrl))
                     onSubtitleDelayChanged(0)
                     appliedListener?.invoke(chosenUrl, 0)
@@ -386,6 +390,7 @@ internal class AutoSyncPlayerCoordinator(
                         AutoSyncLibassSubtitles.remember(assHandler, trackId, retimed)
                         attach(chosenUrl)
                     }
+                    CastSubtitleRetimes.record(chosenUrl, resolved.timeline)
                 }
                 onSubtitleDelayChanged(0)
                 appliedListener?.invoke(chosenUrl, 0)

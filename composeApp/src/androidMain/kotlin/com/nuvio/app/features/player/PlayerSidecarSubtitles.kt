@@ -350,13 +350,21 @@ internal data class SidecarParseResult(
     val source: String
 )
 
-internal fun parseSidecarTimedCuesRobust(rawText: String, sourceUrl: String): SidecarParseResult {
+/**
+ * [applyRtlFix]: rewrite right-to-left lines for Android's subtitle renderer. Renderers with full
+ * bidi support, such as a Cast receiver, need the lines as written.
+ */
+internal fun parseSidecarTimedCuesRobust(
+    rawText: String,
+    sourceUrl: String,
+    applyRtlFix: Boolean = true,
+): SidecarParseResult {
     val cleaned = rawText.replace("\uFEFF", "")
     val candidates = PlayerSubtitleUtils.sidecarMimeCandidates(cleaned, sourceUrl)
     for (mime in candidates) {
         val parsed = parseSidecarTimedCuesWithMime(cleaned, mime)
         if (parsed.isNotEmpty()) {
-            val fixed = PlayerSubtitleRtlFix.fixTimedCues(parsed, isBuiltInSubtitle = false)
+            val fixed = if (applyRtlFix) PlayerSubtitleRtlFix.fixTimedCues(parsed, isBuiltInSubtitle = false) else parsed
             val normalized = if (mime == MimeTypes.TEXT_VTT) normalizeTimedCuePositions(fixed) else fixed
             return SidecarParseResult(
                 normalized,
@@ -373,7 +381,7 @@ internal fun parseSidecarTimedCuesRobust(rawText: String, sourceUrl: String): Si
         parseSidecarTimedCuesLenient(cleaned, sourceUrl)
     }
     if (lenient.isNotEmpty()) {
-        val fixed = PlayerSubtitleRtlFix.fixTimedCues(lenient, isBuiltInSubtitle = false)
+        val fixed = if (applyRtlFix) PlayerSubtitleRtlFix.fixTimedCues(lenient, isBuiltInSubtitle = false) else lenient
         val normalized = if (sniffedMime == MimeTypes.TEXT_VTT) normalizeTimedCuePositions(fixed) else fixed
         return SidecarParseResult(
             normalized,

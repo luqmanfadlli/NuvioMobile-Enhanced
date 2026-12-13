@@ -32,6 +32,11 @@ private fun PlayerScreenRuntime.pickAutoShowSubtitleTrackIndex(): Int? {
 }
 
 private fun PlayerScreenRuntime.activateAutoSubtitleIfNeeded() {
+    if (playbackSnapshot.isCastingMedia) {
+        // On a Cast device a built-in track can mean reloading the media; keep the TV as the user set it.
+        InAppLogger.debug(AutoSubtitleLogTag, "activate: skipped, casting")
+        return
+    }
     if (isAutoSubtitleShowing) {
         InAppLogger.debug(AutoSubtitleLogTag, "activate: skipped, already showing")
         return

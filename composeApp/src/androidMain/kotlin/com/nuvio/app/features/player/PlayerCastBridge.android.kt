@@ -1,5 +1,7 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.addons.enabledAddons
 import com.nuvio.app.features.autosync.AutoSyncPlayerController
 import android.app.Activity
 import android.content.Context
@@ -27,10 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.MimeTypes
 import androidx.mediarouter.app.MediaRouteChooserDialog
 import androidx.mediarouter.app.MediaRouteControllerDialog
 import androidx.mediarouter.media.MediaRouter
@@ -39,6 +43,8 @@ import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaMetadata
 import com.google.android.gms.cast.MediaSeekOptions
 import com.google.android.gms.cast.MediaStatus
+import com.google.android.gms.cast.MediaTrack
+import com.google.android.gms.cast.TextTrackStyle
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastSession
 import com.google.android.gms.cast.framework.CastState
@@ -48,6 +54,8 @@ import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.images.WebImage
+import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.features.streams.StreamSubtitle
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
@@ -57,6 +65,13 @@ import org.jetbrains.compose.resources.stringResource
 private const val CAST_PROGRESS_INTERVAL_MS = 500L
 private const val CAST_METADATA_GRACE_MS = 1_500L
 private const val CAST_STOP_DELAY_MS = 1_200L
+private const val CAST_SUBTITLE_SYNC_DEBOUNCE_MS = 150L
+private const val CAST_SUBTITLE_DELAY_DEBOUNCE_MS = 1_200L
+private const val CAST_SIDELOADED_TEXT_TRACK_ID = 90_001L
+private const val CAST_SUBTITLE_CONTENT_TYPE = "text/vtt"
+private const val CAST_DEFAULT_SUBTITLE_FONT_SP = 18f
+private const val CAST_SUBTITLE_LOG_TAG = "Player/CastSubtitles"
+private val castLanguageTagPattern = Regex("^[a-z]{2,3}(-[a-z0-9]{2,8})*$")
 
 internal data class PlayerCastSource(
     val url: String,
@@ -64,6 +79,38 @@ internal data class PlayerCastSource(
     val responseHeaders: Map<String, String>,
     val streamType: String?,
     val initialPositionMs: Long?,
+    /** Subtitles the stream itself provides, with any request headers they need. */
+    val subtitles: List<StreamSubtitle> = emptyList(),
+)
+
+/** The subtitle picked in the player, which the Cast device mirrors. */
+private sealed interface CastSubtitleChoice {
+    data object Off : CastSubtitleChoice
+    data class External(val url: String) : CastSubtitleChoice
+    data class BuiltIn(val index: Int, val track: SubtitleTrack?) : CastSubtitleChoice
+}
+
+/** What the Cast device shows for the current [CastSubtitleChoice]. */
+private sealed interface CastRemoteText {
+    data object None : CastRemoteText
+
+    /** One of the receiver's own text tracks (an HLS or DASH subtitle rendition). */
+    data class InBand(val trackId: Long) : CastRemoteText
+
+    /** A subtitle file the phone serves to the receiver as WebVTT. */
+    data class Sideloaded(
+        val source: CastSubtitleSource,
+        val variant: CastSubtitleVariant,
+        val name: String,
+        val languageTag: String,
+    ) : CastRemoteText
+}
+
+/** The side-loaded text track in the media the receiver has now. */
+private data class CastLoadedTextTrack(
+    val id: Long,
+    val sourceUrl: String,
+    val variant: CastSubtitleVariant,
 )
 
 internal class PlayerCastBridge(private val hostContext: Context) {
@@ -107,6 +154,22 @@ internal class PlayerCastBridge(private val hostContext: Context) {
     private var lastRemotePlaying: Boolean = false
     private var lastRemoteEnded: Boolean = false
     private var started = false
+
+    // Every load gets a generation, so results of a load that a newer one replaced are ignored.
+    private var loadGeneration = 0L
+    private var remotePlayedSinceLoad = false
+
+    // Subtitles: the player's choice is tracked even while not casting, so casting starts with it.
+    private var subtitleChoice: CastSubtitleChoice = CastSubtitleChoice.Off
+    private var subtitleDelayMs = 0
+    private var subtitleStyle: SubtitleStyleState? = null
+    private var loadedTextTrack: CastLoadedTextTrack? = null
+    private var subtitlesRejectedForUrl: String? = null
+    private var retryingWithoutSubtitles = false
+    private var builtInNoticeKey: String? = null
+    private var subtitleUnavailableNoticeShown = false
+    private var subtitleFailureNoticeUrl: String? = null
+    private val subtitleSyncRunnable = Runnable { syncRemoteSubtitles() }
 
     private val castStateListener = CastStateListener { state ->
         castState = state
@@ -175,6 +238,7 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         val hadMedia = isCasting && loadedUrl != null
         detachClient()
         mainHandler.removeCallbacksAndMessages(null)
+        CastSubtitleServer.stop(this)
         if (hadMedia) scheduleRemoteStop(appContext)
     }
 
@@ -184,6 +248,7 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         controllerSink: (PlayerEngineController) -> Unit,
     ) {
         val changed = this.source?.url != source.url
+        if (changed) resetSubtitlesForNewSource()
         this.source = source
         this.snapshotSink = snapshotSink
         this.controllerSink = controllerSink
@@ -292,6 +357,284 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         }.getOrNull()
     }
 
+    // region Subtitles: the player's choice, mirrored on the Cast device
+
+    /** An add-on, stream or local subtitle file was picked. */
+    fun onExternalSubtitleSelected(url: String) {
+        subtitleChoice = CastSubtitleChoice.External(url)
+        onSubtitleChoiceChanged()
+    }
+
+    /** One of the video's own subtitle tracks was picked; a negative [index] turns subtitles off. */
+    fun onBuiltInSubtitleSelected(index: Int) {
+        subtitleChoice = if (index < 0) {
+            CastSubtitleChoice.Off
+        } else {
+            CastSubtitleChoice.BuiltIn(index, localSubtitleTrack(index))
+        }
+        onSubtitleChoiceChanged()
+    }
+
+    fun onSubtitleCleared() {
+        subtitleChoice = CastSubtitleChoice.Off
+        onSubtitleChoiceChanged()
+    }
+
+    /** AutoSync settled on [url], which may be another candidate than the one picked, and may have retimed it. */
+    fun onAutoSyncApplied(url: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { onAutoSyncApplied(url) }
+            return
+        }
+        if (subtitleChoice is CastSubtitleChoice.External) {
+            subtitleChoice = CastSubtitleChoice.External(url)
+        }
+        if (isCasting) scheduleSubtitleSync(CAST_SUBTITLE_SYNC_DEBOUNCE_MS)
+    }
+
+    fun onSubtitleDelay(delayMs: Int) {
+        if (subtitleDelayMs == delayMs) return
+        subtitleDelayMs = delayMs
+        // The receiver cannot shift a loaded file: wait for the user to stop adjusting, then reload once.
+        if (isCasting && subtitleChoice != CastSubtitleChoice.Off) {
+            scheduleSubtitleSync(CAST_SUBTITLE_DELAY_DEBOUNCE_MS)
+        }
+    }
+
+    fun onSubtitleStyle(style: SubtitleStyleState) {
+        val previous = subtitleStyle
+        if (previous == style) return
+        subtitleStyle = style
+        if (!isCasting || loadedUrl == null) return
+        runCatching { client?.setTextTrackStyle(style.toCastTextTrackStyle()) }
+        if (previous?.stripSdh != style.stripSdh) scheduleSubtitleSync(CAST_SUBTITLE_SYNC_DEBOUNCE_MS)
+    }
+
+    private fun onSubtitleChoiceChanged() {
+        builtInNoticeKey = null
+        if (isCasting) scheduleSubtitleSync(CAST_SUBTITLE_SYNC_DEBOUNCE_MS)
+    }
+
+    private fun resetSubtitlesForNewSource() {
+        // The new source starts without a subtitle, like the local player; the runtime picks one again.
+        subtitleChoice = CastSubtitleChoice.Off
+        builtInNoticeKey = null
+        subtitleFailureNoticeUrl = null
+        mainHandler.removeCallbacks(subtitleSyncRunnable)
+        CastSubtitleRetimes.clear()
+    }
+
+    private fun scheduleSubtitleSync(delayMs: Long) {
+        mainHandler.removeCallbacks(subtitleSyncRunnable)
+        mainHandler.postDelayed(subtitleSyncRunnable, delayMs)
+    }
+
+    /** Brings the Cast device's subtitle in line with the player's, reloading the media only when needed. */
+    private fun syncRemoteSubtitles() {
+        val remote = client ?: return
+        val src = source ?: return
+        if (!isCasting || loadedUrl != src.url) return
+        val status = remote.mediaStatus ?: return
+        // A load is still on its way: its result calls this again.
+        if (status.mediaInfo?.contentId != src.url) return
+        when (val desired = remoteTextFor(src, duringLoad = false)) {
+            CastRemoteText.None -> activateRemoteText(remote, null)
+            is CastRemoteText.InBand -> activateRemoteText(remote, desired.trackId)
+            is CastRemoteText.Sideloaded -> {
+                val loaded = loadedTextTrack
+                if (loaded != null && loaded.sourceUrl == desired.source.url && loaded.variant == desired.variant) {
+                    activateRemoteText(remote, loaded.id)
+                } else {
+                    // Text tracks are fixed when media loads: a new file means loading again where it is.
+                    reloadRemote(remote, src)
+                }
+            }
+        }
+    }
+
+    /**
+     * What the receiver should show for the player's subtitle. [duringLoad]: the receiver may not
+     * know an adaptive stream's own subtitle renditions yet, so a built-in pick is decided after it does.
+     */
+    private fun remoteTextFor(src: PlayerCastSource, duringLoad: Boolean): CastRemoteText =
+        when (val choice = subtitleChoice) {
+            CastSubtitleChoice.Off -> CastRemoteText.None
+            is CastSubtitleChoice.External -> sideloadedText(src, choice.url) ?: CastRemoteText.None
+            is CastSubtitleChoice.BuiltIn -> builtInRemoteText(src, choice, duringLoad)
+        }
+
+    private fun builtInRemoteText(
+        src: PlayerCastSource,
+        choice: CastSubtitleChoice.BuiltIn,
+        duringLoad: Boolean,
+    ): CastRemoteText {
+        val track = choice.track ?: localSubtitleTrack(choice.index)
+        val receiverKnowsTracks = client?.mediaStatus?.mediaInfo?.contentId == src.url
+        if (duringLoad && !receiverKnowsTracks && src.isAdaptive()) return CastRemoteText.None
+        // HLS and DASH subtitle renditions are the receiver's own tracks too.
+        receiverTextTrackFor(src, track)?.let { return CastRemoteText.InBand(it) }
+        // Subtitles inside an MKV or MP4 file never reach the receiver; a file in the same language stands in.
+        val fallback = builtInFallback(src, track)
+        noticeBuiltInSubtitle(src, choice, fallback)
+        return fallback ?: CastRemoteText.None
+    }
+
+    private fun sideloadedText(src: PlayerCastSource, url: String): CastRemoteText.Sideloaded? {
+        if (url.isBlank() || subtitlesRejectedForUrl == src.url) return null
+        // Without a server the receiver cannot fetch the file; asking again would only reload the media.
+        if (CastSubtitleServer.isUnavailable(this)) return null
+        val stream = src.subtitles.firstOrNull { it.url == url }
+        val addon = if (stream == null) SubtitleRepository.addonSubtitles.value.firstOrNull { it.url == url } else null
+        val language = stream?.language ?: addon?.language
+        val name = stream?.name?.takeIf { it.isNotBlank() }
+            ?: addon?.let { it.label ?: it.title ?: it.display }?.takeIf { it.isNotBlank() }
+            ?: language?.takeIf { it.isNotBlank() }
+            ?: "Subtitles"
+        return CastRemoteText.Sideloaded(
+            source = CastSubtitleSource(url = url, headers = stream?.headers.orEmpty(), language = language),
+            variant = CastSubtitleVariant(
+                delayMs = subtitleDelayMs,
+                retimeGeneration = CastSubtitleRetimes.generationFor(url),
+                stripSdh = subtitleStyle?.stripSdh == true,
+            ),
+            name = name,
+            languageTag = castLanguageTag(language),
+        )
+    }
+
+    private fun receiverTextTrackFor(src: PlayerCastSource, track: SubtitleTrack?): Long? {
+        track ?: return null
+        val info = client?.mediaStatus?.mediaInfo?.takeIf { it.contentId == src.url } ?: return null
+        val candidates = info.mediaTracks.orEmpty().filter { remoteTrack ->
+            remoteTrack.type == MediaTrack.TYPE_TEXT && remoteTrack.id != CAST_SIDELOADED_TEXT_TRACK_ID
+        }
+        if (candidates.isEmpty()) return null
+        val label = track.label.takeIf { it.isNotBlank() }
+        val language = track.language?.takeIf { it.isNotBlank() }
+        val sameLanguage = language?.let { target ->
+            candidates.filter { SubtitleLanguageMatching.matchesLanguageCode(it.language, target) }
+        }.orEmpty()
+        return (
+            sameLanguage.firstOrNull { label != null && it.name.equals(label, ignoreCase = true) }
+                ?: sameLanguage.firstOrNull()
+                ?: candidates.firstOrNull { label != null && it.name.equals(label, ignoreCase = true) }
+            )?.id
+    }
+
+    /** A subtitle file in the language of the built-in [track]: the stream's own first, then add-ons. */
+    private fun builtInFallback(src: PlayerCastSource, track: SubtitleTrack?): CastRemoteText.Sideloaded? {
+        val language = track?.language?.trim()
+            ?.takeIf { it.isNotEmpty() && !it.equals("und", ignoreCase = true) }
+            ?: return null
+        val forced = track.isForced
+        val url = src.subtitles.firstOrNull { subtitle ->
+            SubtitleLanguageMatching.matchesLanguageCode(subtitle.language, language) &&
+                subtitle.looksForced() == forced
+        }?.url ?: SubtitleRepository.addonSubtitles.value.firstOrNull { subtitle ->
+            SubtitleLanguageMatching.matchesLanguageCode(subtitle.language, language) &&
+                addonSubtitleIsForced(subtitle) == forced
+        }?.url ?: return null
+        return sideloadedText(src, url)
+    }
+
+    /** Tells the user what the TV shows for a built-in pick: a named stand-in, or why there is none. */
+    private fun noticeBuiltInSubtitle(
+        src: PlayerCastSource,
+        choice: CastSubtitleChoice.BuiltIn,
+        fallback: CastRemoteText.Sideloaded?,
+    ) {
+        val key = "${src.url}|${choice.index}|${fallback?.source?.url.orEmpty()}"
+        if (builtInNoticeKey == key) return
+        builtInNoticeKey = key
+        when {
+            fallback != null -> {
+                val addonName = SubtitleRepository.addonSubtitles.value
+                    .firstOrNull { it.url == fallback.source.url }
+                    ?.addonName
+                    ?.takeIf { it.isNotBlank() }
+                if (addonName != null && src.subtitles.none { it.url == fallback.source.url }) {
+                    showMessage(Res.string.player_cast_subtitle_builtin_fallback, addonName)
+                } else {
+                    showMessage(Res.string.player_cast_subtitle_builtin_fallback_stream)
+                }
+            }
+            !hasSubtitleAddon() -> showMessage(Res.string.player_cast_subtitle_builtin_needs_addon)
+            else -> showMessage(Res.string.player_cast_subtitle_builtin_unavailable)
+        }
+    }
+
+    private fun hasSubtitleAddon(): Boolean =
+        AddonRepository.uiState.value.addons.enabledAddons().any { addon ->
+            addon.manifest?.resources.orEmpty().any { resource ->
+                resource.name.equals("subtitles", ignoreCase = true) ||
+                    resource.name.equals("subtitle", ignoreCase = true)
+            }
+        }
+
+    private fun localSubtitleTrack(index: Int): SubtitleTrack? =
+        runCatching { delegate?.getSubtitleTracks()?.firstOrNull { it.index == index } }.getOrNull()
+
+    /** Turns the receiver's text track [trackId] on, or every text track off for null; other tracks stay. */
+    private fun activateRemoteText(remote: RemoteMediaClient, trackId: Long?) {
+        val status = remote.mediaStatus ?: return
+        val textTrackIds = status.mediaInfo?.mediaTracks.orEmpty()
+            .filter { it.type == MediaTrack.TYPE_TEXT }
+            .map { it.id }
+            .toSet()
+        val current = status.activeTrackIds?.toList().orEmpty()
+        val target = current.filterNot { it in textTrackIds || it == CAST_SIDELOADED_TEXT_TRACK_ID } +
+            listOfNotNull(trackId)
+        if (target.toSet() == current.toSet()) return
+        remote.setActiveMediaTracks(target.toLongArray()).setResultCallback { result ->
+            if (!result.status.isSuccess) {
+                InAppLogger.warn(CAST_SUBTITLE_LOG_TAG, "track switch failed code=${result.status.statusCode}")
+            }
+        }
+    }
+
+    private fun startSubtitleServer() {
+        @Suppress("DEPRECATION")
+        val deviceAddress = runCatching { session?.castDevice?.ipAddress }.getOrNull()
+        CastSubtitleServer.start(
+            context = appContext,
+            owner = this,
+            castDevice = deviceAddress,
+            onFailure = ::onSubtitleSourceFailed,
+            onDone = ::onSubtitleServerReady,
+        )
+    }
+
+    private fun onSubtitleServerReady() {
+        val src = source ?: return
+        if (!isCasting || client == null) return
+        if (CastSubtitleServer.isUnavailable(this)) noticeSubtitlesUnavailable()
+        if (loadedUrl != src.url) ensureLoaded() else syncRemoteSubtitles()
+    }
+
+    private fun onSubtitleSourceFailed(failed: CastSubtitleSource) {
+        if (!isCasting || subtitleFailureNoticeUrl == failed.url) return
+        subtitleFailureNoticeUrl = failed.url
+        showMessage(Res.string.player_cast_subtitle_load_failed)
+    }
+
+    /** The receiver failed media that carried a subtitle track: play on without subtitles rather than stop. */
+    private fun onSubtitleLoadRejected(remote: RemoteMediaClient, src: PlayerCastSource) {
+        subtitlesRejectedForUrl = src.url
+        retryingWithoutSubtitles = true
+        InAppLogger.warn(CAST_SUBTITLE_LOG_TAG, "receiver failed media with subtitles; retrying without them")
+        showMessage(Res.string.player_cast_subtitle_rejected)
+        loadRemote(remote, src, pendingStartMs, autoplay = true)
+        emitRemote()
+    }
+
+    private fun noticeSubtitlesUnavailable() {
+        if (subtitleUnavailableNoticeShown) return
+        subtitleUnavailableNoticeShown = true
+        showMessage(Res.string.player_cast_subtitle_unavailable)
+    }
+
+    // endregion
+
     private fun onSessionAvailable(newSession: CastSession) {
         detachClient()
         session = newSession
@@ -301,6 +644,12 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         remote?.registerCallback(remoteCallback)
         remote?.addProgressListener(progressListener, CAST_PROGRESS_INTERVAL_MS)
         loadedUrl = null
+        loadedTextTrack = null
+        // Another device can be on another network, and may accept subtitles the last one did not.
+        CastSubtitleServer.stop(this)
+        subtitlesRejectedForUrl = null
+        retryingWithoutSubtitles = false
+        subtitleUnavailableNoticeShown = false
         refreshMode()
         if (!isCasting) emitLocal()
     }
@@ -315,6 +664,10 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         detachClient()
         session = null
         loadedUrl = null
+        loadedTextTrack = null
+        retryingWithoutSubtitles = false
+        mainHandler.removeCallbacks(subtitleSyncRunnable)
+        CastSubtitleServer.stop(this)
         isCasting = false
         deviceName = null
         if (wasCasting && hadMedia && !ended) {
@@ -345,6 +698,8 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         } else if (!shouldCast && isCasting) {
             isCasting = false
             loadedUrl = null
+            loadedTextTrack = null
+            mainHandler.removeCallbacks(subtitleSyncRunnable)
             emitLocal()
             return
         }
@@ -374,22 +729,83 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         val startMs = latestLocal.positionMs.takeIf { it > 0L }
             ?: src.initialPositionMs
             ?: 0L
-        pendingStartMs = startMs
-        loadedUrl = src.url
-        lastRemoteEnded = false
-        val request = MediaLoadRequestData.Builder()
-            .setMediaInfo(buildMediaInfo(src))
-            .setAutoplay(true)
-            .setCurrentTime(startMs)
-            .build()
-        remote.load(request).setResultCallback { result ->
-            if (loadedUrl != src.url) return@setResultCallback
-            if (!result.status.isSuccess) onRemoteFailure()
-        }
+        loadRemote(remote, src, startMs, autoplay = true)
         emitRemote()
     }
 
-    private fun buildMediaInfo(src: PlayerCastSource): MediaInfo {
+    /** Loads [src] again where the receiver is, keeping play/pause and speed, to change its subtitle file. */
+    private fun reloadRemote(remote: RemoteMediaClient, src: PlayerCastSource) {
+        val status = remote.mediaStatus
+        val positionMs = remote.approximateStreamPosition.takeIf { it > 0L } ?: lastRemotePositionMs
+        val autoplay = status?.playerState != MediaStatus.PLAYER_STATE_PAUSED
+        val playbackRate = status?.playbackRate?.takeIf { it > 0.0 } ?: 1.0
+        InAppLogger.info(CAST_SUBTITLE_LOG_TAG, "reloading media at ${positionMs}ms to change subtitles")
+        loadRemote(remote, src, positionMs, autoplay, playbackRate)
+        emitRemote()
+    }
+
+    /**
+     * Sends [src] to the receiver with the subtitle the player shows. Returns false, without
+     * loading, while the subtitle server is still starting: it loads once the server is ready.
+     */
+    private fun loadRemote(
+        remote: RemoteMediaClient,
+        src: PlayerCastSource,
+        startMs: Long,
+        autoplay: Boolean,
+        playbackRate: Double = 1.0,
+    ): Boolean {
+        pendingStartMs = startMs
+        val text = remoteTextFor(src, duringLoad = true) as? CastRemoteText.Sideloaded
+        var textTrack: MediaTrack? = null
+        if (text != null) {
+            val trackUrl = CastSubtitleServer.urlFor(this, text.source, text.variant)
+            if (trackUrl == null) {
+                // Not started yet (an unavailable server never gets here): load once it is ready.
+                startSubtitleServer()
+                return false
+            }
+            textTrack = MediaTrack.Builder(CAST_SIDELOADED_TEXT_TRACK_ID, MediaTrack.TYPE_TEXT)
+                .setSubtype(MediaTrack.SUBTYPE_SUBTITLES)
+                .setName(text.name)
+                .setLanguage(text.languageTag)
+                .setContentId(trackUrl)
+                .setContentType(CAST_SUBTITLE_CONTENT_TYPE)
+                .build()
+        }
+
+        loadGeneration += 1
+        val generation = loadGeneration
+        loadedUrl = src.url
+        lastRemoteEnded = false
+        remotePlayedSinceLoad = false
+        loadedTextTrack = if (text != null && textTrack != null) {
+            CastLoadedTextTrack(CAST_SIDELOADED_TEXT_TRACK_ID, text.source.url, text.variant)
+        } else {
+            null
+        }
+        val requestBuilder = MediaLoadRequestData.Builder()
+            .setMediaInfo(buildMediaInfo(src, textTrack))
+            .setAutoplay(autoplay)
+            .setCurrentTime(startMs)
+        if (textTrack != null) requestBuilder.setActiveTrackIds(longArrayOf(CAST_SIDELOADED_TEXT_TRACK_ID))
+        val withText = textTrack != null
+        remote.load(requestBuilder.build()).setResultCallback { result ->
+            if (generation != loadGeneration || loadedUrl != src.url) return@setResultCallback
+            retryingWithoutSubtitles = false
+            when {
+                result.status.isSuccess -> {
+                    if (playbackRate != 1.0) remote.setPlaybackRate(playbackRate)
+                    scheduleSubtitleSync(0L)
+                }
+                withText && subtitlesRejectedForUrl != src.url -> onSubtitleLoadRejected(remote, src)
+                else -> onRemoteFailure()
+            }
+        }
+        return true
+    }
+
+    private fun buildMediaInfo(src: PlayerCastSource, textTrack: MediaTrack?): MediaInfo {
         val metadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MOVIE)
         nowPlaying?.let { info ->
             metadata.putString(MediaMetadata.KEY_TITLE, info.title)
@@ -398,28 +814,33 @@ internal class PlayerCastBridge(private val hostContext: Context) {
             info.artworkUrl?.takeIf { it.startsWith("http", ignoreCase = true) }
                 ?.let { metadata.addImage(WebImage(Uri.parse(it))) }
         }
-        val mimeType = playbackMediaItemFromUrl(
-            url = src.url,
-            responseHeaders = src.responseHeaders,
-            streamType = src.streamType,
-        ).localConfiguration?.mimeType ?: "video/mp4"
-        return MediaInfo.Builder(src.url)
+        val builder = MediaInfo.Builder(src.url)
             .setContentUrl(src.url)
             .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
-            .setContentType(mimeType)
+            .setContentType(src.castContentType())
             .setMetadata(metadata)
-            .build()
+        if (textTrack != null) builder.setMediaTracks(listOf(textTrack))
+        subtitleStyle?.let { style -> builder.setTextTrackStyle(style.toCastTextTrackStyle()) }
+        return builder.build()
     }
 
     private fun onRemoteStatus() {
         val remote = client ?: return
         val status = remote.mediaStatus
         val matches = loadedUrl != null && status?.mediaInfo?.contentId == loadedUrl
+        if (matches && status?.playerState == MediaStatus.PLAYER_STATE_PLAYING) remotePlayedSinceLoad = true
         if (matches && status != null &&
             status.playerState == MediaStatus.PLAYER_STATE_IDLE &&
             status.idleReason == MediaStatus.IDLE_REASON_ERROR
         ) {
-            onRemoteFailure()
+            // The load that replaced the failed one reports for itself.
+            if (retryingWithoutSubtitles) return
+            val src = source
+            if (src != null && loadedTextTrack != null && !remotePlayedSinceLoad && subtitlesRejectedForUrl != src.url) {
+                onSubtitleLoadRejected(remote, src)
+            } else {
+                onRemoteFailure()
+            }
             return
         }
         if (isCasting) emitRemote()
@@ -435,6 +856,7 @@ internal class PlayerCastBridge(private val hostContext: Context) {
             latestLocal.copy(
                 castAvailable = castContext != null && (castState != CastState.NO_DEVICES_AVAILABLE || hasCastRoutes()),
                 castDeviceName = deviceName,
+                isCastingMedia = false,
             ),
         )
     }
@@ -469,12 +891,13 @@ internal class PlayerCastBridge(private val hostContext: Context) {
                 playbackSpeed = status?.playbackRate?.toFloat() ?: 1f,
                 castAvailable = true,
                 castDeviceName = deviceName,
+                isCastingMedia = true,
             ),
         )
     }
 
-    private fun showMessage(resource: StringResource) {
-        val text = runBlocking { getString(resource) }
+    private fun showMessage(resource: StringResource, vararg formatArgs: Any) {
+        val text = runBlocking { getString(resource, *formatArgs) }
         Toast.makeText(appContext, text, Toast.LENGTH_LONG).show()
     }
 
@@ -488,6 +911,19 @@ internal class PlayerCastBridge(private val hostContext: Context) {
             else -> true
         }
     }
+
+    private fun PlayerCastSource.castContentType(): String =
+        playbackMediaItemFromUrl(
+            url = url,
+            responseHeaders = responseHeaders,
+            streamType = streamType,
+        ).localConfiguration?.mimeType ?: "video/mp4"
+
+    private fun PlayerCastSource.isAdaptive(): Boolean =
+        when (castContentType()) {
+            MimeTypes.APPLICATION_M3U8, MimeTypes.APPLICATION_MPD, MimeTypes.APPLICATION_SS -> true
+            else -> false
+        }
 
     private companion object {
         val stopHandler = Handler(Looper.getMainLooper())
@@ -510,6 +946,29 @@ internal class PlayerCastBridge(private val hostContext: Context) {
             stopHandler.postDelayed(stop, CAST_STOP_DELAY_MS)
         }
     }
+}
+
+private fun StreamSubtitle.looksForced(): Boolean =
+    listOfNotNull(url, name).any { it.contains("forced", ignoreCase = true) }
+
+/** A BCP-47 tag for the receiver's track; it requires one for subtitles. */
+private fun castLanguageTag(language: String?): String {
+    val normalized = language?.let(SubtitleLanguageMatching::normalizeLanguageCode).orEmpty()
+    return normalized.takeIf { castLanguageTagPattern.matches(it) } ?: "und"
+}
+
+/** The player's subtitle look on the TV: size relative to the default, colors, outline and weight. */
+private fun SubtitleStyleState.toCastTextTrackStyle(): TextTrackStyle {
+    val style = TextTrackStyle()
+    style.setFontScale((fontSizeSp / CAST_DEFAULT_SUBTITLE_FONT_SP).coerceIn(0.5f, 2.5f))
+    style.setForegroundColor(textColor.toArgb())
+    style.setBackgroundColor(backgroundColor.toArgb())
+    style.setEdgeType(if (outlineEnabled) TextTrackStyle.EDGE_TYPE_OUTLINE else TextTrackStyle.EDGE_TYPE_NONE)
+    style.setEdgeColor(outlineColor.toArgb())
+    style.setWindowType(TextTrackStyle.WINDOW_TYPE_NONE)
+    style.setFontGenericFamily(TextTrackStyle.FONT_FAMILY_SANS_SERIF)
+    style.setFontStyle(if (bold) TextTrackStyle.FONT_STYLE_BOLD else TextTrackStyle.FONT_STYLE_NORMAL)
+    return style
 }
 
 private open class PlayerCastAwareController(
@@ -554,6 +1013,39 @@ private open class PlayerCastAwareController(
 
     override fun showCastDialog() {
         bridge.showDialog()
+    }
+
+    // Subtitle changes go to the Cast device and to the local player, which picks up from there
+    // when casting stops. The bridge reads the picked track before the local player reloads.
+
+    override fun selectSubtitleTrack(index: Int) {
+        bridge.onBuiltInSubtitleSelected(index)
+        base.selectSubtitleTrack(index)
+    }
+
+    override fun setSubtitleUri(url: String) {
+        bridge.onExternalSubtitleSelected(url)
+        base.setSubtitleUri(url)
+    }
+
+    override fun clearExternalSubtitle() {
+        bridge.onSubtitleCleared()
+        base.clearExternalSubtitle()
+    }
+
+    override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
+        bridge.onBuiltInSubtitleSelected(trackIndex)
+        base.clearExternalSubtitleAndSelect(trackIndex)
+    }
+
+    override fun setSubtitleDelayMs(delayMs: Int) {
+        bridge.onSubtitleDelay(delayMs)
+        base.setSubtitleDelayMs(delayMs)
+    }
+
+    override fun applySubtitleStyle(style: SubtitleStyleState) {
+        bridge.onSubtitleStyle(style)
+        base.applySubtitleStyle(style)
     }
 }
 
@@ -606,6 +1098,35 @@ private tailrec fun Context.findHostActivity(): Activity? =
 
 private class AutoSyncCastAwareController(
     base: PlayerEngineController,
-    bridge: PlayerCastBridge,
-    autoSync: AutoSyncPlayerController,
-) : PlayerCastAwareController(base, bridge), AutoSyncPlayerController by autoSync
+    private val castBridge: PlayerCastBridge,
+    private val autoSync: AutoSyncPlayerController,
+) : PlayerCastAwareController(base, castBridge), AutoSyncPlayerController by autoSync {
+
+    // AutoSync attaches subtitles through its own entry points: the Cast device follows them too.
+
+    override fun setSubtitleUriWithAutoSync(url: String) {
+        castBridge.onExternalSubtitleSelected(url)
+        autoSync.setSubtitleUriWithAutoSync(url)
+    }
+
+    override fun setSubtitleUriWithSelectedAutoSync(url: String) {
+        castBridge.onExternalSubtitleSelected(url)
+        autoSync.setSubtitleUriWithSelectedAutoSync(url)
+    }
+
+    override fun setSubtitleUriWithRestoredAutoSync(url: String) {
+        castBridge.onExternalSubtitleSelected(url)
+        autoSync.setSubtitleUriWithRestoredAutoSync(url)
+    }
+
+    override fun setAutoSyncAppliedListener(listener: ((subtitleUrl: String, delayMs: Int) -> Unit)?) {
+        autoSync.setAutoSyncAppliedListener(
+            listener?.let { downstream ->
+                { subtitleUrl: String, delayMs: Int ->
+                    castBridge.onAutoSyncApplied(subtitleUrl)
+                    downstream(subtitleUrl, delayMs)
+                }
+            },
+        )
+    }
+}
