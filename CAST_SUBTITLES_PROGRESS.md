@@ -84,6 +84,9 @@ installed by URL.
 - Open issue: with Torrentio and OpenSubtitles installed, a movie showed only one "Embedded" stream
   and no subtitles. Torrentio/OpenSubtitles returned nothing. Unconfirmed causes: the phone's VPN
   (Torrentio blocks many VPN IPs) or an add-on install problem. Casting with subtitles not yet tested.
+  VPN off did not help. Next hypothesis: the fork build also lacks `TMDB_API_KEY` (empty, no default), which may
+  break the movie-to-IMDb-id lookup the add-ons need. Workaround being tried: a personal TMDB key in the app's
+  TMDB settings ("Personal API key", see `TmdbSettingsRepository.effectiveApiKey`).
 
 ## Next steps
 
