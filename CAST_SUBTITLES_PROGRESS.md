@@ -96,6 +96,8 @@ installed by URL.
 - **Confirmed on device (with Cinemeta installed, movie opened via Search):** OpenSubtitles lists all
   languages, and subtitles show on the TV while casting, including the same-language stand-in for built-in picks.
 
+- **Latest build confirmed working by the user**, including the built-in stand-in / install-add-on notices.
+
 ## Next steps
 
 1. Run "PR Full Debug Build" on `claude/lucid-darwin-kl3mzw`, fix compile errors if any, install the APK, and test:
