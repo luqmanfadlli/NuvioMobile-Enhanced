@@ -76,6 +76,15 @@ Account login needs `NUVIO_SUPABASE_URL` and `NUVIO_SUPABASE_ANON_KEY` (no defau
 builds and casting works, but signing in to a Nuvio account does not; add-ons can still be
 installed by URL.
 
+## Test status (from the user's phone)
+
+- **"PR Full Debug Build" on this branch passed (green)**: everything compiles. APK installed on the phone.
+- Account sign-in fails in the fork build ("Link sign-in failed"), as expected without the Supabase secret.
+  The user tests with "Continue Without Account" and add-ons installed by URL.
+- Open issue: with Torrentio and OpenSubtitles installed, a movie showed only one "Embedded" stream
+  and no subtitles. Torrentio/OpenSubtitles returned nothing. Unconfirmed causes: the phone's VPN
+  (Torrentio blocks many VPN IPs) or an add-on install problem. Casting with subtitles not yet tested.
+
 ## Next steps
 
 1. Run "PR Full Debug Build" on `claude/lucid-darwin-kl3mzw`, fix compile errors if any, install the APK, and test:
