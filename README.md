@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://wsrv.nl/?url=raw.githubusercontent.com/peacefulnessisme/Nuvio-Eren/enhanced/composeApp/src/commonMain/composeResources/drawable/app_icon_original.png&mask=rounded&mtrim=4" alt="Nuvio Eren" width="128" height="128" />
+<img src="https://nuvio.tv/assets/nuvio-app-logo-wordmark.webp" alt="Nuvio" width="320" />
 
 # Nuvio Eren
 
