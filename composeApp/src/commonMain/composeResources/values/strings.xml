@@ -3031,6 +3031,11 @@
     <string name="player_cast_casting_to">Casting to %1$s</string>
     <string name="player_cast_stream_unsupported">This stream can't be cast, so it keeps playing on this device.</string>
     <string name="player_cast_playback_failed">The Cast device couldn't play this stream. Playback continues on this device.</string>
+    <string name="player_cast_subtitle_builtin_fallback">Built-in subtitles can't be sent to the Cast device, so “%1$s” is shown on your TV instead.</string>
+    <string name="player_cast_subtitle_builtin_unavailable">Built-in subtitles can't be sent to the Cast device. Choose an add-on subtitle to show one on your TV.</string>
+    <string name="player_cast_subtitle_load_failed">Couldn't load these subtitles for the Cast device.</string>
+    <string name="player_cast_subtitle_unavailable">Subtitles can't be sent to the Cast device on this network.</string>
+    <string name="player_cast_subtitle_rejected">The Cast device couldn't show subtitles for this stream. Playback continues on your TV without them.</string>
     <string name="profile_biometric_unlock">Biometric unlock</string>
     <string name="profile_biometric_enabled_description">Fingerprint or face unlock is on for your primary profile. Your PIN is still available as a fallback.</string>
     <string name="profile_biometric_disabled_description">Use your fingerprint or face recognition to unlock your primary profile instead of entering your PIN.</string>

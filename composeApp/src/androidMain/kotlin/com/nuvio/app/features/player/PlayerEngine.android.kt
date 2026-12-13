@@ -198,6 +198,7 @@ actual fun PlatformPlayerSurface(
                     responseHeaders = sanitizePlaybackResponseHeaders(sourceResponseHeaders),
                     streamType = streamType,
                     initialPositionMs = initialPositionMs,
+                    subtitles = externalSubtitles,
                 ),
                 snapshotSink = onSnapshot,
                 controllerSink = onControllerReady,

@@ -325,6 +325,8 @@ data class PlayerPlaybackSnapshot(
     val chapters: List<PlayerChapter> = emptyList(),
     val castAvailable: Boolean = false,
     val castDeviceName: String? = null,
+    /** This media is playing on a Cast device; the local player is paused. */
+    val isCastingMedia: Boolean = false,
     val animeEnhancement: AnimeEnhancementStatus? = null,
     val discTitles: List<PlayerDiscTitle> = emptyList(),
     val activeDiscTitleIndex: Int = -1,

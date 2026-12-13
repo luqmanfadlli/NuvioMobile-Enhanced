@@ -1,5 +1,6 @@
 package com.nuvio.app.features.autosync
 
+import com.nuvio.app.features.player.CastSubtitleRetimes
 import com.nuvio.app.features.player.PlayerEngineController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -118,6 +119,7 @@ internal class AutoSyncMpvCoordinator(
         cancel()
         val token = operationToken
         AutoSyncSyncedSubtitle.clear()
+        CastSubtitleRetimes.clear()
         base.setSubtitleUri(url)
         AutoSyncPreferencesRepository.ensureLoaded()
         if (decideAutoSyncStart(AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value) ==
@@ -186,6 +188,7 @@ internal class AutoSyncMpvCoordinator(
                         return@launch
                     }
                     replaceExternalSubtitle(url, path)
+                    CastSubtitleRetimes.record(chosenUrl, resolved.timeline)
                 }
                 base.setSubtitleDelayMs(0)
                 appliedListener?.invoke(chosenUrl, 0)
@@ -268,6 +271,7 @@ internal open class AutoSyncMpvEngineController(
     override fun setSubtitleUri(url: String) {
         coordinator.cancel()
         AutoSyncSyncedSubtitle.clear()
+        CastSubtitleRetimes.clear()
         base.setSubtitleUri(url)
     }
 
@@ -283,18 +287,21 @@ internal open class AutoSyncMpvEngineController(
     override fun selectSubtitleTrack(index: Int) {
         coordinator.cancel()
         AutoSyncSyncedSubtitle.clear()
+        CastSubtitleRetimes.clear()
         base.selectSubtitleTrack(index)
     }
 
     override fun clearExternalSubtitle() {
         coordinator.cancel()
         AutoSyncSyncedSubtitle.clear()
+        CastSubtitleRetimes.clear()
         base.clearExternalSubtitle()
     }
 
     override fun clearExternalSubtitleAndSelect(trackIndex: Int) {
         coordinator.cancel()
         AutoSyncSyncedSubtitle.clear()
+        CastSubtitleRetimes.clear()
         base.clearExternalSubtitleAndSelect(trackIndex)
     }
 
