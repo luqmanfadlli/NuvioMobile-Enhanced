@@ -472,8 +472,9 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         // HLS and DASH subtitle renditions are the receiver's own tracks too.
         receiverTextTrackFor(src, track)?.let { return CastRemoteText.InBand(it) }
         // Subtitles inside an MKV or MP4 file never reach the receiver; a file in the same language stands in.
+        // A same-language stand-in is shown quietly; only having nothing to show is worth a notice.
         val fallback = builtInFallback(src, track)
-        noticeBuiltInSubtitle(src, choice, fallback?.name)
+        if (fallback == null) noticeBuiltInSubtitleUnavailable(src, choice)
         return fallback ?: CastRemoteText.None
     }
 
@@ -535,15 +536,11 @@ internal class PlayerCastBridge(private val hostContext: Context) {
         return sideloadedText(src, url)
     }
 
-    private fun noticeBuiltInSubtitle(src: PlayerCastSource, choice: CastSubtitleChoice.BuiltIn, fallbackName: String?) {
-        val key = "${src.url}|${choice.index}|${fallbackName.orEmpty()}"
+    private fun noticeBuiltInSubtitleUnavailable(src: PlayerCastSource, choice: CastSubtitleChoice.BuiltIn) {
+        val key = "${src.url}|${choice.index}"
         if (builtInNoticeKey == key) return
         builtInNoticeKey = key
-        if (fallbackName != null) {
-            showMessage(Res.string.player_cast_subtitle_builtin_fallback, fallbackName)
-        } else {
-            showMessage(Res.string.player_cast_subtitle_builtin_unavailable)
-        }
+        showMessage(Res.string.player_cast_subtitle_builtin_unavailable)
     }
 
     private fun localSubtitleTrack(index: Int): SubtitleTrack? =

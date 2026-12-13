@@ -38,7 +38,7 @@ All files are in `composeApp/src/`.
 | `androidMain/.../player/PlayerSidecarSubtitles.kt` | `applyRtlFix` parameter (default true, unchanged for existing callers) |
 | `commonMain/.../player/PlayerModels.kt` | `PlayerPlaybackSnapshot.isCastingMedia` |
 | `commonMain/.../player/PlayerScreenRuntimeAutoSubtitles.kt` | Auto-show-on-rewind skipped while casting |
-| `commonMain/composeResources/values/strings.xml` | 5 new `player_cast_subtitle_*` toasts (English) |
+| `commonMain/composeResources/values/strings.xml` | 4 new `player_cast_subtitle_*` toasts (English) |
 | `androidHostTest/.../player/CastSubtitle*Test.kt` | Tests for VTT building, variants, HTTP server, cue conversion |
 
 Behavior:
@@ -48,7 +48,7 @@ Behavior:
 - Style (size, colors, outline, bold) is sent as the Cast `TextTrackStyle`.
 - HLS/DASH subtitle renditions are matched to the receiver's own tracks.
 - Subtitles **embedded in MKV/MP4** (e.g. Remux releases) cannot reach the Default
-  Media Receiver. A same-language stream or add-on subtitle is used instead, with a toast.
+  Media Receiver. A same-language stream or add-on subtitle is used instead, silently (toast only when none exists; user asked to remove the stand-in toast).
 - If the receiver fails media that carries a subtitle, it is reloaded without one.
 - The phone and the Chromecast must be on the same network.
 
@@ -92,6 +92,9 @@ installed by URL.
   shows the toast `player_cast_subtitle_builtin_unavailable` on the phone, so the bridge code runs on device.
   **OpenSubtitles results do not appear in the subtitle list** (only Built-in tracks: English x2 incl. Forced,
   Spanish LatAm, French). Not yet known whether the add-on is installed correctly or its request fails.
+
+- **Confirmed on device (with Cinemeta installed, movie opened via Search):** OpenSubtitles lists all
+  languages, and subtitles show on the TV while casting, including the same-language stand-in for built-in picks.
 
 ## Next steps
 
