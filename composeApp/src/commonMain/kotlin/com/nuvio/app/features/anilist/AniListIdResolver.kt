@@ -133,9 +133,41 @@ internal class AniListIdResolver(
         ids.mal?.let { mal -> animeIdToAniList("mal", mal, snapshot)?.let { return AniListTarget(it, nativeEpisode) } }
         ids.kitsu?.let { kitsu -> animeIdToAniList("kitsu", kitsu, snapshot)?.let { return AniListTarget(it, nativeEpisode) } }
         ids.anidb?.let { anidb -> animeIdToAniList("anidb", anidb, snapshot)?.let { return AniListTarget(it, nativeEpisode) } }
-        val imdb = ids.imdb?.trim()?.takeIf { it.startsWith("tt", ignoreCase = true) } ?: return null
-        return resolveImdb(imdb, season, episodeNumber, isMovie, snapshot)
+        val imdb = ids.imdb?.trim()?.takeIf { it.startsWith("tt", ignoreCase = true) }
+        imdb?.let { resolveImdb(it, season, episodeNumber, isMovie, snapshot) }?.let { return it }
+        val title = reference.title?.trim()?.takeIf(String::isNotBlank) ?: return null
+        val mediaId = resolveTitle(title, reference.year, isMovie) ?: return null
+        return AniListTarget(mediaId, if (isMovie) 1 else nativeEpisode)
     }
+
+    private suspend fun resolveTitle(title: String, year: Int?, isMovie: Boolean): Long? {
+        val key = "title:${if (isMovie) "movie" else "show"}:${normalizeTitle(title)}:${year ?: ""}"
+        cacheLock.withLock {
+            if (animeIdCache.containsKey(key)) return animeIdCache[key]
+        }
+        val results = try {
+            api.searchMedia(null, title)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Throwable) {
+            return null
+        }
+        val wanted = normalizeTitle(title)
+        val resolved = results
+            .filter { media -> if (isMovie) media.isMovie else media.format?.uppercase() in SERIES_FORMATS }
+            .filter { media -> year == null || media.releaseYear()?.let { kotlin.math.abs(it - year) <= 1 } != false }
+            .firstOrNull { media ->
+                listOfNotNull(media.title?.romaji, media.title?.english, media.title?.native, media.title?.userPreferred)
+                    .plus(media.synonyms)
+                    .any { normalizeTitle(it) == wanted }
+            }
+            ?.id
+        cacheLock.withLock { animeIdCache[key] = resolved }
+        return resolved
+    }
+
+    private fun normalizeTitle(value: String): String =
+        value.lowercase().filter { it.isLetterOrDigit() }
 
     suspend fun mapping(media: AniListMedia, existing: AniListMapping?, wantSeason: Boolean): AniListMapping? {
         val nowMs = now()
@@ -309,7 +341,6 @@ internal class AniListIdResolver(
                 null
             }
             if (ids != null) {
-                if (ids.type != "anime") return null
                 val anilist = ids.anilist?.toLongOrNull()
                     ?: ids.mal?.toLongOrNull()?.let { animeIdToAniList("mal", it, snapshot) }
                 if (anilist != null) {
