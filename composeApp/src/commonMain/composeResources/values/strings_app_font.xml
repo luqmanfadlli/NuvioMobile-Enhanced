@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_appearance_custom_font">Custom font</string>
+    <string name="settings_appearance_custom_font_default">Default font</string>
+    <string name="settings_appearance_custom_font_add">Add font</string>
+    <string name="settings_appearance_custom_font_remove">Remove font</string>
+    <string name="settings_appearance_custom_font_hint">Choose a .ttf or .otf file, up to 10 MB. The font is used across the whole app and stays on this device.</string>
+    <string name="settings_appearance_custom_font_error">Could not add this font. Choose a valid .ttf or .otf file under 10 MB.</string>
+</resources>

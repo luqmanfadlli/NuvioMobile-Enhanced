@@ -34,7 +34,6 @@ import nuvio.composeapp.generated.resources.settings_appearance_custom_font_hint
 import nuvio.composeapp.generated.resources.settings_appearance_custom_font_remove
 import org.jetbrains.compose.resources.stringResource
 
-/** Appearance row: "Add font" picks a .ttf/.otf (max 10 MB); "Remove font" restores the original app font. */
 @Composable
 internal fun AppFontSettingsRow(isTablet: Boolean) {
     val scope = rememberCoroutineScope()
