@@ -31,9 +31,11 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.sqrt
@@ -150,6 +152,7 @@ internal fun StyledSubtitleText(
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val lineHeightEm = rememberSubtitleLineHeightEm(style.appearance.fontId)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val paddingX = with(density) { (8.dp * scale).toPx() }
         val paddingY = with(density) { (4.dp * scale).toPx() }
@@ -179,6 +182,8 @@ internal fun StyledSubtitleText(
             fontFamily = fontFamily,
             fontSize = (style.fontSizeSp * scale).sp,
             fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
+            lineHeight = lineHeightEm?.let { (style.fontSizeSp * scale * it).sp } ?: TextUnit.Unspecified,
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Proportional, LineHeightStyle.Trim.None),
             textAlign = when (horizontal) {
                 SubtitleHorizontalPosition.START -> TextAlign.Left
                 SubtitleHorizontalPosition.CENTER -> TextAlign.Center

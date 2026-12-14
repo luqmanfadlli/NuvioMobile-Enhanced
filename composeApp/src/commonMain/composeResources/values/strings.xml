@@ -539,6 +539,7 @@
     <string name="compose_settings_page_continue_watching">Continue Watching</string>
     <string name="compose_settings_page_debrid">Connected Services</string>
     <string name="compose_settings_page_homescreen">Home Layout</string>
+    <string name="compose_settings_page_catalogs">Catalogs</string>
     <string name="compose_settings_page_integrations">Integrations</string>
     <string name="compose_settings_page_licenses_attributions">Licenses &amp; Attribution</string>
     <string name="compose_settings_page_live_tv">Live TV</string>
@@ -605,7 +606,7 @@
     <string name="settings_advanced_debugging_no_filter_matches">No logs match the selected filters.</string>
     <string name="settings_advanced_debugging_showing_logs">Showing latest %1$d of %2$d filtered logs · %3$d/%4$d retained</string>
     <string name="settings_advanced_remember_last_profile">Remember Last Profile</string>
-    <string name="settings_advanced_remember_last_profile_description">Remember last selected profile at startup</string>
+    <string name="settings_advanced_remember_last_profile_description">Open the last selected profile at startup. A locked profile still asks for its PIN.</string>
     <string name="settings_advanced_sentry_reports">Sentry Crash Reports</string>
     <string name="settings_advanced_sentry_reports_subtitle">Send crash and ANR reports with safe context. On by default.</string>
     <string name="sentry_enable_dialog_title">Turn on crash reports?</string>
@@ -699,6 +700,7 @@
     <string name="downloads_status_downloading">Downloading • %1$s</string>
     <string name="downloads_status_failed">Failed</string>
     <string name="downloads_status_paused">Paused • %1$s</string>
+    <string name="downloads_torrent_waiting">Waiting for another download from this torrent</string>
     <string name="downloads_watched_count">%1$d watched</string>
     <plurals name="downloads_episodes">
         <item quantity="one">%1$d episode</item>
@@ -980,6 +982,7 @@
     <string name="settings_content_discovery_homescreen_description">Adjust home layout, content visibility, and poster behavior</string>
     <string name="settings_content_discovery_meta_screen_description">Settings for the detail and episode screens.</string>
     <string name="settings_content_discovery_collections_description">Create custom catalog groupings with folders shown on Home.</string>
+    <string name="settings_content_discovery_catalogs_description">Choose, rename, and reorder the catalogs and collections shown on Home.</string>
     <string name="settings_integrations_section_title">INTEGRATIONS</string>
     <string name="settings_integrations_tmdb_description">Metadata enrichment controls</string>
     <string name="settings_integrations_mdblist_description">External ratings providers</string>
@@ -1374,6 +1377,8 @@
     <string name="settings_playback_auto_show_subtitles_on_rewind_description">When subtitles are off, automatically turn them on while you rewind, then hide them again once playback catches back up to where you rewound from.</string>
     <string name="settings_playback_auto_show_subtitles_on_mute">Auto-Show Subtitles on Mute</string>
     <string name="settings_playback_auto_show_subtitles_on_mute_description">When subtitles are off, automatically turn them on while muted or with the volume at zero, then hide them again once you unmute.</string>
+    <string name="settings_playback_remember_brightness">Remember Brightness</string>
+    <string name="settings_playback_remember_brightness_description">When off, playback starts at your device’s current brightness.</string>
     <string name="settings_playback_invalid_regex_pattern">Invalid regex pattern</string>
     <string name="settings_playback_last_link_cache_duration">Last Link Cache Duration</string>
     <string name="settings_playback_map_dv7_to_hevc">DV7 - HEVC Fallback</string>
@@ -2011,6 +2016,9 @@
     <string name="profile_remove_pin_for">Remove PIN for %1$s</string>
     <string name="profile_remove_pin_lock">Remove PIN Lock</string>
     <string name="profile_saving">Saving...</string>
+    <string name="profile_create_failed">Couldn’t create the profile. Please try again.</string>
+    <string name="profile_create_limit_reached">All profile slots are in use. Remove a profile before creating another.</string>
+    <string name="profile_create_sign_in_required">Sign in to create a profile.</string>
     <string name="profile_security">Security</string>
     <string name="profile_security_pin_disabled">Add a PIN if you want this profile locked before switching into it.</string>
     <string name="profile_security_pin_enabled">This profile is protected with a PIN.</string>
@@ -2280,6 +2288,7 @@
     <string name="details_videos">Videos</string>
     <string name="details_episode_badge_file">FILE</string>
     <string name="downloads_enqueue_missing_url">No direct stream link available</string>
+    <string name="downloads_enqueue_p2p_disabled">Turn on P2P streaming in settings to download torrents</string>
     <string name="downloads_enqueue_replaced">Replaced previous download</string>
     <string name="downloads_enqueue_started">Download started</string>
     <string name="downloads_enqueue_queued">Download has been queued</string>

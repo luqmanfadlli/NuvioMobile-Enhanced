@@ -67,6 +67,8 @@ internal expect object PlayerSettingsStorage {
     fun saveAutoShowSubtitlesOnRewindEnabled(enabled: Boolean)
     fun loadAutoShowSubtitlesOnMuteEnabled(): Boolean?
     fun saveAutoShowSubtitlesOnMuteEnabled(enabled: Boolean)
+    fun loadRememberBrightness(): Boolean?
+    fun saveRememberBrightness(enabled: Boolean)
     fun loadExternalPlayerEnabled(): Boolean?
     fun saveExternalPlayerEnabled(enabled: Boolean)
     fun loadExternalPlayerForwardSubtitles(): Boolean?

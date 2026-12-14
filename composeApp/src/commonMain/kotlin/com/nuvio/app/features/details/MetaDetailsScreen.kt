@@ -186,6 +186,7 @@ import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watching.application.WatchingActions
 import com.nuvio.app.features.watching.application.WatchingState
+import com.nuvio.app.core.media.isEpisodicType
 import com.nuvio.app.core.ui.rememberArtworkDominantColor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -362,7 +363,7 @@ fun MetaDetailsScreen(
     val shouldShowComments = commentsEnabled &&
         traktAuthUiState.mode == TraktConnectionMode.CONNECTED &&
         displayedMeta != null &&
-        displayedMeta.type.lowercase().let { it == "movie" || it == "series" || it == "show" || it == "tv" }
+        (displayedMeta.type.equals("movie", ignoreCase = true) || displayedMeta.type.isEpisodicType(includeAnime = false))
 
     LaunchedEffect(displayedMeta?.id) {
         deferredMetaWorkAllowed = false
@@ -613,7 +614,7 @@ fun MetaDetailsScreen(
                     null
                 }
                 LaunchedEffect(meta.id, meta.type, watchProgressUiState.hasLoadedRemoteProgress) {
-                    if (meta.type.lowercase() in setOf("series", "show", "tv", "tvshow")) {
+                    if (meta.type.isEpisodicType()) {
                         WatchProgressRepository.refreshEpisodeProgress(meta.id)
                     }
                 }

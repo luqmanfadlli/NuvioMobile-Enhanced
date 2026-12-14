@@ -1,12 +1,12 @@
 package com.nuvio.app.features.streams
 
-actual class BadgePattern actual constructor(pattern: String) {
-    private val regex = Regex(pattern)
-
-    actual fun containsMatchIn(input: String): Boolean =
+internal actual fun compileBadgeRegex(pattern: String): BadgeRegex? {
+    val regex = kotlinBadgeRegex(pattern) ?: return null
+    return BadgeRegex { input ->
         try {
             regex.containsMatchIn(input)
         } catch (_: StackOverflowError) {
             false
         }
+    }
 }
