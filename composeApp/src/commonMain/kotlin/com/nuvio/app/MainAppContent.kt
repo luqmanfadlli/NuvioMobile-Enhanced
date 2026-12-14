@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -2305,6 +2306,9 @@ internal fun MainAppContent(
             }
 
             selectedContinueWatchingForActions?.let { item ->
+                val isPinned = continueWatchingPreferencesUiState.pinnedItems.any {
+                    continueWatchingItemKey(it) == continueWatchingItemKey(item)
+                }
                 selectedContinueWatchingZoomAnchor?.let { anchor ->
                     key(item.videoId, anchor) {
                         val showManualPlayOption = streamAutoPlayEnabled && canSelectContinueWatchingStreams(item)
@@ -2367,6 +2371,15 @@ internal fun MainAppContent(
                                 }
                                 add(
                                     PosterZoomOverlayAction(
+                                        icon = Icons.Default.PushPin,
+                                        label = stringResource(
+                                            if (isPinned) Res.string.cw_action_unpin else Res.string.cw_action_pin,
+                                        ),
+                                        onSelected = { ContinueWatchingPreferencesRepository.togglePinned(item) },
+                                    ),
+                                )
+                                add(
+                                    PosterZoomOverlayAction(
                                         icon = Icons.Default.DeleteOutline,
                                         label = stringResource(Res.string.cw_action_remove),
                                         isDestructive = true,
@@ -2409,6 +2422,10 @@ internal fun MainAppContent(
                 onMarkWatched = selectedContinueWatchingForActions
                     ?.takeIf { it.canMarkWatched() }
                     ?.let { item -> { onContinueWatchingMarkWatched(item) } },
+                isPinned = isPinned,
+                onTogglePin = {
+                    selectedContinueWatchingForActions?.let(ContinueWatchingPreferencesRepository::togglePinned)
+                },
                 onRemove = {
                     selectedContinueWatchingForActions?.let(onContinueWatchingRemove)
                 },
