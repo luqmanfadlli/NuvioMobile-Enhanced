@@ -67,6 +67,8 @@ internal expect object PlayerSettingsStorage {
     fun saveAutoShowSubtitlesOnRewindEnabled(enabled: Boolean)
     fun loadAutoShowSubtitlesOnMuteEnabled(): Boolean?
     fun saveAutoShowSubtitlesOnMuteEnabled(enabled: Boolean)
+    fun loadRememberBrightness(): Boolean?
+    fun saveRememberBrightness(enabled: Boolean)
     fun loadExternalPlayerEnabled(): Boolean?
     fun saveExternalPlayerEnabled(enabled: Boolean)
     fun loadExternalPlayerForwardSubtitles(): Boolean?
@@ -127,6 +129,8 @@ internal expect object PlayerSettingsStorage {
     fun saveAndroidLibmpvYuv420pEnabled(enabled: Boolean)
     fun saveAndroidAnimeUpscaleEnabled(enabled: Boolean)
     fun saveAndroidAnimeLineSharpenEnabled(enabled: Boolean)
+    fun loadAndroidAnimeSharpenMode(): Int?
+    fun saveAndroidAnimeSharpenMode(mode: Int)
     fun loadAnimePresetIndex(): Int?
     fun saveAnimePresetIndex(index: Int)
     fun loadAnimeAllMedia(): Boolean?

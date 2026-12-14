@@ -36,8 +36,12 @@ import platform.posix.rewind
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual object SubtitleFontStorage {
+    private val bundledBytes: ByteArray? by lazy {
+        NSBundle.mainBundle.pathForResource("NotoSans-Regular", "ttf")?.let(::readFontFile)
+    }
+
     private val bundledFamily: FontFamily by lazy {
-        NSBundle.mainBundle.pathForResource("NotoSans-Regular", "ttf")?.let(::readFontFile)?.let {
+        bundledBytes?.let {
             FontFamily(Font(identity = "subtitle-default", data = it))
         } ?: FontFamily.SansSerif
     }
@@ -47,7 +51,7 @@ internal actual object SubtitleFontStorage {
     private val directory get() = "${NSHomeDirectory()}/Library/Application Support/subtitle-fonts"
 
     private fun path(name: String): String {
-        require(name == "fonts.json" || name.matches(Regex("custom-[a-f0-9-]{36}")))
+        require(name == "fonts.json" || name == "app-font" || name == "app-font.json" || name.matches(Regex("custom-[a-f0-9-]{36}")))
         return "$directory/$name"
     }
 
@@ -77,10 +81,16 @@ internal actual object SubtitleFontStorage {
         }
         FontFamily(Font(identity = id, data = bytes))
     }
+
+    actual fun lineHeightEm(id: String): Float? = when (id) {
+        "serif", "mono", "sans" -> null
+        "default" -> bundledBytes?.let(::subtitleFontLineHeightEm)
+        else -> (read(id) ?: bundledBytes)?.let(::subtitleFontLineHeightEm)
+    }
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun readFontFile(path: String): ByteArray? {
+internal fun readFontFile(path: String): ByteArray? {
     val file = fopen(path, "rb") ?: return null
     return try {
         if (fseek(file, 0, SEEK_END) != 0) return null

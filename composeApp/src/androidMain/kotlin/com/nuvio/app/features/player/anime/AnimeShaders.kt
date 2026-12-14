@@ -7,6 +7,9 @@ import android.view.WindowManager
 import androidx.media3.common.Effect
 import androidx.media3.common.util.UnstableApi
 import com.nuvio.app.features.player.AnimeEnhancementStatus
+import com.nuvio.app.features.player.AnimeSharpenModeBalanced
+import com.nuvio.app.features.player.AnimeSharpenModePerformance
+import com.nuvio.app.features.player.PlayerSettingsRepository
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
@@ -23,8 +26,15 @@ internal object AnimeShaders {
     const val MINIMUM_UPSCALE_LONG_SIDE = 2560
     const val MINIMUM_UPSCALE_SHORT_SIDE = 1440
 
+    private fun sharpenChain(): List<String> =
+        when (PlayerSettingsRepository.uiState.value.androidAnimeSharpenMode) {
+            AnimeSharpenModePerformance -> emptyList()
+            AnimeSharpenModeBalanced -> listOf(RESTORE_SHADER)
+            else -> listOf(RESTORE_SHADER, DARKEN_SHADER, THIN_SHADER)
+        }
+
     fun shaderNames(upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): List<String> = buildList {
-        if (lineSharpenEnabled) addAll(listOf(RESTORE_SHADER, DARKEN_SHADER, THIN_SHADER))
+        if (lineSharpenEnabled) addAll(sharpenChain())
         if (upscaleEnabled) add(UPSCALE_SHADER)
         if (lineSharpenEnabled) add(FINAL_SHARPEN_SHADER)
     }
@@ -83,7 +93,9 @@ internal object AnimeShaders {
         outputHeight: Int,
     ): AnimeEnhancementStatus? {
         val upscaleEnabled = shaderPaths.any { it.endsWith("/$UPSCALE_SHADER") }
-        val lineSharpenEnabled = shaderPaths.any { it.endsWith("/$RESTORE_SHADER") }
+        val lineSharpenEnabled = shaderPaths.any {
+            it.endsWith("/$RESTORE_SHADER") || it.endsWith("/$FINAL_SHARPEN_SHADER")
+        }
         if (!upscaleEnabled && !lineSharpenEnabled) return null
         if (videoWidth <= 0 || videoHeight <= 0 || outputWidth <= 0 || outputHeight <= 0) return null
         return runCatching {
@@ -103,7 +115,7 @@ internal object AnimeShaders {
 
     private fun orderedPasses(context: Context, upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): OrderedPasses {
         val restore = if (lineSharpenEnabled) {
-            parsedShader(context, RESTORE_SHADER) + parsedShader(context, DARKEN_SHADER) + parsedShader(context, THIN_SHADER)
+            sharpenChain().flatMap { name -> parsedShader(context, name) }
         } else {
             emptyList()
         }

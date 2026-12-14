@@ -3,6 +3,8 @@ package com.nuvio.app.features.downloads
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.core.sync.AppForegroundMonitor
 import com.nuvio.app.core.sync.AppVisibility
+import com.nuvio.app.features.p2p.P2pSettingsRepository
+import com.nuvio.app.features.p2p.buildP2pMagnetUri
 import com.nuvio.app.features.player.SubtitleRequestExtras
 import com.nuvio.app.features.player.addonSubtitleRequests
 import com.nuvio.app.features.streams.StreamItem
@@ -187,13 +189,33 @@ object DownloadsRepository {
     ): DownloadEnqueueResult {
         ensureLoaded()
 
-        val sourceUrl = stream.playableDirectUrl
+        val directUrl = stream.playableDirectUrl
             ?.trim()
             ?.takeIf { it.isNotBlank() }
+        val torrentSource = if (directUrl == null) {
+            val infoHash = stream.p2pInfoHash ?: return DownloadEnqueueResult.MissingUrl
+            if (!P2pSettingsRepository.isVisible) {
+                return DownloadEnqueueResult.UnsupportedFormat
+            }
+            P2pSettingsRepository.ensureLoaded()
+            if (!P2pSettingsRepository.uiState.value.p2pEnabled) {
+                return DownloadEnqueueResult.P2pDisabled
+            }
+            DownloadTorrentSource(
+                infoHash = infoHash,
+                fileIdx = stream.p2pFileIdx,
+                filename = stream.behaviorHints.filename,
+                trackers = stream.p2pTrackers,
+            )
+        } else {
+            null
+        }
+        val sourceUrl = directUrl
+            ?: torrentSource?.let { buildP2pMagnetUri(it.infoHash, it.trackers) }
             ?: return DownloadEnqueueResult.MissingUrl
 
         // A ClearKey file would be stored encrypted, with no keys to play it back.
-        if (!sourceUrl.isSupportedDownloadUrl() || stream.behaviorHints.clearKeys != null) {
+        if ((torrentSource == null && !sourceUrl.isSupportedDownloadUrl()) || stream.behaviorHints.clearKeys != null) {
             return DownloadEnqueueResult.UnsupportedFormat
         }
 
@@ -261,6 +283,7 @@ object DownloadsRepository {
             sourceUrl = sourceUrl,
             sourceHeaders = sanitizeRequestHeaders(stream.behaviorHints.proxyHeaders?.request),
             sourceResponseHeaders = sanitizeResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
+            torrentSource = torrentSource,
             subtitleRequests = addonSubtitleRequests(
                 type = contentType,
                 videoId = videoId,

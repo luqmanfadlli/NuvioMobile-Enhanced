@@ -136,7 +136,8 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
             null
         } else {
             rememberPlayerGestureController(
-                restoreBrightness = playerSettingsUiState.touchGesturesEnabled,
+                touchGesturesEnabled = playerSettingsUiState.touchGesturesEnabled,
+                rememberBrightness = playerSettingsUiState.rememberBrightness,
             )
         }
         runtime.playerSettingsUiState = playerSettingsUiState

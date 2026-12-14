@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_appearance_custom_font">Font kustom</string>
+    <string name="settings_appearance_custom_font_default">Font bawaan</string>
+    <string name="settings_appearance_custom_font_add">Tambah font</string>
+    <string name="settings_appearance_custom_font_remove">Hapus font</string>
+    <string name="settings_appearance_custom_font_hint">Pilih file .ttf atau .otf, maksimal 10 MB. Font dipakai di seluruh aplikasi dan hanya tersimpan di perangkat ini.</string>
+    <string name="settings_appearance_custom_font_error">Font ini tidak dapat ditambahkan. Pilih file .ttf atau .otf yang valid di bawah 10 MB.</string>
+</resources>

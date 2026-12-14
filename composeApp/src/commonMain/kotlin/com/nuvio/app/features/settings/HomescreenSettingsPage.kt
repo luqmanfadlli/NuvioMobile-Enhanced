@@ -109,25 +109,11 @@ internal fun LazyListScope.homescreenSettingsContent(
     heroTrailerStartUnmuted: Boolean,
     showCatalogType: Boolean,
     hideUnreleasedContent: Boolean,
-    followAddonsOrder: Boolean,
     items: List<HomeCatalogSettingsItem>,
-    isCatalogLoading: Boolean,
-    catalogErrorMessage: String?,
 ) {
     val selectedHeroSourceCount = items.count { it.heroSourceEnabled }
-    val enabledCatalogCount = items.count { it.enabled }
-    val visibleItems = items.filter { it.enabled }
-    val hiddenItems = items.filterNot { it.enabled }
     val showHeroTrailerPlaybackSetting = AppFeaturePolicy.heroTrailerPlaybackSupported &&
         AppFeaturePolicy.trailerPlaybackMode == TrailerPlaybackMode.IN_APP
-    item {
-        HomescreenSummaryCard(
-            isTablet = isTablet,
-            enabledCatalogCount = enabledCatalogCount,
-            totalCatalogCount = items.size,
-            selectedHeroSourceCount = selectedHeroSourceCount,
-        )
-    }
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_homescreen_section_hero),
@@ -224,6 +210,25 @@ internal fun LazyListScope.homescreenSettingsContent(
                 }
             }
         }
+    }
+}
+
+internal fun LazyListScope.catalogsSettingsContent(
+    isTablet: Boolean,
+    followAddonsOrder: Boolean,
+    items: List<HomeCatalogSettingsItem>,
+    isCatalogLoading: Boolean,
+    catalogErrorMessage: String?,
+) {
+    val visibleItems = items.filter { it.enabled }
+    val hiddenItems = items.filterNot { it.enabled }
+    item {
+        HomescreenSummaryCard(
+            isTablet = isTablet,
+            enabledCatalogCount = visibleItems.size,
+            totalCatalogCount = items.size,
+            selectedHeroSourceCount = items.count { it.heroSourceEnabled },
+        )
     }
     item {
         if (isCatalogLoading && items.isEmpty()) {
