@@ -1,5 +1,8 @@
 package com.nuvio.app.features.cloud
 
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
+
 internal data class CloudParsedTitle(
     val title: String,
     val year: Int?,
@@ -57,4 +60,18 @@ internal fun parseCloudTitle(rawName: String): CloudParsedTitle? {
         episode = episode,
         isSeries = season != null || episode != null,
     )
+}
+
+private const val ParseCacheLimit = 4096
+private val parseCacheLock = SynchronizedObject()
+private val parseCache = HashMap<String, Result<CloudParsedTitle?>>()
+
+internal fun parseCloudTitleCached(rawName: String): CloudParsedTitle? {
+    synchronized(parseCacheLock) { parseCache[rawName] }?.let { return it.getOrNull() }
+    val parsed = parseCloudTitle(rawName)
+    synchronized(parseCacheLock) {
+        if (parseCache.size >= ParseCacheLimit) parseCache.clear()
+        parseCache[rawName] = Result.success(parsed)
+    }
+    return parsed
 }

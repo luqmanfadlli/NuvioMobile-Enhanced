@@ -68,9 +68,6 @@ internal fun LazyListScope.cloudPosterGrid(
 ) {
     item(key = "cloud-poster-metadata") {
         LaunchedEffect(cloudItems) { CloudMetadataRepository.request(cloudItems) }
-        CloudFixMatch.entry?.let { entry ->
-            CloudFixMatchSheet(entry = entry, onDismiss = { CloudFixMatch.entry = null })
-        }
     }
     val rows = buildCloudPosterEntries(cloudItems, metas).chunked(columns.coerceAtLeast(1))
     items(rows, key = { row -> "cloud-poster-row-" + row.first().key }) { row ->

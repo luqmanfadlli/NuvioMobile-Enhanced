@@ -50,11 +50,11 @@ internal data class CloudTitleFile(
 internal fun CloudLibraryItem.cloudTitleFiles(): List<CloudTitleFile> {
     val files = playableFiles
     return files.map { file ->
-        val parsed = parseCloudTitle(file.name)
+        val parsed = parseCloudTitleCached(file.name)
             ?.let { fromFile ->
-                if (files.size > 1 && !fromFile.isSeries) parseCloudTitle(name) ?: fromFile else fromFile
+                if (files.size > 1 && !fromFile.isSeries) parseCloudTitleCached(name) ?: fromFile else fromFile
             }
-            ?: parseCloudTitle(name)
+            ?: parseCloudTitleCached(name)
         CloudTitleFile(item = this, file = file, parsed = parsed)
     }
 }
@@ -63,6 +63,8 @@ object CloudMetadataRepository {
     private const val CachePath = "cloud_library/title_metadata.json"
     private const val RetryNotFoundMs = 3L * 24 * 60 * 60 * 1000
     private const val MaxSearchResults = 12
+    private const val FlushBatchSize = 24
+    private const val FlushIntervalMs = 1500L
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), CloudTitleMeta.serializer())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -102,6 +104,8 @@ object CloudMetadataRepository {
         scope.launch {
             val pending = lock.withLock { wanted.filter { inFlight.add(it.lookupKey) } }
             try {
+                val batch = mutableMapOf<String, CloudTitleMeta>()
+                var lastFlushMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
                 pending.forEach { parsed ->
                     val meta = try {
                         lookup(parsed)
@@ -110,13 +114,25 @@ object CloudMetadataRepository {
                     } catch (_: Exception) {
                         null
                     } ?: CloudTitleMeta(checkedAtMs = kotlin.time.Clock.System.now().toEpochMilliseconds())
-                    _metas.update { it + (parsed.lookupKey to meta) }
+                    batch[parsed.lookupKey] = meta
+                    val nowMs = kotlin.time.Clock.System.now().toEpochMilliseconds()
+                    if (batch.size >= FlushBatchSize || nowMs - lastFlushMs >= FlushIntervalMs) {
+                        publish(batch)
+                        batch.clear()
+                        lastFlushMs = nowMs
+                    }
                 }
+                publish(batch)
                 persist()
             } finally {
                 lock.withLock { inFlight.removeAll(pending.map { it.lookupKey }.toSet()) }
             }
         }
+    }
+
+    private fun publish(batch: Map<String, CloudTitleMeta>) {
+        if (batch.isEmpty()) return
+        _metas.update { current -> current + batch.filterKeys { current[it]?.manual != true } }
     }
 
     suspend fun search(query: String, series: Boolean): List<CloudTitleMeta> {
@@ -150,15 +166,15 @@ object CloudMetadataRepository {
     suspend fun override(lookupKeys: Collection<String>, chosen: CloudTitleMeta?) {
         ensureLoaded()
         val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
-        val meta = if (chosen == null) {
-            CloudTitleMeta(checkedAtMs = now, manual = true)
-        } else {
-            val endpoint = if (chosen.type == "series") "tv" else "movie"
-            val imdb = runCatching { fetch<ExternalIds>("$endpoint/${chosen.tmdbId}/external_ids")?.imdbId }
-                .getOrNull()
-            chosen.copy(imdbId = imdb ?: chosen.imdbId, checkedAtMs = now, manual = true)
-        }
+        val meta = chosen?.copy(checkedAtMs = now, manual = true) ?: CloudTitleMeta(checkedAtMs = now, manual = true)
         _metas.update { current -> current + lookupKeys.associateWith { meta } }
+        persist()
+        if (chosen == null || chosen.imdbId != null) return
+        val endpoint = if (chosen.type == "series") "tv" else "movie"
+        val imdb = runCatching { fetch<ExternalIds>("$endpoint/${chosen.tmdbId}/external_ids")?.imdbId }.getOrNull() ?: return
+        _metas.update { current ->
+            current + lookupKeys.filter { current[it] == meta }.associateWith { meta.copy(imdbId = imdb) }
+        }
         persist()
     }
 
