@@ -426,14 +426,18 @@ private fun HomeContinueWatchingSectionContent(
         ) { entry ->
             val item = entry.item
             val isSelected = continueWatchingItemKey(item) in selectedItemKeys
-            val onClick = if (entry.exiting) {
-                null
-            } else if (selectionMode) {
-                { onToggleItemSelection?.invoke(item) }
-            } else {
-                onItemClick?.let { { it(item) } }
+            val onClick: (() -> Unit)? = when {
+                entry.exiting -> null
+                selectionMode -> onToggleItemSelection?.let { toggle ->
+                    { toggle(item); Unit }
+                }
+                else -> onItemClick?.let { click ->
+                    { click(item) }
+                }
             }
-            val onLongClick = if (entry.exiting || selectionMode) null else onItemLongPress?.let { { it(item) } }
+            val onLongClick: (() -> Unit)? =
+                if (entry.exiting || selectionMode) null
+                else onItemLongPress?.let { longClick -> { longClick(item) } }
             DisintegratingContainer(
                 disintegrating = entry.exiting,
                 onDisintegrated = { disintegration.onDisintegrated(entry.key) },
