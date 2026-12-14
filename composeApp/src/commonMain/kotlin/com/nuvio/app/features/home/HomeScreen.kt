@@ -93,6 +93,7 @@ import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.nuvio.app.features.watchprogress.buildContinueWatchingEpisodeSubtitle
 import com.nuvio.app.features.watchprogress.continueWatchingEntries
+import com.nuvio.app.features.watchprogress.continueWatchingItemKey
 import com.nuvio.app.features.watchprogress.toContinueWatchingItem
 import com.nuvio.app.features.watchprogress.toUpNextContinueWatchingItem
 import com.nuvio.app.core.ui.DisintegrationRequest
@@ -645,6 +646,54 @@ fun HomeScreen(
             unpinnedUpcomingItems.filterNot { continueWatchingItemKey(it) in pinnedContinueWatchingKeys }
     }
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
+    var continueWatchingSelectionMode by remember(activeProfileId) { mutableStateOf(false) }
+    var selectedContinueWatchingKeys by remember(activeProfileId) { mutableStateOf<Set<String>>(emptySet()) }
+
+    fun removeContinueWatchingItems(items: List<ContinueWatchingItem>) {
+        items
+            .filterNot { item -> continueWatchingItemKey(item) in pinnedContinueWatchingKeys }
+            .forEach { item ->
+                if (item.isNextUp) {
+                    ContinueWatchingPreferencesRepository.addDismissedNextUpKey(
+                        nextUpDismissKey(
+                            item.parentMetaId,
+                            item.nextUpSeedSeasonNumber,
+                            item.nextUpSeedEpisodeNumber,
+                        ),
+                    )
+                } else {
+                    WatchProgressRepository.clearProgress(
+                        videoId = item.videoId,
+                        parentMetaId = item.parentMetaId,
+                    )
+                }
+            }
+    }
+
+    val onToggleContinueWatchingSelection: (ContinueWatchingItem) -> Unit = { item ->
+        val key = continueWatchingItemKey(item)
+        selectedContinueWatchingKeys = if (key in selectedContinueWatchingKeys) {
+            selectedContinueWatchingKeys - key
+        } else {
+            selectedContinueWatchingKeys + key
+        }
+    }
+    val onClearContinueWatching = {
+        removeContinueWatchingItems(continueWatchingItems)
+        selectedContinueWatchingKeys = emptySet()
+    }
+    val onToggleContinueWatchingSelectionMode = {
+        continueWatchingSelectionMode = !continueWatchingSelectionMode
+        selectedContinueWatchingKeys = emptySet()
+    }
+    val onDeleteSelectedContinueWatching = {
+        val selectedItems = continueWatchingItems.filter { item ->
+            continueWatchingItemKey(item) in selectedContinueWatchingKeys
+        }
+        removeContinueWatchingItems(selectedItems)
+        selectedContinueWatchingKeys = emptySet()
+        continueWatchingSelectionMode = false
+    }
 
     ScreenActivityEffect(activeProfileId, continueWatchingItems.isNotEmpty(), hasUserScrolledContinueWatching) { active ->
         if (!active) return@ScreenActivityEffect
@@ -1151,7 +1200,13 @@ fun HomeScreen(
                             upcomingListState = upcomingListState,
                             onItemClick = onContinueWatchingClick,
                             onItemLongPress = onContinueWatchingLongPress,
-                        disintegrationRequest = continueWatchingDisintegrationRequest,
+                            selectionMode = continueWatchingSelectionMode,
+                            selectedItemKeys = selectedContinueWatchingKeys,
+                            onToggleItemSelection = onToggleContinueWatchingSelection,
+                            onClearAll = onClearContinueWatching,
+                            onToggleSelectionMode = onToggleContinueWatchingSelectionMode,
+                            onDeleteSelected = onDeleteSelectedContinueWatching,
+                            disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
                         items(3, contentType = { HOME_SKELETON_ROW_CONTENT_TYPE }) {
                             HomeSkeletonRow(
@@ -1172,7 +1227,13 @@ fun HomeScreen(
                             upcomingListState = upcomingListState,
                             onItemClick = onContinueWatchingClick,
                             onItemLongPress = onContinueWatchingLongPress,
-                        disintegrationRequest = continueWatchingDisintegrationRequest,
+                            selectionMode = continueWatchingSelectionMode,
+                            selectedItemKeys = selectedContinueWatchingKeys,
+                            onToggleItemSelection = onToggleContinueWatchingSelection,
+                            onClearAll = onClearContinueWatching,
+                            onToggleSelectionMode = onToggleContinueWatchingSelectionMode,
+                            onDeleteSelected = onDeleteSelectedContinueWatching,
+                            disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
                         item {
                             when {
@@ -1263,7 +1324,13 @@ fun HomeScreen(
                             upcomingListState = upcomingListState,
                             onItemClick = onContinueWatchingClick,
                             onItemLongPress = onContinueWatchingLongPress,
-                        disintegrationRequest = continueWatchingDisintegrationRequest,
+                            selectionMode = continueWatchingSelectionMode,
+                            selectedItemKeys = selectedContinueWatchingKeys,
+                            onToggleItemSelection = onToggleContinueWatchingSelection,
+                            onClearAll = onClearContinueWatching,
+                            onToggleSelectionMode = onToggleContinueWatchingSelectionMode,
+                            onDeleteSelected = onDeleteSelectedContinueWatching,
+                            disintegrationRequest = continueWatchingDisintegrationRequest,
                         )
 
                         keyedEnabledHomeItems.forEach { keyedSettingsItem ->
@@ -1322,6 +1389,12 @@ private fun LazyListScope.homeContinueWatchingSections(
     upcomingListState: LazyListState,
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
+    selectionMode: Boolean = false,
+    selectedItemKeys: Set<String> = emptySet(),
+    onToggleItemSelection: ((ContinueWatchingItem) -> Unit)? = null,
+    onClearAll: (() -> Unit)? = null,
+    onToggleSelectionMode: (() -> Unit)? = null,
+    onDeleteSelected: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>?,
 ) {
     if (!preferences.isVisible) return
@@ -1340,6 +1413,12 @@ private fun LazyListScope.homeContinueWatchingSections(
                 listState = continueWatchingListState,
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
+                selectionMode = selectionMode,
+                selectedItemKeys = selectedItemKeys,
+                onToggleItemSelection = onToggleItemSelection,
+                onClearAll = onClearAll,
+                onToggleSelectionMode = onToggleSelectionMode,
+                onDeleteSelected = onDeleteSelected,
                 disintegrationRequest = disintegrationRequest,
             )
         }
