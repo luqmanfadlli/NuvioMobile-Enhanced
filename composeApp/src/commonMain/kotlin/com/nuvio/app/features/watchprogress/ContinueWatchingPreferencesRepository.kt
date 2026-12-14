@@ -28,6 +28,7 @@ private data class StoredContinueWatchingPreferences(
     val sortMode: ContinueWatchingSortMode = ContinueWatchingSortMode.DEFAULT,
     @SerialName("click_action")
     val clickAction: ContinueWatchingClickAction = ContinueWatchingClickAction.STREAM,
+    val pinnedItems: List<ContinueWatchingItem> = emptyList(),
 )
 
 object ContinueWatchingPreferencesRepository {
@@ -103,6 +104,7 @@ object ContinueWatchingPreferencesRepository {
                 showResumePromptOnLaunch = stored.showResumePromptOnLaunch,
                 sortMode = stored.sortMode,
                 clickAction = stored.clickAction,
+                pinnedItems = stored.pinnedItems,
             )
         } else {
             ContinueWatchingPreferencesUiState()
@@ -161,6 +163,19 @@ object ContinueWatchingPreferencesRepository {
         persist()
     }
 
+    fun togglePinned(item: ContinueWatchingItem) {
+        ensureLoaded()
+        val key = continueWatchingItemKey(item)
+        val current = _uiState.value.pinnedItems
+        val updated = if (current.any { continueWatchingItemKey(it) == key }) {
+            current.filterNot { continueWatchingItemKey(it) == key }
+        } else {
+            current + item
+        }
+        _uiState.value = _uiState.value.copy(pinnedItems = updated)
+        persist()
+    }
+
     fun setShowResumePromptOnLaunch(enabled: Boolean) {
         ensureLoaded()
         _uiState.value = _uiState.value.copy(showResumePromptOnLaunch = enabled)
@@ -214,6 +229,7 @@ object ContinueWatchingPreferencesRepository {
                     showResumePromptOnLaunch = _uiState.value.showResumePromptOnLaunch,
                     sortMode = _uiState.value.sortMode,
                     clickAction = _uiState.value.clickAction,
+                    pinnedItems = _uiState.value.pinnedItems,
                 ),
             ),
         )
