@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -35,6 +36,8 @@ import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.cw_action_go_to_details
 import nuvio.composeapp.generated.resources.cw_action_remove
+import nuvio.composeapp.generated.resources.cw_action_pin
+import nuvio.composeapp.generated.resources.cw_action_unpin
 import nuvio.composeapp.generated.resources.cw_action_start_from_beginning
 import nuvio.composeapp.generated.resources.hero_mark_watched
 import nuvio.composeapp.generated.resources.play_manually
@@ -51,6 +54,8 @@ fun NuvioContinueWatchingActionSheet(
     onStartFromBeginning: (() -> Unit)? = null,
     onPlayManually: (() -> Unit)? = null,
     onMarkWatched: (() -> Unit)? = null,
+    isPinned: Boolean = false,
+    onTogglePin: () -> Unit,
     onRemove: () -> Unit,
 ) {
     if (item == null) return
@@ -108,6 +113,11 @@ fun NuvioContinueWatchingActionSheet(
                     onClick = { dismissAfter(onMarkWatched) },
                 )
             }
+            NuvioBottomSheetActionRow(
+                icon = Icons.Default.PushPin,
+                title = stringResource(if (isPinned) Res.string.cw_action_unpin else Res.string.cw_action_pin),
+                onClick = { dismissAfter(onTogglePin) },
+            )
             NuvioBottomSheetActionRow(
                 icon = Icons.Default.DeleteOutline,
                 title = stringResource(Res.string.cw_action_remove),
