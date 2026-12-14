@@ -26,6 +26,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_quality
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_balanced
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_performance
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_desc
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_title
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.player_anime4k_badge_sharpen
 import nuvio.composeapp.generated.resources.player_anime4k_badge_upscale
@@ -136,28 +141,34 @@ internal fun AnimeEnhancementPanel(
                     checked = settings.androidAnimeLineSharpenEnabled,
                     onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Anime4K performance",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "Choose the balance between Anime4K image quality and playback performance.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 13.sp,
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        listOf("Performance mode", "Balanced mode", "Quality mode").forEachIndexed { index, label ->
-                            FilterChip(
-                                selected = settings.animePresetIndex == index,
-                                onClick = { PlayerSettingsRepository.setAnimePresetIndex(index) },
-                                label = { Text(label) },
-                            )
+                if (settings.androidAnimeLineSharpenEnabled) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(Res.string.player_anime_sharpen_mode_title),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = stringResource(Res.string.player_anime_sharpen_mode_desc),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf(
+                                AnimeSharpenModePerformance to Res.string.player_anime_sharpen_mode_performance,
+                                AnimeSharpenModeBalanced to Res.string.player_anime_sharpen_mode_balanced,
+                                AnimeSharpenModeQuality to Res.string.player_anime_sharpen_mode_quality,
+                            ).forEach { (mode, label) ->
+                                FilterChip(
+                                    selected = settings.androidAnimeSharpenMode == mode,
+                                    onClick = { PlayerSettingsRepository.setAndroidAnimeSharpenMode(mode) },
+                                    label = { Text(stringResource(label)) },
+                                )
+                            }
                         }
                     }
                 }

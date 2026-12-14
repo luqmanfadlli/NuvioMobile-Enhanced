@@ -127,6 +127,8 @@ internal expect object PlayerSettingsStorage {
     fun saveAndroidLibmpvYuv420pEnabled(enabled: Boolean)
     fun saveAndroidAnimeUpscaleEnabled(enabled: Boolean)
     fun saveAndroidAnimeLineSharpenEnabled(enabled: Boolean)
+    fun loadAndroidAnimeSharpenMode(): Int?
+    fun saveAndroidAnimeSharpenMode(mode: Int)
     fun loadAnimePresetIndex(): Int?
     fun saveAnimePresetIndex(index: Int)
     fun loadAnimeAllMedia(): Boolean?

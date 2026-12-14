@@ -766,7 +766,7 @@ private fun ExoPlayerSurface(
                     animeBuilt = animeVideoEffects.isNotEmpty(),
                     upscaleEnabled = animeUpscaleEnabled,
                     lineSharpenEnabled = animeLineSharpenEnabled,
-                    animePresetIndex = liveAnimeSettings.animePresetIndex,
+                    sharpenMode = liveAnimeSettings.androidAnimeSharpenMode,
                 )
             }
         } else {
@@ -790,7 +790,7 @@ private fun ExoPlayerSurface(
                         animeBuilt = animeVideoEffects.isNotEmpty(),
                         upscaleEnabled = animeUpscaleEnabled,
                         lineSharpenEnabled = animeLineSharpenEnabled,
-                        animePresetIndex = liveAnimeSettings.animePresetIndex,
+                        sharpenMode = liveAnimeSettings.androidAnimeSharpenMode,
                     )
                 }
         }
@@ -1015,19 +1015,19 @@ private fun ExoPlayerSurface(
         animeContent,
         liveSettings.androidAnimeUpscaleEnabled,
         liveSettings.androidAnimeLineSharpenEnabled,
-        liveSettings.animePresetIndex,
+        liveSettings.androidAnimeSharpenMode,
     ) {
         val upscale = animeContent && liveSettings.androidAnimeUpscaleEnabled
         val sharpen = animeContent && liveSettings.androidAnimeLineSharpenEnabled
         if (playerSettings.tunnelingEnabled) return@LaunchedEffect
-        if (exoVideoEffects.matches(upscale, sharpen, liveSettings.animePresetIndex)) return@LaunchedEffect
+        if (exoVideoEffects.matches(upscale, sharpen, liveSettings.androidAnimeSharpenMode)) return@LaunchedEffect
         if (!exoVideoEffects.pipelineConfigured && !upscale && !sharpen) {
             exoVideoEffects.update(
                 pipelineConfigured = false,
                 animeBuilt = false,
                 upscaleEnabled = false,
                 lineSharpenEnabled = false,
-                animePresetIndex = liveSettings.animePresetIndex,
+                sharpenMode = liveSettings.androidAnimeSharpenMode,
             )
             return@LaunchedEffect
         }
@@ -2321,7 +2321,7 @@ private fun LibmpvPlayerSurface(
         animeContent,
         liveAnimeSettings.androidAnimeUpscaleEnabled,
         liveAnimeSettings.androidAnimeLineSharpenEnabled,
-        liveAnimeSettings.animePresetIndex,
+        liveAnimeSettings.androidAnimeSharpenMode,
     ) {
         val view = playerViewRef ?: return@LaunchedEffect
         val paths = AnimeShaders.mpvShaderPaths(
@@ -4004,26 +4004,26 @@ private class ExoVideoEffectsHolder {
     @Volatile
     private var lineSharpenEnabled = false
     @Volatile
-    private var animePresetIndex = -1
+    private var sharpenMode = -1
 
     fun update(
         pipelineConfigured: Boolean,
         animeBuilt: Boolean,
         upscaleEnabled: Boolean,
         lineSharpenEnabled: Boolean,
-        animePresetIndex: Int,
+        sharpenMode: Int,
     ) {
         this.pipelineConfigured = pipelineConfigured
         this.animeBuilt = animeBuilt
         this.upscaleEnabled = upscaleEnabled
         this.lineSharpenEnabled = lineSharpenEnabled
-        this.animePresetIndex = animePresetIndex
+        this.sharpenMode = sharpenMode
     }
 
-    fun matches(upscaleEnabled: Boolean, lineSharpenEnabled: Boolean, animePresetIndex: Int): Boolean =
+    fun matches(upscaleEnabled: Boolean, lineSharpenEnabled: Boolean, sharpenMode: Int): Boolean =
         this.upscaleEnabled == upscaleEnabled &&
             this.lineSharpenEnabled == lineSharpenEnabled &&
-            this.animePresetIndex == animePresetIndex
+            this.sharpenMode == sharpenMode
 
     fun libassRenderMode(configuredMode: String): String =
         if (animeBuilt) "VIDEO_EFFECT" else configuredMode

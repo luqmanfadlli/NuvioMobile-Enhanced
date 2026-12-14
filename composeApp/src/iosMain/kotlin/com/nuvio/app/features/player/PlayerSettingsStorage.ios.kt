@@ -68,6 +68,7 @@ actual object PlayerSettingsStorage {
     private const val androidLibmpvYuv420pEnabledKey = "android_libmpv_yuv420p_enabled"
     private const val androidAnimeUpscaleEnabledKey = "android_anime_upscale_enabled"
     private const val androidAnimeLineSharpenEnabledKey = "android_anime_line_sharpen_enabled"
+    private const val androidAnimeSharpenModeKey = "android_anime_sharpen_mode"
     private const val animePresetIndexKey = "anime_preset_index"
     private const val animeAllMediaKey = "anime_all_media"
     private const val iosInterpolationAllMediaKey = "ios_interpolation_all_media"
@@ -860,6 +861,16 @@ actual object PlayerSettingsStorage {
 
     actual fun saveAndroidAnimeLineSharpenEnabled(enabled: Boolean) {
         NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(androidAnimeLineSharpenEnabledKey))
+    }
+
+    actual fun loadAndroidAnimeSharpenMode(): Int? {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(androidAnimeSharpenModeKey)
+        return if (defaults.objectForKey(key) != null) defaults.integerForKey(key).toInt() else null
+    }
+
+    actual fun saveAndroidAnimeSharpenMode(mode: Int) {
+        NSUserDefaults.standardUserDefaults.setInteger(mode.toLong(), forKey = ProfileScopedKey.of(androidAnimeSharpenModeKey))
     }
 
     actual fun saveAndroidExoChaptersEnabled(enabled: Boolean) {
