@@ -3310,4 +3310,6 @@
     <string name="notifications_test_preview_body">Preview episode release alert.</string>
     <string name="notifications_test_send_failed">Failed to send a test notification.</string>
     <string name="notifications_test_sent_for">Test notification sent for %1$s.</string>
+    <string name="cw_action_pin">Pin</string>
+    <string name="cw_action_unpin">Unpin</string>
 </resources>
