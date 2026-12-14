@@ -2422,7 +2422,11 @@ internal fun MainAppContent(
                 onMarkWatched = selectedContinueWatchingForActions
                     ?.takeIf { it.canMarkWatched() }
                     ?.let { item -> { onContinueWatchingMarkWatched(item) } },
-                isPinned = isPinned,
+                isPinned = selectedContinueWatchingForActions?.let { selected ->
+                    continueWatchingPreferencesUiState.pinnedItems.any {
+                        continueWatchingItemKey(it) == continueWatchingItemKey(selected)
+                    }
+                } == true,
                 onTogglePin = {
                     selectedContinueWatchingForActions?.let(ContinueWatchingPreferencesRepository::togglePinned)
                 },
