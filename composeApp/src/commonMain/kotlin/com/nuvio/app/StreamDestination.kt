@@ -1,5 +1,6 @@
 package com.nuvio.app
 
+import com.nuvio.app.features.cloud.CloudStreamSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -333,6 +334,7 @@ internal fun StreamDestination(
         if (reuseHandled) return@LaunchedEffect
         reuseHandled = true
         if (launch.manualSelection) return@LaunchedEffect
+        if (CloudStreamSource.isFocused(effectiveVideoId, launch.parentMetaId)) return@LaunchedEffect
         if (!playerSettings.streamReuseLastLinkEnabled) return@LaunchedEffect
         val cacheKey = StreamLinkCacheRepository.contentKey(
             type = launch.type,
@@ -575,7 +577,13 @@ internal fun StreamDestination(
         if (autoPlayHandled) return@LaunchedEffect
         if (streamsUiState.requestToken != expectedStreamsRequestToken) return@LaunchedEffect
         val selectedStream = streamsUiState.autoPlayStream ?: return@LaunchedEffect
-        val stream = if (selectedStream.needsUsenetPreparation) {
+        val stream = if (CloudStreamSource.isCloudStream(selectedStream) && selectedStream.directPlaybackUrl == null) {
+            CloudStreamSource.resolve(selectedStream) ?: run {
+                NuvioToastController.show(getString(Res.string.cloud_library_play_failed))
+                StreamsRepository.skipAutoPlayStream(selectedStream)
+                return@LaunchedEffect
+            }
+        } else if (selectedStream.needsUsenetPreparation) {
             StreamsRepository.setOverlayVisible(true, getString(Res.string.usenet_opening))
             runCatching { UsenetPlayback.prepare(selectedStream, launch.seasonNumber, launch.episodeNumber) }
                 .onFailure { if (it is CancellationException) throw it }
@@ -763,6 +771,30 @@ internal fun StreamDestination(
         forceInternal: Boolean,
         saveForReuse: Boolean = true,
     ) {
+        if (CloudStreamSource.isCloudStream(stream) && stream.directPlaybackUrl == null) {
+            if (preparingServerStream) return
+            streamRouteScope.launch {
+                preparingServerStream = true
+                val resolved = try {
+                    CloudStreamSource.resolve(stream)
+                } finally {
+                    preparingServerStream = false
+                }
+                if (resolved == null) {
+                    NuvioToastController.show(getString(Res.string.cloud_library_play_failed))
+                    return@launch
+                }
+                openSelectedStream(
+                    stream = resolved,
+                    resolvedResumePositionMs = resolvedResumePositionMs,
+                    resolvedResumeProgressFraction = resolvedResumeProgressFraction,
+                    forceExternal = forceExternal,
+                    forceInternal = forceInternal,
+                    saveForReuse = false,
+                )
+            }
+            return
+        }
         if (stream.needsUsenetPreparation) {
             if (preparingServerStream) return
             streamRouteScope.launch {

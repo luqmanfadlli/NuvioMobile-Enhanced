@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_stream_source">Cloud</string>
+    <string name="cloud_library_view_list">Show as list</string>
+    <string name="cloud_library_view_posters">Show as posters</string>
+    <string name="cloud_fix_match_title">Fix match</string>
+    <string name="cloud_fix_match_movie">Movie</string>
+    <string name="cloud_fix_match_series">Series</string>
+    <string name="cloud_fix_match_search">Search title</string>
+    <string name="cloud_fix_match_no_results">No titles found.</string>
+    <string name="cloud_fix_match_auto">Match automatically</string>
+    <string name="cloud_fix_match_unmatch">Remove match</string>
+</resources>
