@@ -614,23 +614,35 @@ fun HomeScreen(
             mode = continueWatchingPreferences.sortMode,
         )
     }
-    val continueWatchingItems = remember(
+    val resolvedPinnedContinueWatchingItems = remember(
         unpinnedContinueWatchingItems,
-        continueWatchingPreferences.pinnedItems,
-    ) {
-        (
-            continueWatchingPreferences.pinnedItems.filterNot { it.isNextUp }.asReversed() +
-                unpinnedContinueWatchingItems
-            ).distinctBy(::continueWatchingItemKey)
-    }
-    val upcomingItems = remember(
         unpinnedUpcomingItems,
         continueWatchingPreferences.pinnedItems,
     ) {
-        (
-            continueWatchingPreferences.pinnedItems.filter { it.isNextUp }.asReversed() +
-                unpinnedUpcomingItems
-            ).distinctBy(::continueWatchingItemKey)
+        val activeItemsByKey = (unpinnedContinueWatchingItems + unpinnedUpcomingItems)
+            .associateBy(::continueWatchingItemKey)
+        continueWatchingPreferences.pinnedItems.asReversed().map { pinnedItem ->
+            activeItemsByKey[continueWatchingItemKey(pinnedItem)] ?: pinnedItem
+        }
+    }
+    val pinnedContinueWatchingKeys = remember(resolvedPinnedContinueWatchingItems) {
+        resolvedPinnedContinueWatchingItems.mapTo(mutableSetOf(), ::continueWatchingItemKey)
+    }
+    val continueWatchingItems = remember(
+        unpinnedContinueWatchingItems,
+        resolvedPinnedContinueWatchingItems,
+        pinnedContinueWatchingKeys,
+    ) {
+        resolvedPinnedContinueWatchingItems.filterNot { it.isNextUp } +
+            unpinnedContinueWatchingItems.filterNot { continueWatchingItemKey(it) in pinnedContinueWatchingKeys }
+    }
+    val upcomingItems = remember(
+        unpinnedUpcomingItems,
+        resolvedPinnedContinueWatchingItems,
+        pinnedContinueWatchingKeys,
+    ) {
+        resolvedPinnedContinueWatchingItems.filter { it.isNextUp } +
+            unpinnedUpcomingItems.filterNot { continueWatchingItemKey(it) in pinnedContinueWatchingKeys }
     }
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
 
