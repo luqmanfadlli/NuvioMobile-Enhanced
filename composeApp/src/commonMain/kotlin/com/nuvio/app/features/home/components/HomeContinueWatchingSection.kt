@@ -7,6 +7,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -286,6 +288,12 @@ internal fun HomeContinueWatchingSection(
     listState: LazyListState = rememberLazyListState(),
     onItemClick: ((ContinueWatchingItem) -> Unit)? = null,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)? = null,
+    selectionMode: Boolean = false,
+    selectedItemKeys: Set<String> = emptySet(),
+    onToggleItemSelection: ((ContinueWatchingItem) -> Unit)? = null,
+    onClearAll: (() -> Unit)? = null,
+    onToggleSelectionMode: (() -> Unit)? = null,
+    onDeleteSelected: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
     if (items.isEmpty()) return
@@ -304,6 +312,12 @@ internal fun HomeContinueWatchingSection(
             listState = listState,
             onItemClick = onItemClick,
             onItemLongPress = onItemLongPress,
+            selectionMode = selectionMode,
+            selectedItemKeys = selectedItemKeys,
+            onToggleItemSelection = onToggleItemSelection,
+            onClearAll = onClearAll,
+            onToggleSelectionMode = onToggleSelectionMode,
+            onDeleteSelected = onDeleteSelected,
             disintegrationRequest = disintegrationRequest,
         )
     } else {
@@ -321,6 +335,12 @@ internal fun HomeContinueWatchingSection(
                 listState = listState,
                 onItemClick = onItemClick,
                 onItemLongPress = onItemLongPress,
+                selectionMode = selectionMode,
+                selectedItemKeys = selectedItemKeys,
+                onToggleItemSelection = onToggleItemSelection,
+                onClearAll = onClearAll,
+                onToggleSelectionMode = onToggleSelectionMode,
+                onDeleteSelected = onDeleteSelected,
                 disintegrationRequest = disintegrationRequest,
             )
         }
@@ -341,6 +361,12 @@ private fun HomeContinueWatchingSectionContent(
     listState: LazyListState,
     onItemClick: ((ContinueWatchingItem) -> Unit)?,
     onItemLongPress: ((ContinueWatchingItem) -> Unit)?,
+    selectionMode: Boolean,
+    selectedItemKeys: Set<String>,
+    onToggleItemSelection: ((ContinueWatchingItem) -> Unit)?,
+    onClearAll: (() -> Unit)?,
+    onToggleSelectionMode: (() -> Unit)?,
+    onDeleteSelected: (() -> Unit)?,
     disintegrationRequest: DisintegrationRequest<String>?,
 ) {
     key(dataSourceKey) {
@@ -361,15 +387,59 @@ private fun HomeContinueWatchingSectionContent(
             key = { entry -> entry.key },
             animatePlacement = true,
             state = listState,
+            headerActions = if (title == null && onClearAll != null && onToggleSelectionMode != null) {
+                {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = "Clear All",
+                                modifier = Modifier.clickable { onClearAll?.invoke() },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Text(
+                                text = if (selectionMode) "Done" else "Select",
+                                modifier = Modifier.clickable { onToggleSelectionMode?.invoke() },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        if (selectionMode && selectedItemKeys.isNotEmpty() && onDeleteSelected != null) {
+                            Text(
+                                text = "Delete Selected (${selectedItemKeys.size})",
+                                modifier = Modifier.clickable { onDeleteSelected.invoke() },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+            } else {
+                null
+            },
         ) { entry ->
             val item = entry.item
-            val onClick = if (entry.exiting) null else onItemClick?.let { { it(item) } }
-            val onLongClick = if (entry.exiting) null else onItemLongPress?.let { { it(item) } }
+            val isSelected = continueWatchingItemKey(item) in selectedItemKeys
+            val onClick = if (entry.exiting) {
+                null
+            } else if (selectionMode) {
+                { onToggleItemSelection?.invoke(item) }
+            } else {
+                onItemClick?.let { { it(item) } }
+            }
+            val onLongClick = if (entry.exiting || selectionMode) null else onItemLongPress?.let { { it(item) } }
             DisintegratingContainer(
                 disintegrating = entry.exiting,
                 onDisintegrated = { disintegration.onDisintegrated(entry.key) },
             ) {
-                when (style) {
+                Box(contentAlignment = Alignment.TopEnd) {
+                    when (style) {
                     ContinueWatchingSectionStyle.Card -> ContinueWatchingCard(
                         item = item,
                         useEpisodeThumbnails = useEpisodeThumbnails,
@@ -393,6 +463,26 @@ private fun HomeContinueWatchingSectionContent(
                         onClick = onClick,
                         onLongClick = onLongClick,
                     )
+                    }
+                    if (selectionMode) {
+                        Box(
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isSelected) MaterialTheme.colorScheme.primary
+                                    else Color.Black.copy(alpha = 0.72f),
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = if (isSelected) "✓" else "",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
                 }
             }
         }
