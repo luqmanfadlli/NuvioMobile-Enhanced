@@ -24,11 +24,12 @@ internal suspend fun transferTorrentDownload(
     return transferFromTorrentStream(item, source, partialBytes = partial::length) { streamUrl ->
         transferAndroidDownload(
             item = item.copy(sourceUrl = streamUrl, sourceHeaders = emptyMap()),
-            directory = directory,
+            sink = FileDownloadSink(partial),
             validator = null,
             client = torrentDownloadHttpClient,
             onHeaders = onHeaders,
             onProgress = onProgress,
         )
+        partial
     }
 }
