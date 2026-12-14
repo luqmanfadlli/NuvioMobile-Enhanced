@@ -605,7 +605,7 @@ fun HomeScreen(
     val shuffledContinueWatchingItems = remember(rawShuffledContinueWatchingItems, cwPosterPattern) {
         rawShuffledContinueWatchingItems.withCustomPosterUrls(cwPosterPattern)
     }
-    val (continueWatchingItems, upcomingItems) = remember(
+    val (unpinnedContinueWatchingItems, unpinnedUpcomingItems) = remember(
         shuffledContinueWatchingItems,
         continueWatchingPreferences.sortMode,
     ) {
@@ -613,6 +613,24 @@ fun HomeScreen(
             items = shuffledContinueWatchingItems,
             mode = continueWatchingPreferences.sortMode,
         )
+    }
+    val continueWatchingItems = remember(
+        unpinnedContinueWatchingItems,
+        continueWatchingPreferences.pinnedItems,
+    ) {
+        (
+            continueWatchingPreferences.pinnedItems.filterNot { it.isNextUp }.asReversed() +
+                unpinnedContinueWatchingItems
+            ).distinctBy(::continueWatchingItemKey)
+    }
+    val upcomingItems = remember(
+        unpinnedUpcomingItems,
+        continueWatchingPreferences.pinnedItems,
+    ) {
+        (
+            continueWatchingPreferences.pinnedItems.filter { it.isNextUp }.asReversed() +
+                unpinnedUpcomingItems
+            ).distinctBy(::continueWatchingItemKey)
     }
     val hasContinueWatchingRows = continueWatchingItems.isNotEmpty() || upcomingItems.isNotEmpty()
 
