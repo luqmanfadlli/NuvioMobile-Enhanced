@@ -61,6 +61,15 @@ internal class AniListApiClient(
     suspend fun mediaByMalId(scope: AniListAuthScope?, malId: Long): Pair<AniListMedia, AniListEntry?>? =
         decodeMediaWithEntry(execute(MEDIA_BY_MAL_QUERY, buildJsonObject { put("idMal", malId) }, scope, allowNotFound = true))
 
+    suspend fun searchMedia(scope: AniListAuthScope?, search: String): List<AniListMedia> {
+        if (search.isBlank()) return emptyList()
+        val data = execute(SEARCH_QUERY, buildJsonObject { put("search", search) }, scope, allowNotFound = true)
+        val media = ((data["Page"] as? JsonObject)?.get("media") as? JsonArray) ?: return emptyList()
+        return media.mapNotNull { element ->
+            runCatching { aniListJson.decodeFromJsonElement(AniListMedia.serializer(), element) }.getOrNull()
+        }
+    }
+
     suspend fun mediaPage(scope: AniListAuthScope?, ids: List<Long>): List<AniListMedia> {
         if (ids.isEmpty()) return emptyList()
         val data = execute(
@@ -226,6 +235,9 @@ internal class AniListApiClient(
 
         private val MEDIA_PAGE_QUERY = "query (\$ids: [Int]) { Page(perPage: 50) { media(id_in: \$ids, type: ANIME) " +
             "{ $MEDIA_FIELDS } } }"
+
+        private val SEARCH_QUERY = "query (\$search: String) { Page(perPage: 10) { media(search: \$search, type: ANIME, " +
+            "sort: SEARCH_MATCH) { $MEDIA_FIELDS synonyms } } }"
 
         private val SAVE_ENTRY_MUTATION = "mutation (\$mediaId: Int, \$status: MediaListStatus, \$progress: Int, " +
             "\$scoreRaw: Int) { SaveMediaListEntry(mediaId: \$mediaId, status: \$status, progress: \$progress, " +
