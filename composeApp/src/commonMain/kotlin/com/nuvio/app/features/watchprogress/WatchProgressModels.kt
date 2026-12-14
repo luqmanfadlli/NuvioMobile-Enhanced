@@ -206,6 +206,7 @@ data class WatchProgressPlaybackSession(
     val lastSourceUrl: String? = null,
 )
 
+@Serializable
 data class ContinueWatchingItem(
     val parentMetaId: String,
     val parentMetaType: String,
@@ -256,6 +257,7 @@ data class ContinueWatchingPreferencesUiState(
     val showResumePromptOnLaunch: Boolean = true,
     val sortMode: ContinueWatchingSortMode = ContinueWatchingSortMode.DEFAULT,
     val clickAction: ContinueWatchingClickAction = ContinueWatchingClickAction.STREAM,
+    val pinnedItems: List<ContinueWatchingItem> = emptyList(),
 )
 
 internal fun nextUpDismissKey(
