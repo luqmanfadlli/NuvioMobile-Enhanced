@@ -1531,7 +1531,10 @@ internal fun MainAppContent(
         }
 
         val onContinueWatchingRemove: (ContinueWatchingItem) -> Unit = { item ->
-            continueWatchingDisintegrationRequests.arm(continueWatchingItemKey(item))
+            val isPinned = continueWatchingPreferencesUiState.pinnedItems.any {
+                continueWatchingItemKey(it) == continueWatchingItemKey(item)
+            }
+            if (!isPinned) continueWatchingDisintegrationRequests.arm(continueWatchingItemKey(item))
             if (item.isNextUp) {
                 ContinueWatchingPreferencesRepository.addDismissedNextUpKey(
                     nextUpDismissKey(
@@ -1546,7 +1549,10 @@ internal fun MainAppContent(
         }
 
         val onContinueWatchingMarkWatched: (ContinueWatchingItem) -> Unit = { item ->
-            continueWatchingDisintegrationRequests.arm(continueWatchingItemKey(item))
+            val isPinned = continueWatchingPreferencesUiState.pinnedItems.any {
+                continueWatchingItemKey(it) == continueWatchingItemKey(item)
+            }
+            if (!isPinned) continueWatchingDisintegrationRequests.arm(continueWatchingItemKey(item))
             WatchingActions.markContinueWatchingWatched(item)
         }
 
