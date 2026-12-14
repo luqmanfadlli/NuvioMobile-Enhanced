@@ -166,15 +166,15 @@ object CloudMetadataRepository {
     suspend fun override(lookupKeys: Collection<String>, chosen: CloudTitleMeta?) {
         ensureLoaded()
         val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
-        val meta = if (chosen == null) {
-            CloudTitleMeta(checkedAtMs = now, manual = true)
-        } else {
-            val endpoint = if (chosen.type == "series") "tv" else "movie"
-            val imdb = runCatching { fetch<ExternalIds>("$endpoint/${chosen.tmdbId}/external_ids")?.imdbId }
-                .getOrNull()
-            chosen.copy(imdbId = imdb ?: chosen.imdbId, checkedAtMs = now, manual = true)
-        }
+        val meta = chosen?.copy(checkedAtMs = now, manual = true) ?: CloudTitleMeta(checkedAtMs = now, manual = true)
         _metas.update { current -> current + lookupKeys.associateWith { meta } }
+        persist()
+        if (chosen == null || chosen.imdbId != null) return
+        val endpoint = if (chosen.type == "series") "tv" else "movie"
+        val imdb = runCatching { fetch<ExternalIds>("$endpoint/${chosen.tmdbId}/external_ids")?.imdbId }.getOrNull() ?: return
+        _metas.update { current ->
+            current + lookupKeys.filter { current[it] == meta }.associateWith { meta.copy(imdbId = imdb) }
+        }
         persist()
     }
 

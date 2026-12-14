@@ -922,6 +922,10 @@ fun LibraryScreen(
             onDismiss = { downloadPendingDeletionIds = null },
         )
     }
+
+    CloudFixMatch.entry?.let { entry ->
+        CloudFixMatchSheet(entry = entry, onDismiss = { CloudFixMatch.entry = null })
+    }
 }
 
 private fun LazyListScope.cloudLibraryContent(
