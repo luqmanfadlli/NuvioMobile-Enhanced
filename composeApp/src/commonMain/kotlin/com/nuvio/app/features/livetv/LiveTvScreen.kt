@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.graphicsLayer
+import com.nuvio.app.features.home.PosterShape
+import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.core.ui.NuvioToastController
 import nuvio.composeapp.generated.resources.live_tv_refresh_channels_done
 import nuvio.composeapp.generated.resources.live_tv_refresh_done
@@ -159,6 +161,7 @@ fun LiveTvScreen(
     scrollToTopRequests: Flow<Unit> = emptyFlow(),
     onChannelClick: (LiveTvChannel) -> Unit,
     onVodClick: (LiveTvVodPlayback) -> Unit = {},
+    onSportsEventClick: (MetaPreview) -> Unit = {},
 ) {
     val uiState by remember {
         LiveTvRepository.ensureChannelsLoaded()
@@ -180,6 +183,7 @@ fun LiveTvScreen(
     var vodCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var seriesSheetItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val sportsState by LiveTvSportsRepository.uiState.collectAsStateWithLifecycle()
+    val sportsAddonState by LiveTvSportsAddonRepository.uiState.collectAsStateWithLifecycle()
     val onDemandState by LiveTvOnDemandRepository.uiState.collectAsStateWithLifecycle()
 
     val allChannelsLabel = stringResource(Res.string.live_tv_group_all_channels)
@@ -317,6 +321,7 @@ fun LiveTvScreen(
         if (!active || section != LiveTvSection.Sports) return@ScreenActivityEffect
         while (true) {
             LiveTvSportsRepository.refreshIfStale()
+            LiveTvSportsAddonRepository.refreshIfStale()
             delay(30_000L)
         }
     }
@@ -333,6 +338,33 @@ fun LiveTvScreen(
                 "${event.league.id}:${event.id}" to matchSportsChannels(event, normalized)
             }
         }
+    }
+    val sportsAddonMatches by produceState(
+        initialValue = emptyMap<String, List<LiveTvSportsAddonEvent>>(),
+        sportsState.events,
+        sportsAddonState.events,
+        section == LiveTvSection.Sports,
+    ) {
+        if (section != LiveTvSection.Sports || sportsAddonState.events.isEmpty()) {
+            value = emptyMap()
+            return@produceState
+        }
+        value = withContext(Dispatchers.Default) {
+            sportsState.events.associate { event ->
+                "${event.league.id}:${event.id}" to matchSportsAddonEvents(event, sportsAddonState.events)
+            }
+        }
+    }
+    val openSportsAddonEvent: (LiveTvSportsAddonEvent) -> Unit = { addonEvent ->
+        onSportsEventClick(
+            MetaPreview(
+                id = addonEvent.id,
+                type = addonEvent.type,
+                name = addonEvent.name,
+                poster = addonEvent.poster,
+                posterShape = if (addonEvent.landscape) PosterShape.Landscape else PosterShape.Poster,
+            ),
+        )
     }
     val sportsLeagues = remember(sportsState.events) {
         val present = sportsState.events.map { it.league.id }.toSet()
@@ -543,7 +575,10 @@ fun LiveTvScreen(
                                         when (section) {
                                             LiveTvSection.Channels -> LiveTvRepository.refresh()
                                             LiveTvSection.Guide -> LiveTvRepository.reloadEpg()
-                                            LiveTvSection.Sports -> LiveTvSportsRepository.refresh()
+                                            LiveTvSection.Sports -> {
+                                                LiveTvSportsRepository.refresh()
+                                                LiveTvSportsAddonRepository.refresh()
+                                            }
                                             LiveTvSection.OnDemand -> LiveTvOnDemandRepository.refresh(vodKind)
                                         }
                                     },
@@ -694,8 +729,10 @@ fun LiveTvScreen(
                     else -> liveTvSportsList(
                         events = visibleSports,
                         matchedChannels = sportsMatches,
+                        matchedAddonEvents = sportsAddonMatches,
                         nowMillis = epgNowMillis,
                         onChannelClick = playChannel,
+                        onAddonEventClick = openSportsAddonEvent,
                     )
                 }
             } else if (uiState.hasPlaylist && section == LiveTvSection.OnDemand) {

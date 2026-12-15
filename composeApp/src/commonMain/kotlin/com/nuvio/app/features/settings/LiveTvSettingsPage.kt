@@ -92,6 +92,12 @@ import nuvio.composeapp.generated.resources.live_tv_username
 import nuvio.composeapp.generated.resources.live_tv_xtream_description
 import nuvio.composeapp.generated.resources.live_tv_xtream_server
 import nuvio.composeapp.generated.resources.live_tv_xtream_title
+import com.nuvio.app.features.addons.AddonRepository
+import com.nuvio.app.features.livetv.LiveTvSportsAddonRepository
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import nuvio.composeapp.generated.resources.live_tv_settings_section_sports_sources
+import nuvio.composeapp.generated.resources.live_tv_sports_sources_description
+import nuvio.composeapp.generated.resources.live_tv_sports_sources_empty
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.liveTvSettingsContent(
@@ -138,6 +144,17 @@ internal fun LazyListScope.liveTvSettingsContent(
         ) {
             SettingsGroup(isTablet = isTablet) {
                 LiveTvProviderSettingsRow(isTablet, uiState)
+            }
+        }
+    }
+
+    item {
+        SettingsSection(
+            title = stringResource(Res.string.live_tv_settings_section_sports_sources),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                LiveTvSportsSourcesRows(isTablet)
             }
         }
     }
@@ -838,3 +855,32 @@ private fun liveTvOutlinedTextFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = MaterialTheme.colorScheme.surface,
     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
 )
+
+@Composable
+private fun LiveTvSportsSourcesRows(isTablet: Boolean) {
+    val addonsState by AddonRepository.uiState.collectAsStateWithLifecycle()
+    val state by LiveTvSportsAddonRepository.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(addonsState.addons) {
+        LiveTvSportsAddonRepository.syncCatalogs()
+    }
+    val horizontalPadding = if (isTablet) 20.dp else 16.dp
+    Text(
+        text = stringResource(
+            if (state.catalogs.isEmpty()) Res.string.live_tv_sports_sources_empty
+            else Res.string.live_tv_sports_sources_description,
+        ),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 14.dp),
+    )
+    state.catalogs.forEach { catalog ->
+        SettingsGroupDivider(isTablet = isTablet)
+        SettingsSwitchRow(
+            title = catalog.catalogName,
+            description = catalog.addonName,
+            checked = catalog.key in state.enabledKeys,
+            isTablet = isTablet,
+            onCheckedChange = { enabled -> LiveTvSportsAddonRepository.setEnabled(catalog, enabled) },
+        )
+    }
+}

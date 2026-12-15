@@ -253,6 +253,7 @@ internal fun AppTabHost(
                     scrollToTopRequests = requests.liveTvScrollToTopRequests,
                     onChannelClick = actions.onLiveTvChannelClick,
                     onVodClick = actions.onLiveTvVodClick,
+                    onSportsEventClick = { preview -> actions.onPosterClick?.invoke(preview) },
                 )
             }
 

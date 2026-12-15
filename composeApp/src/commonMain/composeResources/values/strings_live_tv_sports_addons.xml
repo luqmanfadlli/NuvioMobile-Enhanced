@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_settings_section_sports_sources">Sports sources</string>
+    <string name="live_tv_sports_sources_description">Addon catalogs used to find matches in Live TV → Sports. A matching game shows a chip that opens its details page.</string>
+    <string name="live_tv_sports_sources_empty">Install a sports addon, such as SportsHub, Nebula Sports or PenguPlay, to use it here.</string>
+</resources>
