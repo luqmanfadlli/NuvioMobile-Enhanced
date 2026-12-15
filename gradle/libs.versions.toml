@@ -20,6 +20,7 @@ androidx-benchmark = "1.5.0"
 androidx-uiautomator = "2.3.0"
 androidx-profileinstaller = "1.4.1"
 composeMultiplatform = "1.13.0"
+compottie = "2.3.3"
 coil = "3.6.3"
 backdrop = "2.0.1"
 kermit = "2.0.5"
@@ -72,6 +73,7 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
 compose-materialRipple = { module = "org.jetbrains.compose.material:material-ripple", version.ref = "composeMultiplatform" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "composeMultiplatform" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "composeMultiplatform" }
+compottie-lite = { module = "io.github.alexzhirkevich:compottie-lite", version.ref = "compottie" }
 compose-uiToolingPreview = { module = "org.jetbrains.compose.ui:ui-tooling-preview", version.ref = "composeMultiplatform" }
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-gif = { module = "io.coil-kt.coil3:coil-gif", version.ref = "coil" }

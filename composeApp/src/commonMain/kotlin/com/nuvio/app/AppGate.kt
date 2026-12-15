@@ -169,8 +169,9 @@ internal fun AppGate(
     val gateScope = rememberCoroutineScope()
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
     var introHoldElapsed by rememberSaveable { mutableStateOf(false) }
+    val playLaunchIntro = remember { !introHoldElapsed }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(AppIntroMinDurationMs)
+        kotlinx.coroutines.delay(if (playLaunchIntro) AppLaunchIntroMaxDurationMs else AppIntroMinDurationMs)
         introHoldElapsed = true
     }
     var editingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
@@ -581,7 +582,11 @@ internal fun AppGate(
         ) { currentGate ->
             when (currentGate) {
                 AppGateScreen.Loading.name -> {
-                    AppIntroContent(modifier = Modifier.fillMaxSize())
+                    AppIntroContent(
+                        modifier = Modifier.fillMaxSize(),
+                        playIntro = playLaunchIntro,
+                        onIntroFinished = { introHoldElapsed = true },
+                    )
                 }
                 AppGateScreen.Auth.name -> {
                     AuthScreen(
