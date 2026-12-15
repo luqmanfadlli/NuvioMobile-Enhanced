@@ -17,6 +17,12 @@ interface NuvioSeekPreviewGenerator {
 
     fun lastError(): String?
 
+    /** What the video is (size, codec, HDR) for the debug log, once it has been opened. */
+    fun describe(): String?
+
+    /** How the last picture's time was spent (connect, jump+read+decode, shrink, KB), for the debug log. */
+    fun lastTimings(): String?
+
     fun cancel()
 
     fun close()
@@ -55,6 +61,20 @@ private class BridgedSeekPreviewFrameSource(
         }
         return Image.makeFromEncoded(bytes).toComposeImageBitmap()
     }
+
+    override fun frameJpeg(positionMs: Long, maxWidthPx: Int): ByteArray {
+        val bytes = autoreleasepool {
+            generator.frameJpeg(positionMs, maxWidthPx)?.toByteArray()
+        }
+        if (bytes == null || bytes.isEmpty()) {
+            throw IllegalStateException(generator.lastError() ?: "no frame")
+        }
+        return bytes
+    }
+
+    override fun describe(): String? = generator.describe()
+
+    override fun lastTimings(): String? = generator.lastTimings()
 
     override fun cancel() = generator.cancel()
 

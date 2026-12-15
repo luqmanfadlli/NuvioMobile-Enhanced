@@ -741,6 +741,7 @@ internal object SettingsConfigTransfer {
         PlayerSettingsStorage.loadTouchGesturesEnabled()?.let { put("touch_gestures_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadSwipeToSeekEnabled()?.let { put("swipe_to_seek_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadSeekPreviewEnabled()?.let { put("seek_preview_enabled", encodeSyncBoolean(it)) }
+        PlayerSettingsStorage.loadSeekPreviewMobileDataEnabled()?.let { put("seek_preview_mobile_data_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadMovieRecommendationsEnabled()?.let { put("movie_recommendations_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadAutoShowSubtitlesOnRewindEnabled()?.let { put("auto_show_subtitles_on_rewind_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadAutoShowSubtitlesOnMuteEnabled()?.let { put("auto_show_subtitles_on_mute_enabled", encodeSyncBoolean(it)) }
@@ -878,6 +879,7 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncBoolean("touch_gestures_enabled")?.let { PlayerSettingsStorage.saveTouchGesturesEnabled(it) }
         payload.decodeSyncBoolean("swipe_to_seek_enabled")?.let { PlayerSettingsStorage.saveSwipeToSeekEnabled(it) }
         payload.decodeSyncBoolean("seek_preview_enabled")?.let { PlayerSettingsStorage.saveSeekPreviewEnabled(it) }
+        payload.decodeSyncBoolean("seek_preview_mobile_data_enabled")?.let { PlayerSettingsStorage.saveSeekPreviewMobileDataEnabled(it) }
         payload.decodeSyncBoolean("movie_recommendations_enabled")?.let { PlayerSettingsStorage.saveMovieRecommendationsEnabled(it) }
         payload.decodeSyncBoolean("auto_show_subtitles_on_rewind_enabled")?.let { PlayerSettingsStorage.saveAutoShowSubtitlesOnRewindEnabled(it) }
         payload.decodeSyncBoolean("auto_show_subtitles_on_mute_enabled")?.let { PlayerSettingsStorage.saveAutoShowSubtitlesOnMuteEnabled(it) }

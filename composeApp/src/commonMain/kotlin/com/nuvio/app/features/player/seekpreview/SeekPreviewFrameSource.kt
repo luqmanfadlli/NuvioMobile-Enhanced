@@ -5,6 +5,15 @@ import androidx.compose.ui.graphics.ImageBitmap
 internal interface SeekPreviewFrameSource {
     fun frameAt(positionMs: Long, maxWidthPx: Int): ImageBitmap?
 
+    /** The frame as JPEG bytes (for saving), or null where the platform can't. Throws on errors. */
+    fun frameJpeg(positionMs: Long, maxWidthPx: Int): ByteArray? = null
+
+    /** What the video is (size, codec, HDR) for the debug log. */
+    fun describe(): String? = null
+
+    /** Timings of the last picture, for the debug log (null where not measured). */
+    fun lastTimings(): String? = null
+
     fun cancel() = Unit
 
     fun close()
