@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.LegacyPlayerButtonLayouts
 import com.nuvio.app.features.player.PlayerSkipSecondsOptions
+import com.nuvio.app.features.player.MaxSeekPreviewMakers
+import com.nuvio.app.features.player.MinSeekPreviewMakers
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.formatPlaybackSpeedLabel
 import com.nuvio.app.features.player.seekpreview.SeekPreviewDisk
@@ -195,6 +197,16 @@ internal fun PlaybackInterfaceSettings(
                         checked = settings.seekPreviewMobileDataEnabled,
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setSeekPreviewMobileDataEnabled,
+                    )
+                    SettingsGroupDivider(isTablet = isTablet)
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.settings_playback_seek_preview_makers),
+                        description = stringResource(Res.string.settings_playback_seek_preview_makers_description),
+                        value = settings.seekPreviewMakers,
+                        valueRange = MinSeekPreviewMakers..MaxSeekPreviewMakers,
+                        step = 1,
+                        isTablet = isTablet,
+                        onValueChange = PlayerSettingsRepository::setSeekPreviewMakers,
                     )
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
