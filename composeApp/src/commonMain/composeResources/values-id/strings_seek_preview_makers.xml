@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_seek_preview_makers">Pembuat gambar seek bar</string>
+    <string name="settings_playback_seek_preview_makers_description">Berapa gambar seek bar yang dibuat sekaligus di latar belakang. Lebih banyak membuat bar terisi lebih cepat tetapi memakai lebih banyak memori, jadi naikkan hanya di HP dengan RAM besar. Video 4K dan HDR memakai separuhnya.</string>
+</resources>

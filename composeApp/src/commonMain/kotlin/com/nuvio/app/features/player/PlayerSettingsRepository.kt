@@ -60,6 +60,7 @@ data class PlayerSettingsUiState(
     val seekPreviewEnabled: Boolean = true,
     val seekPreviewMobileDataEnabled: Boolean = false,
     val seekPreviewDetailedLogsEnabled: Boolean = false,
+    val seekPreviewMakers: Int = DefaultSeekPreviewMakers,
     val movieRecommendationsEnabled: Boolean = true,
     val autoShowSubtitlesOnRewindEnabled: Boolean = true,
     val autoShowSubtitlesOnMuteEnabled: Boolean = true,
@@ -210,6 +211,7 @@ object PlayerSettingsRepository {
     private var seekPreviewEnabled = true
     private var seekPreviewMobileDataEnabled = false
     private var seekPreviewDetailedLogsEnabled = false
+    private var seekPreviewMakers = DefaultSeekPreviewMakers
     private var movieRecommendationsEnabled = true
     private var autoShowSubtitlesOnRewindEnabled = true
     private var autoShowSubtitlesOnMuteEnabled = true
@@ -346,6 +348,7 @@ object PlayerSettingsRepository {
         seekPreviewEnabled = true
         seekPreviewMobileDataEnabled = false
         seekPreviewDetailedLogsEnabled = false
+        seekPreviewMakers = DefaultSeekPreviewMakers
         movieRecommendationsEnabled = true
         autoShowSubtitlesOnRewindEnabled = true
         autoShowSubtitlesOnMuteEnabled = true
@@ -477,6 +480,8 @@ object PlayerSettingsRepository {
         seekPreviewEnabled = PlayerSettingsStorage.loadSeekPreviewEnabled() ?: true
         seekPreviewMobileDataEnabled = PlayerSettingsStorage.loadSeekPreviewMobileDataEnabled() ?: false
         seekPreviewDetailedLogsEnabled = PlayerSettingsStorage.loadSeekPreviewDetailedLogsEnabled() ?: false
+        seekPreviewMakers = (PlayerSettingsStorage.loadSeekPreviewMakers() ?: DefaultSeekPreviewMakers)
+            .coerceIn(MinSeekPreviewMakers, MaxSeekPreviewMakers)
         movieRecommendationsEnabled = PlayerSettingsStorage.loadMovieRecommendationsEnabled() ?: true
         autoShowSubtitlesOnRewindEnabled = PlayerSettingsStorage.loadAutoShowSubtitlesOnRewindEnabled() ?: true
         autoShowSubtitlesOnMuteEnabled = PlayerSettingsStorage.loadAutoShowSubtitlesOnMuteEnabled() ?: true
@@ -867,6 +872,15 @@ object PlayerSettingsRepository {
         seekPreviewDetailedLogsEnabled = enabled
         publish()
         PlayerSettingsStorage.saveSeekPreviewDetailedLogsEnabled(enabled)
+    }
+
+    fun setSeekPreviewMakers(count: Int) {
+        ensureLoaded()
+        val coerced = count.coerceIn(MinSeekPreviewMakers, MaxSeekPreviewMakers)
+        if (seekPreviewMakers == coerced) return
+        seekPreviewMakers = coerced
+        publish()
+        PlayerSettingsStorage.saveSeekPreviewMakers(coerced)
     }
 
     fun setMovieRecommendationsEnabled(enabled: Boolean) {
@@ -1791,6 +1805,7 @@ object PlayerSettingsRepository {
             seekPreviewEnabled = seekPreviewEnabled,
             seekPreviewMobileDataEnabled = seekPreviewMobileDataEnabled,
             seekPreviewDetailedLogsEnabled = seekPreviewDetailedLogsEnabled,
+            seekPreviewMakers = seekPreviewMakers,
             movieRecommendationsEnabled = movieRecommendationsEnabled,
             autoShowSubtitlesOnRewindEnabled = autoShowSubtitlesOnRewindEnabled,
             autoShowSubtitlesOnMuteEnabled = autoShowSubtitlesOnMuteEnabled,
@@ -1922,3 +1937,7 @@ internal fun normalizePlayerSkipSeconds(seconds: Int?): Int =
 const val AnimeSharpenModePerformance = 0
 const val AnimeSharpenModeBalanced = 1
 const val AnimeSharpenModeQuality = 2
+
+const val MinSeekPreviewMakers = 1
+const val MaxSeekPreviewMakers = 6
+const val DefaultSeekPreviewMakers = 2

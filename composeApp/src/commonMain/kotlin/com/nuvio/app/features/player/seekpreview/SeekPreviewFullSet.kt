@@ -3,6 +3,8 @@ package com.nuvio.app.features.player.seekpreview
 import androidx.compose.ui.graphics.ImageBitmap
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.MinSeekPreviewMakers
+import com.nuvio.app.features.player.MaxSeekPreviewMakers
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,14 +32,10 @@ internal const val FullSetStepS = 10
 /** Pictures are made this wide: the preview's 256 points on a 3x iPhone screen. */
 internal const val FullSetWidthPx = 768
 
-private const val Workers = 2
 
 /** Picture-makers for 4K / HDR files (each picture is far heavier), and before the size is known. */
-private const val HeavyVideoWorkers = 1
-private const val UnknownVideoWorkers = 1
 
 /** Once there's a picture every minute across the whole bar, fill the rest gently. */
-private const val CoveredWorkers = 1
 private const val MaxDecodedInMemory = 30
 private const val WorkerGiveUpAfterFailures = 6
 private const val MaxTotalBytes = 1_500L * 1024 * 1024
@@ -72,6 +70,7 @@ private const val IdleHangUpMs = 20_000L
 
 /** The video plays smoothly this long before the picture-makers start (heavy files stuttered at start). */
 private const val SettleBeforeStartMs = 10_000L
+private const val Workers = MaxSeekPreviewMakers
 private const val Tag = "Player/SeekPreview/Full"
 private const val BufferingReason = "the video is buffering"
 private const val SettlingReason = "letting the video settle first"
@@ -169,7 +168,7 @@ internal class SeekPreviewFullSet(
             Tag,
             "set $setId: ${available.size} pictures already on the phone (${baseLine()}), " +
                 "${if (local) "file on the phone" else if (linkKey.isNotEmpty()) "kept while the link is remembered" else "no remembered link, kept 24 h"}; " +
-                "up to $Workers picture-makers at ${FullSetWidthPx}px (they wait when there's nothing to do); " +
+                "up to ${PlayerSettingsRepository.uiState.value.seekPreviewMakers} picture-makers at ${FullSetWidthPx}px (they wait when there's nothing to do); " +
                 "whole-bar pass ${if (covered) "already done" else "${sweep.size} pictures to go"}; " +
                 "detailed logs ${if (verbose) "on" else "off"}",
         )
@@ -389,7 +388,7 @@ internal class SeekPreviewFullSet(
                         Tag,
                         "video: ${description ?: "unknown"}; first picture ${bytes.size / 1024} KB in $tookMs ms" +
                             (result.second?.let { " [$it]" } ?: "") + "; " +
-                            if (heavyVideo == true) "4K/HDR, so at most $HeavyVideoWorkers picture-makers" else "up to $Workers picture-makers",
+                            if (heavyVideo == true) "4K/HDR, so fewer picture-makers" else "up to ${PlayerSettingsRepository.uiState.value.seekPreviewMakers} picture-makers",
                     )
                 }
                 if (!SeekPreviewDisk.write(setId, "$second.jpg", bytes)) {
@@ -485,8 +484,8 @@ internal class SeekPreviewFullSet(
     }
 
     /**
-     * How many picture-makers may work right now. 2 for 1080p, 1 for 4K/HDR or while the size is unknown;
-     * 1 once the whole bar has a picture every minute (unless you're dragging); half when the phone
+     * How many picture-makers may work right now: the chosen number for 1080p, half of it for 4K/HDR or while the size is unknown;
+     * half once the whole bar has a picture every minute (unless you're dragging); half when the phone
      * is warm, 1 when hot. Logs each change with the reason.
      */
     private fun workerLimit(): Int {
@@ -496,10 +495,12 @@ internal class SeekPreviewFullSet(
             else InAppLogger.info(Tag, "phone temperature: ${thermalName(thermal)}")
             lastThermal = thermal
         }
+        val chosen = PlayerSettingsRepository.uiState.value.seekPreviewMakers
+            .coerceIn(MinSeekPreviewMakers, MaxSeekPreviewMakers)
+        val reduced = ((chosen + 1) / 2).coerceAtLeast(1)
         var limit = when (heavyVideo) {
-            true -> HeavyVideoWorkers
-            false -> Workers
-            null -> UnknownVideoWorkers
+            true, null -> reduced
+            false -> chosen
         }
         val reasons = mutableListOf(
             when (heavyVideo) {
@@ -508,8 +509,8 @@ internal class SeekPreviewFullSet(
                 null -> "video size not known yet"
             },
         )
-        if (covered && !isScrubbing() && limit > CoveredWorkers) {
-            limit = CoveredWorkers
+        if (covered && !isScrubbing() && limit > reduced) {
+            limit = reduced
             reasons += "bar already covered, filling gaps gently"
         }
         when {

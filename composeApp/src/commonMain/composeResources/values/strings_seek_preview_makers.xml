@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_seek_preview_makers">Seek-bar picture makers</string>
+    <string name="settings_playback_seek_preview_makers_description">How many seek-bar pictures are made at once in the background. More fills the bar faster but uses more memory, so raise it only on phones with plenty of RAM. 4K and HDR videos use half.</string>
+</resources>
