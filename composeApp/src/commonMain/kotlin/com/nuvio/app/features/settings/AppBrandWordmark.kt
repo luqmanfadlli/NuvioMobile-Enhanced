@@ -59,6 +59,11 @@ internal fun AppBrandWordmark(
 }
 
 @Composable
+internal fun PreloadAppBrandWordmark() {
+    rememberPreloadedWordmark(icon = null)
+}
+
+@Composable
 internal fun rememberPreloadedWordmark(icon: AppIconOption?): DrawableResource {
     val resource = rememberAppBrandWordmarkResource(icon)
     val environment = rememberResourceEnvironment()

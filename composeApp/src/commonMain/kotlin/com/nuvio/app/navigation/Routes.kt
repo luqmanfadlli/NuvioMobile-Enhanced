@@ -76,6 +76,9 @@ data class SettingsPageRoute(
 data class HomescreenSettingsRoute(override val title: String = "") : SettingsDestinationRoute
 
 @Serializable
+data class CatalogsSettingsRoute(override val title: String = "") : SettingsDestinationRoute
+
+@Serializable
 data class MetaScreenSettingsRoute(override val title: String = "") : SettingsDestinationRoute
 
 @Serializable
