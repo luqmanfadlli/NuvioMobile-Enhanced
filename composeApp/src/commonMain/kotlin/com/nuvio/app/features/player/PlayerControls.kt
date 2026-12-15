@@ -358,6 +358,14 @@ internal fun PlayerControlsShell(
                 )
             }
 
+            // The middle buttons fade away while you drag the bar (the preview
+            // pictures sit where they are).
+            var barTouched by remember { mutableStateOf(false) }
+            val scrubFadeAlpha by animateFloatAsState(
+                targetValue = if (barTouched && seekPreview != null) 0f else 1f,
+                animationSpec = tween(150),
+                label = "scrubFadeAlpha",
+            )
             if (showPlaybackControls) {
                 CompositionLocalProvider(
                     LocalLayoutDirection provides if (useLegacyLayout) LocalLayoutDirection.current else LayoutDirection.Ltr,
@@ -382,7 +390,8 @@ internal fun PlayerControlsShell(
                         },
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .padding(bottom = centerBottomPadding),
+                            .padding(bottom = centerBottomPadding)
+                            .graphicsLayer { alpha = scrubFadeAlpha },
                     )
                 }
             }
@@ -430,18 +439,22 @@ internal fun PlayerControlsShell(
                         .padding(horizontal = playerControlsHorizontalPadding(metrics)),
                 ) {
                     if (!hideDetails) {
-                        PlayerTimelineDetails(
-                            title = title,
-                            titleLogo = titleLogo,
-                            showTitleLogo = showTitleLogo,
-                            seasonNumber = seasonNumber,
-                            episodeNumber = episodeNumber,
-                            episodeTitle = episodeTitle,
-                            releaseInfo = releaseInfo,
-                            metrics = metrics,
-                            badges = badges,
-                            animeEnhancement = playbackSnapshot.animeEnhancement,
-                        )
+                        // The title/logo fades out while you drag, so the preview
+                        // pictures aren't on top of it. Space is kept, so the bar doesn't move.
+                        Box(Modifier.graphicsLayer { alpha = scrubFadeAlpha }) {
+                            PlayerTimelineDetails(
+                                title = title,
+                                titleLogo = titleLogo,
+                                showTitleLogo = showTitleLogo,
+                                seasonNumber = seasonNumber,
+                                episodeNumber = episodeNumber,
+                                episodeTitle = episodeTitle,
+                                releaseInfo = releaseInfo,
+                                metrics = metrics,
+                                badges = badges,
+                                animeEnhancement = playbackSnapshot.animeEnhancement,
+                            )
+                        }
                     }
                     Row(
                         modifier = Modifier
@@ -479,7 +492,10 @@ internal fun PlayerControlsShell(
                             onScrubFinished(it)
                         },
                         seekPreview = seekPreview,
-                        onTouchChange = onTimelineTouchChange,
+                        onTouchChange = { touched ->
+                            barTouched = touched
+                            onTimelineTouchChange(touched)
+                        },
                         chapters = chapters,
                     )
                     PlayerControlActions(
