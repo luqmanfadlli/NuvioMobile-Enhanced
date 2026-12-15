@@ -9,7 +9,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,11 +79,6 @@ internal fun SeekPreviewLandingCover(landing: SeekLanding?, modifier: Modifier =
                 Image(bitmap, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.25f)))
-            CircularProgressIndicator(
-                color = Color.White,
-                strokeWidth = 3.dp,
-                modifier = Modifier.align(Alignment.Center).size(40.dp),
-            )
         }
     }
 }

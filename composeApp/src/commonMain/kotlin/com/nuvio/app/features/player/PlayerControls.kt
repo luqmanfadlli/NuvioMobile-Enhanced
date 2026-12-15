@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -967,10 +968,19 @@ internal fun PlayPauseControlButton(
 
     Box(
         modifier = Modifier
-            .playerLiquidGlass(
-                shape = CircleShape,
-                refractionHeight = 10.dp,
-                refractionAmount = 14.dp,
+            .then(
+                if (isBuffering && LocalPlayerControlGlassEnabled.current) {
+                    Modifier
+                        .clip(CircleShape)
+                        .background(PlayerGlassFallback, CircleShape)
+                        .border(0.75.dp, PlayerGlassRim, CircleShape)
+                } else {
+                    Modifier.playerLiquidGlass(
+                        shape = CircleShape,
+                        refractionHeight = 10.dp,
+                        refractionAmount = 14.dp,
+                    )
+                },
             )
             .clickable(onClick = onClick)
             .padding(metrics.playButtonPadding),
