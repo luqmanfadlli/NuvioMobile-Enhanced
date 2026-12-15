@@ -998,7 +998,16 @@ fun HomeScreen(
         homeCatalogLoading = homeUiState.isLoading,
     )
     val showNoSources = !hasActiveAddons && !hasServerLibraries && !hasRenderableCollectionRows
-    val initialContentReady = hasRenderableHomeRows || (showNoSources && !isInitialHomeContentLoading)
+    var heroArtworkSettled by remember { mutableStateOf(false) }
+    var heroArtworkWaitElapsed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(HeroArtworkReadyTimeoutMs)
+        heroArtworkWaitElapsed = true
+    }
+    val heroArtworkReady = !showHeroSlot || homeUiState.heroItems.isEmpty() ||
+        heroArtworkSettled || heroArtworkWaitElapsed
+    val initialContentReady = (hasRenderableHomeRows && heroArtworkReady) ||
+        (showNoSources && !isInitialHomeContentLoading)
     var initialContentReported by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialContentReady, onInitialContentRendered) {
@@ -1097,6 +1106,7 @@ fun HomeScreen(
                                     showMdbListRatings = homeHeroState.showMdbListRatings,
                                     onItemClick = onPosterClick,
                                     onActiveArtworkChange = onActiveHeroArtworkChange,
+                                    onArtworkSettled = { heroArtworkSettled = true },
                                 )
 
                                 else -> HomeHeroReservedSpace(
@@ -2171,3 +2181,5 @@ private fun List<ManagedAddon>.toHomeAddonSignals(): HomeAddonSignals =
         manifestsLoading = any { it.isRefreshing },
         manifestErrorMessage = firstEnabledManifestError(),
     )
+
+private const val HeroArtworkReadyTimeoutMs = 1_500L
