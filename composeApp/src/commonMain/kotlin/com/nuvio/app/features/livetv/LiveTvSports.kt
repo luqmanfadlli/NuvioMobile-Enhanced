@@ -474,15 +474,19 @@ internal const val LIVE_TV_SPORTS_FILTER_LIVE = "live"
 internal fun LazyListScope.liveTvSportsList(
     events: List<LiveTvSportsEvent>,
     matchedChannels: Map<String, List<LiveTvChannel>>,
+    matchedAddonEvents: Map<String, List<LiveTvSportsAddonEvent>>,
     nowMillis: Long,
     onChannelClick: (LiveTvChannel) -> Unit,
+    onAddonEventClick: (LiveTvSportsAddonEvent) -> Unit,
 ) {
     items(events, key = { "sports:${it.league.id}:${it.id}" }) { event ->
         LiveTvSportsEventCard(
             event = event,
             channels = matchedChannels["${event.league.id}:${event.id}"].orEmpty(),
+            addonEvents = matchedAddonEvents["${event.league.id}:${event.id}"].orEmpty(),
             nowMillis = nowMillis,
             onChannelClick = onChannelClick,
+            onAddonEventClick = onAddonEventClick,
         )
     }
 }
@@ -491,14 +495,19 @@ internal fun LazyListScope.liveTvSportsList(
 private fun LiveTvSportsEventCard(
     event: LiveTvSportsEvent,
     channels: List<LiveTvChannel>,
+    addonEvents: List<LiveTvSportsAddonEvent>,
     nowMillis: Long,
     onChannelClick: (LiveTvChannel) -> Unit,
+    onAddonEventClick: (LiveTvSportsAddonEvent) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        onClick = { channels.firstOrNull()?.let(onChannelClick) },
-        enabled = channels.isNotEmpty(),
+        onClick = {
+            channels.firstOrNull()?.let(onChannelClick)
+                ?: addonEvents.firstOrNull()?.let(onAddonEventClick)
+        },
+        enabled = channels.isNotEmpty() || addonEvents.isNotEmpty(),
         color = tokens.colors.surface,
         shape = tokens.shapes.compactCard,
     ) {
@@ -543,13 +552,16 @@ private fun LiveTvSportsEventCard(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (channels.isNotEmpty()) {
+            if (channels.isNotEmpty() || addonEvents.isNotEmpty()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                 ) {
+                    addonEvents.forEach { addonEvent ->
+                        LiveTvSportsAddonChip(addonEvent = addonEvent, onClick = { onAddonEventClick(addonEvent) })
+                    }
                     channels.forEach { channel ->
                         LiveTvSportsChannelChip(channel = channel, onClick = { onChannelClick(channel) })
                     }
@@ -717,6 +729,37 @@ private fun LiveTvSportsChannelChip(
             style = MaterialTheme.typography.labelLarge,
             color = tokens.colors.accent,
             fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun LiveTvSportsAddonChip(
+    addonEvent: LiveTvSportsAddonEvent,
+    onClick: () -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    Row(
+        modifier = Modifier
+            .clip(tokens.shapes.chip)
+            .background(tokens.colors.accent.copy(alpha = 0.18f))
+            .clickable(onClick = onClick)
+            .padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            tint = tokens.colors.accent,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = addonEvent.addonName,
+            style = MaterialTheme.typography.labelLarge,
+            color = tokens.colors.accent,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
         )
     }
