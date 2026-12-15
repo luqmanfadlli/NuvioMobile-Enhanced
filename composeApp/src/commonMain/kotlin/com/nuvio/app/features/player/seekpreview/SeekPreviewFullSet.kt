@@ -30,14 +30,14 @@ internal const val FullSetStepS = 10
 /** Pictures are made this wide: the preview's 256 points on a 3x iPhone screen. */
 internal const val FullSetWidthPx = 768
 
-private const val Workers = 6
+private const val Workers = 2
 
 /** Picture-makers for 4K / HDR files (each picture is far heavier), and before the size is known. */
-private const val HeavyVideoWorkers = 3
-private const val UnknownVideoWorkers = 4
+private const val HeavyVideoWorkers = 1
+private const val UnknownVideoWorkers = 1
 
 /** Once there's a picture every minute across the whole bar, fill the rest gently. */
-private const val CoveredWorkers = 2
+private const val CoveredWorkers = 1
 private const val MaxDecodedInMemory = 30
 private const val WorkerGiveUpAfterFailures = 6
 private const val MaxTotalBytes = 1_500L * 1024 * 1024
@@ -73,6 +73,8 @@ private const val IdleHangUpMs = 20_000L
 /** The video plays smoothly this long before the picture-makers start (heavy files stuttered at start). */
 private const val SettleBeforeStartMs = 10_000L
 private const val Tag = "Player/SeekPreview/Full"
+private const val BufferingReason = "the video is buffering"
+private const val SettlingReason = "letting the video settle first"
 
 /** One log line per picture (timings, size, which worker): Settings > Playback > "Detailed seek-bar logs". */
 internal val SeekPreviewDetailedLogs: Boolean
@@ -261,6 +263,11 @@ internal class SeekPreviewFullSet(
             while (scope.isActive && !closed) {
                 val reason = pauseReason()
                 if (reason != null) {
+                    val open = source
+                    if (open != null && reason != BufferingReason && reason != SettlingReason) {
+                        closeSource(open)
+                        source = null
+                    }
                     if (reason != lastPause) {
                         lastPause = reason
                         InAppLogger.info(Tag, "paused: $reason (${available.size} saved)")
@@ -275,6 +282,10 @@ internal class SeekPreviewFullSet(
                 // Fewer picture-makers for 4K/HDR, once the bar is covered, and when the phone is warm.
                 val limit = workerLimit()
                 if (number > limit) {
+                    source?.let { open ->
+                        closeSource(open)
+                        source = null
+                    }
                     delay(PausePollMs)
                     continue
                 }
@@ -435,7 +446,7 @@ internal class SeekPreviewFullSet(
     private fun pauseReason(): String? {
         if (isBuffering()) {
             if (!settled) smoothSince = null // the 10 s of smooth playback start again after buffering
-            return "the video is buffering"
+            return BufferingReason
         }
         return settleReason() ?: blockedReason()
     }
@@ -458,12 +469,13 @@ internal class SeekPreviewFullSet(
             InAppLogger.info(Tag, "video played smoothly for ${SettleBeforeStartMs / 1000} s: starting the picture-makers")
             return null
         }
-        return "letting the video settle first"
+        return SettlingReason
     }
 
     /** Reasons the picture-makers stay off for a while (not just a moment of buffering). */
     private fun blockedReason(): String? = when {
         !appActive -> "app in the background"
+        SeekPreviewMemoryPressure.isActive() -> "memory is low"
         seekPreviewLowPowerMode() -> "Low Power Mode"
         seekPreviewBatteryLow() -> "battery below 20% (not charging)"
         seekPreviewThermalLevel() >= 3 -> "the phone is very hot"
@@ -473,8 +485,8 @@ internal class SeekPreviewFullSet(
     }
 
     /**
-     * How many picture-makers may work right now. 6 for 1080p, 3 for 4K/HDR (4 until known);
-     * 2 once the whole bar has a picture every minute (unless you're dragging); half when the phone
+     * How many picture-makers may work right now. 2 for 1080p, 1 for 4K/HDR or while the size is unknown;
+     * 1 once the whole bar has a picture every minute (unless you're dragging); half when the phone
      * is warm, 1 when hot. Logs each change with the reason.
      */
     private fun workerLimit(): Int {
