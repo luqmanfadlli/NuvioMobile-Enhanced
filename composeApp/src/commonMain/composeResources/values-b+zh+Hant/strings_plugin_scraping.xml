@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugins_scraper_concurrency_title">同時執行的擷取器</string>
+    <string name="plugins_scraper_concurrency_desc">來源搜尋期間同時執行多少個外掛擷取器。較少可節省記憶體；無限制在效能強的裝置上完成最快。</string>
+    <string name="plugins_scraper_concurrency_unlimited">無限制</string>
+</resources>

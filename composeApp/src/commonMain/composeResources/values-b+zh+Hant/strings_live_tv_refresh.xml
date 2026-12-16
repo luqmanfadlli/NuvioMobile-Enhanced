@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_refresh_channels_done">播放清單已更新（%1$d 個頻道）</string>
+    <string name="live_tv_refresh_done">已更新</string>
+    <string name="live_tv_refresh_failed">無法重新整理：%1$s</string>
+</resources>

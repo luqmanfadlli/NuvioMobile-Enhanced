@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_background_per_line">每行各自背景</string>
+    <string name="subtitle_background_per_line_description">讓背景貼合每行文字，而非用單一方框包住整個字幕。</string>
+</resources>

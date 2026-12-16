@@ -1,0 +1,30 @@
+<resources>
+    <string name="tracking_source_anilist">AniList</string>
+    <string name="settings_anilist_anime_section">動漫</string>
+    <string name="settings_anilist_library_description">你的 AniList 動漫清單：觀看中、規劃中、已完成、暫停、已放棄與重看中。</string>
+    <string name="settings_anilist_progress_description">來自你的 AniList「觀看中」清單的「繼續觀看」與「下一集」。</string>
+    <string name="library_anilist_title">AniList 媒體庫</string>
+    <string name="library_anilist_load_failed">無法載入你的 AniList 媒體庫</string>
+    <string name="library_anilist_empty_title">你的 AniList 媒體庫是空的</string>
+    <string name="library_anilist_empty_message">將動漫加入你的 AniList 清單即可在此看到它們。</string>
+    <string name="settings_anilist_connect">連接 AniList</string>
+    <string name="settings_anilist_connected_as">已連接為 %1$s</string>
+    <string name="settings_anilist_connected_description">將你的動漫清單、劇集進度、評分與「繼續觀看」與 AniList 同步。</string>
+    <string name="settings_anilist_sign_in_description">連接 AniList 以同步你的動漫清單、劇集進度、評分與「繼續觀看」。</string>
+    <string name="settings_anilist_finish_sign_in">完成登入</string>
+    <string name="settings_anilist_approval_description">在瀏覽器中核准 Nuvio。你會自動被帶回應用程式。</string>
+    <string name="settings_anilist_open_login">開啟登入頁面</string>
+    <string name="settings_anilist_disconnect">中斷連接 AniList</string>
+    <string name="settings_anilist_missing_credentials">此版本無法使用 AniList 連接。</string>
+    <string name="settings_anilist_sync_now">立即同步</string>
+    <string name="settings_anilist_visit">造訪 AniList</string>
+    <string name="settings_anilist_disconnect_description">停止從此個人檔案傳送觀看更新。你的 AniList 清單會保留。</string>
+    <string name="settings_anilist_account_fallback">AniList 使用者</string>
+    <string name="settings_anilist_syncing">正在同步你的 AniList 清單…</string>
+    <string name="settings_anilist_last_synced">上次同步於 %1$s</string>
+    <string name="settings_anilist_auth_denied">連接遭拒絕。請再試一次以連接你的帳戶。</string>
+    <string name="settings_anilist_auth_invalid">AniList 傳回無效的登入回應。請再試一次。</string>
+    <string name="settings_anilist_auth_revoked">你的 AniList 連接已過期或被撤銷。請重新連接以恢復同步。</string>
+    <string name="settings_anilist_unavailable">無法與 AniList 同步。請再試一次。</string>
+    <string name="settings_anilist_rate_limited">已達 AniList 的請求上限。同步將很快恢復。</string>
+</resources>

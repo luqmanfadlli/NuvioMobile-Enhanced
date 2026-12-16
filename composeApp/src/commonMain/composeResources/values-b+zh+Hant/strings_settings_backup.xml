@@ -1,0 +1,20 @@
+<resources>
+    <string name="settings_backup_section">備份</string>
+    <string name="settings_backup_include_sensitive">包含敏感資訊</string>
+    <string name="settings_backup_include_sensitive_description">將 API 金鑰、Debrid 金鑰、附加元件、Live TV 與 Discord 應用程式 ID 加入匯出的檔案。請妥善保管該檔案</string>
+    <string name="settings_backup_export">匯出設定</string>
+    <string name="settings_backup_export_description">將設定與外掛儲存至檔案。集合、追蹤器與你的 Nuvio 帳戶絕不會包含在內</string>
+    <string name="settings_backup_export_done">設定已匯出</string>
+    <string name="settings_backup_export_failed">無法匯出設定</string>
+    <string name="settings_backup_import">匯入設定</string>
+    <string name="settings_backup_import_description">從匯出的檔案還原設定</string>
+    <string name="settings_backup_importing">正在匯入設定…</string>
+    <string name="settings_backup_import_confirm_title">匯入設定？</string>
+    <string name="settings_backup_import_confirm_message">此檔案的設定將取代此個人檔案的目前設定。缺少的外掛將會新增。你的 API 金鑰、附加元件與 Live TV 維持不變。</string>
+    <string name="settings_backup_import_confirm_message_sensitive">此檔案的設定將取代此個人檔案的目前設定，包括 API 金鑰與 Debrid 金鑰。缺少的附加元件、外掛與 Live TV 來源將會新增。</string>
+    <string name="settings_backup_import_confirm_action">匯入</string>
+    <string name="settings_backup_import_done">設定已匯入</string>
+    <string name="settings_backup_import_partial">設定已匯入，但部分區段無法套用</string>
+    <string name="settings_backup_import_failed">無法匯入設定</string>
+    <string name="settings_backup_import_invalid">此檔案不是 Nuvio 設定匯出檔</string>
+</resources>
