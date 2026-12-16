@@ -362,24 +362,6 @@ object SimklSyncRepository : TrackingProfileStore {
         }
     }
 
-    internal suspend fun commitRating(media: TrackingMediaReference, rating: Int?) {
-        ensureLoaded()
-        val generation = profileGeneration
-        val profileId = ProfileRepository.activeProfileId
-        val ratedAt = SimklPlatformClock.nowEpochMs().epochMsToUtcIso()
-        val committed = snapshotMutex.withLock {
-            if (generation != profileGeneration || profileId != ProfileRepository.activeProfileId) {
-                return@withLock true
-            }
-            val current = _state.value
-            val snapshot = current.snapshot.withRating(media, rating, ratedAt) ?: return@withLock false
-            SimklSyncStorage.savePayload(json.encodeToString(snapshot))
-            _state.value = current.copy(snapshot = snapshot)
-            true
-        }
-        if (!committed) refreshAsync(TrackingRefreshIntent.INVALIDATED, SimklRefreshOrigin.MUTATION)
-    }
-
     override fun onProfileChanged() {
         // The answers belong to the profile that gave them: a profile switch starts from nothing.
         SimklRewatchConsentRepository.clear()

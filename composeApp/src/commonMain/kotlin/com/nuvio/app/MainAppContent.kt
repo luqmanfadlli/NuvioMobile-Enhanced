@@ -2192,7 +2192,10 @@ internal fun MainAppContent(
                     externalPlayerId = playerSettingsUiState.externalPlayerId,
                     externalPlayerNotConfiguredText = externalPlayerNotConfiguredText,
                     externalPlayerFailedText = externalPlayerFailedText,
-                    onExternalPlayerLaunch = { launch -> lastExternalPlayerLaunch = launch },
+                    onExternalPlayerLaunch = { launch, contentEndSeconds ->
+                        lastExternalPlayerLaunch = launch
+                        lastExternalContentEndSeconds = contentEndSeconds
+                    },
                     launchExternalPlayer = launchExternalPlayer,
                     openExternalStreamUrl = ::openExternalStreamUrl,
                     onOpenPartyMedia = ::openPartyMedia,

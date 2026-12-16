@@ -1523,8 +1523,9 @@ internal fun buildHomeNextUpSeedCandidates(
             compareByDescending<CompletedSeriesCandidate> { candidate -> candidate.markedAtEpochMs }
                 .thenByDescending { candidate -> candidate.seasonNumber }
                 .thenByDescending { candidate -> candidate.episodeNumber },
-        ),
+        ).distinctBySeedContentIdentity(canonicalSeedContentId),
         runs = simklRewatchRuns,
+        canonicalSeedContentId = canonicalSeedContentId,
     )
 }
 
@@ -1540,6 +1541,7 @@ internal fun buildHomeNextUpSeedCandidates(
 internal fun applyRewatchRunPositions(
     candidates: List<CompletedSeriesCandidate>,
     runs: List<RewatchRunPosition>,
+    canonicalSeedContentId: (String) -> String = { it },
 ): List<CompletedSeriesCandidate> {
     if (runs.isEmpty()) return candidates
     val withRunPositions = candidates.map { candidate ->
