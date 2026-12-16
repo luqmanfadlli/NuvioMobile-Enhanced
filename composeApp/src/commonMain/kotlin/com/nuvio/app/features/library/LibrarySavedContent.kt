@@ -114,7 +114,7 @@ internal fun LibrarySavedControls(
     }
 
     val leadingChips: @Composable (Boolean) -> Unit = { fillWidth ->
-        if (layoutMode == LibraryLayoutMode.VERTICAL && sourceMode.isRemoteTrackingSource) {
+        if (layoutMode == LibraryLayoutMode.VERTICAL) {
             val selectedSection = verticalProjection.availableSections
                 .firstOrNull { section -> section.type == verticalProjection.selectedSectionKey }
             FacetSlot(fillWidth) {
