@@ -8,6 +8,7 @@ import org.jetbrains.compose.resources.getString
 actual object AppUpdaterPlatform {
     actual val isSupported: Boolean = false
     actual val isDebugBuild: Boolean = false
+    actual val packageExtension: String = "apk"
 
     actual fun getSupportedAbis(): List<String> = emptyList()
 
