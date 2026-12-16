@@ -1,5 +1,8 @@
 package com.nuvio.app.features.library
 
+import com.nuvio.app.features.settings.librarySourceModeLabel
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import com.nuvio.app.features.cloud.CloudMetadataRepository
 import com.nuvio.app.features.cloud.CloudLibraryViewSettings
 import com.nuvio.app.features.cloud.CloudTitleMeta
@@ -207,6 +210,7 @@ fun LibraryScreen(
     onSectionViewAllClick: ((LibrarySection, LibrarySortOption) -> Unit)? = null,
     onCloudFilePlay: ((CloudLibraryItem, CloudLibraryFile) -> Unit)? = null,
     onConnectCloudClick: (() -> Unit)? = null,
+    onConnectTrackingClick: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
     onCatalogClick: ((HomeCatalogSection) -> Unit)? = null,
     onPreviewClick: ((MetaPreview) -> Unit)? = null,
@@ -622,12 +626,32 @@ fun LibraryScreen(
                         LibraryDownloadsButton(onClick = onDownloadsClick)
                     }
                 }
+                var savedSourcePickerVisible by remember { mutableStateOf(false) }
                 LibrarySourceSwitch(
                     selectedMode = sourceMode,
+                    savedLabel = librarySourceModeLabel(uiState.sourceMode),
                     showServers = hasServers,
-                    onModeSelected = LibraryDisplaySettingsRepository::setViewMode,
+                    onModeSelected = { mode ->
+                        if (mode == LibraryViewMode.Saved && sourceMode == LibraryViewMode.Saved) {
+                            savedSourcePickerVisible = true
+                        } else {
+                            LibraryDisplaySettingsRepository.setViewMode(mode)
+                        }
+                    },
                     modifier = Modifier.padding(horizontal = 16.dp),
                 )
+                if (savedSourcePickerVisible) {
+                    val pickerWindowSize = LocalWindowInfo.current.containerSize
+                    val pickerShortSide = with(LocalDensity.current) {
+                        minOf(pickerWindowSize.width, pickerWindowSize.height).toDp()
+                    }
+                    LibrarySavedSourcePicker(
+                        selectedSource = uiState.sourceMode,
+                        isTablet = pickerShortSide >= 600.dp,
+                        onConnectClick = onConnectTrackingClick,
+                        onDismiss = { savedSourcePickerVisible = false },
+                    )
+                }
                 Spacer(modifier = Modifier.height(6.dp))
             }
         }
@@ -1181,6 +1205,7 @@ private fun LazyListScope.cloudLibrarySkeletonItems() {
 @Composable
 private fun LibrarySourceSwitch(
     selectedMode: LibraryViewMode,
+    savedLabel: String,
     showServers: Boolean,
     onModeSelected: (LibraryViewMode) -> Unit,
     modifier: Modifier = Modifier,
@@ -1197,9 +1222,10 @@ private fun LibrarySourceSwitch(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             LibraryChip(
-                label = stringResource(Res.string.library_source_saved),
+                label = savedLabel,
                 selected = selectedMode == LibraryViewMode.Saved,
                 onClick = { onModeSelected(LibraryViewMode.Saved) },
+                trailingIcon = Icons.Rounded.ArrowDropDown,
             )
             LibraryChip(
                 label = stringResource(Res.string.library_source_downloaded),
@@ -1338,6 +1364,7 @@ private fun LibraryChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     expanded: Boolean = false,
+    trailingIcon: ImageVector? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     Surface(
@@ -1372,6 +1399,14 @@ private fun LibraryChip(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (trailingIcon != null) {
+                Icon(
+                    imageVector = trailingIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = if (selected) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
