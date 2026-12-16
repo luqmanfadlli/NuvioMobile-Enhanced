@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_settings_page_profile">個人檔案</string>
+    <string name="compose_settings_root_profile_title">個人檔案</string>
+    <string name="compose_settings_root_profile_description">檢視目前個人檔案的活動、媒體庫與品味洞察</string>
+
+    <string name="profile_insights_title">%1$s</string>
+    <string name="profile_insights_subtitle">你的觀看活動與已儲存內容的快照</string>
+    <string name="profile_insights_switch_profile">切換個人檔案</string>
+    <string name="profile_insights_edit_profile">編輯個人檔案</string>
+
+    <string name="profile_insights_section_overview">總覽</string>
+    <string name="profile_insights_section_taste">品味</string>
+
+    <string name="profile_insights_hero_continue">觀看中</string>
+    <string name="profile_insights_hero_library">已儲存</string>
+    <string name="profile_insights_hero_upcoming">即將推出</string>
+    <string name="profile_insights_hero_watched">已觀看</string>
+    <string name="profile_insights_hero_episodes">劇集</string>
+
+    <string name="profile_insights_stat_continue">繼續觀看</string>
+    <string name="profile_insights_stat_continue_caption">進行中的作品</string>
+    <string name="profile_insights_stat_watched">已觀看電影</string>
+    <string name="profile_insights_stat_completed">已完成</string>
+    <string name="profile_insights_stat_completed_caption">你從頭看到尾的影集</string>
+    <string name="profile_insights_stat_ongoing">進行中</string>
+    <string name="profile_insights_stat_ongoing_caption">你已開始但尚未看完的影集</string>
+    <string name="profile_insights_stat_library">媒體庫</string>
+    <string name="profile_insights_stat_library_caption">已儲存至媒體庫的作品</string>
+    <string name="profile_insights_stat_time">觀看時間</string>
+    <string name="profile_insights_stat_time_caption">依作品片長估算的追蹤時間</string>
+    <string name="profile_insights_stat_upcoming">即將推出</string>
+    <string name="profile_insights_stat_upcoming_caption">已儲存且即將發行的作品</string>
+
+    <string name="profile_insights_collection_count">%1$d 部作品</string>
+    <string name="profile_insights_days_hours">%1$d 天 %2$d 小時</string>
+    <string name="profile_insights_days">%1$d 天</string>
+    <string name="profile_insights_hours">%1$d 小時</string>
+    <string name="profile_insights_minutes">%1$d 分鐘</string>
+
+    <string name="profile_insights_taste_dna_title">品味 DNA</string>
+    <string name="profile_insights_taste_subtitle">依據你觀看的類型與內容類型</string>
+    <string name="profile_insights_taste_empty">仍在學習</string>
+    <string name="profile_insights_taste_balance_title">電影與影集比例</string>
+    <string name="profile_insights_type_movie">電影</string>
+    <string name="profile_insights_type_series">影集</string>
+    <string name="profile_insights_genre_others">其他</string>
+    <string name="profile_insights_genre_chart_description">類型分佈：%1$s</string>
+    <string name="profile_insights_type_watch_time_split">觀看時間：%1$d%% 電影 · %2$d%% 影集</string>
+    <string name="profile_insights_genre_partial">目前依據 %2$d 部作品中的 %1$d 部</string>
+    <string name="profile_insights_details_progress">正在載入作品詳細資料 · %1$d，共 %2$d</string>
+    <string name="profile_insights_genre_failures">%1$d 部作品無法載入類型</string>
+    <string name="profile_insights_genre_failures_single">1 部作品無法載入類型</string>
+
+    <string name="profile_insights_refresh">重新整理</string>
+    <string name="profile_insights_refreshing">重新整理中…</string>
+    <string name="profile_insights_pull_to_refresh">向下拉以從你的帳戶重新整理</string>
+    <string name="profile_insights_updated_just_now">剛剛更新</string>
+    <string name="profile_insights_updated_minutes">%1$d 分鐘前更新</string>
+    <string name="profile_insights_updated_hours">%1$d 小時前更新</string>
+    <string name="profile_insights_updated_days">%1$d 天前更新</string>
+
+    <string name="profile_insights_taste_balance_learning">正在了解你的品味</string>
+    <string name="profile_insights_taste_balance_movie">偏好電影</string>
+    <string name="profile_insights_taste_balance_series">偏好影集</string>
+    <string name="profile_insights_taste_balance_balanced">均衡</string>
+
+    <string name="profile_insights_taste_chip_learning">學習中</string>
+    <string name="profile_insights_taste_chip_movie">電影迷</string>
+    <string name="profile_insights_taste_chip_series">影集迷</string>
+    <string name="profile_insights_taste_chip_balanced">均衡觀眾</string>
+    <string name="profile_insights_taste_chip_binge">追劇達人</string>
+    <string name="profile_insights_taste_chip_active">高度活躍</string>
+    <string name="profile_insights_taste_chip_collector">收藏家</string>
+    <string name="profile_insights_taste_chip_radar">發行雷達</string>
+    <string name="profile_insights_taste_chip_completionist">完成主義者</string>
+    <string name="profile_insights_details_progress_paused">正在載入作品詳細資料 · %1$d，共 %2$d · 將於 %3$d 分鐘後繼續</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_avoid_display_cutout">避開瀏海與圓角</string>
+    <string name="settings_playback_avoid_display_cutout_description">將播放器控制項向內移，以免瀏海、相機開孔或螢幕圓角遮住它們。</string>
+</resources>
