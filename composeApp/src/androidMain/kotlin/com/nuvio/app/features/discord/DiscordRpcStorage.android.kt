@@ -6,6 +6,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -17,6 +18,8 @@ internal actual object DiscordRpcStorage {
     private const val userKey = "user_payload"
     private const val tokenKey = "token"
     private const val keyAlias = "com.nuvio.media.discord.token.v1"
+    private const val TokenReadAttempts = 3
+    private const val TokenReadRetryDelayMs = 150L
 
     private var preferences: SharedPreferences? = null
     private val lock = Any()
@@ -24,6 +27,8 @@ internal actual object DiscordRpcStorage {
     fun initialize(context: Context) {
         preferences = context.applicationContext.getSharedPreferences(preferencesName, Context.MODE_PRIVATE)
     }
+
+    actual fun isReady(): Boolean = preferences != null
 
     actual fun loadSettingsPayload(): String? =
         preferences?.getString(settingsKey, null)
@@ -47,17 +52,29 @@ internal actual object DiscordRpcStorage {
     actual fun loadToken(): String? = synchronized(lock) {
         val prefs = preferences ?: return@synchronized null
         val value = prefs.getString(tokenKey, null) ?: return@synchronized null
-        try {
-            val parts = value.split('.', limit = 2)
-            require(parts.size == 2)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, decode(parts[0])))
-            cipher.updateAAD("$keyAlias:$tokenKey".toByteArray(Charsets.UTF_8))
-            cipher.doFinal(decode(parts[1])).toString(Charsets.UTF_8)
-        } catch (_: Exception) {
-            prefs.edit().remove(tokenKey).commit()
-            null
+        repeat(TokenReadAttempts) { attempt ->
+            try {
+                return@synchronized decryptToken(value)
+            } catch (_: AEADBadTagException) {
+                prefs.edit().remove(tokenKey).commit()
+                return@synchronized null
+            } catch (_: IllegalArgumentException) {
+                prefs.edit().remove(tokenKey).commit()
+                return@synchronized null
+            } catch (_: Exception) {
+                if (attempt < TokenReadAttempts - 1) Thread.sleep(TokenReadRetryDelayMs)
+            }
         }
+        null
+    }
+
+    private fun decryptToken(value: String): String {
+        val parts = value.split('.', limit = 2)
+        require(parts.size == 2)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(128, decode(parts[0])))
+        cipher.updateAAD("$keyAlias:$tokenKey".toByteArray(Charsets.UTF_8))
+        return cipher.doFinal(decode(parts[1])).toString(Charsets.UTF_8)
     }
 
     actual fun saveToken(token: String?) {
