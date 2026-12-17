@@ -125,6 +125,7 @@ fun AppUpdaterHost(
                         {
                             controller.dismissDialog()
                             runCatching { uriHandler.openUri(availableUpdate.assetUrl) }
+                            Unit
                         }
                     } else {
                         controller::downloadUpdate
