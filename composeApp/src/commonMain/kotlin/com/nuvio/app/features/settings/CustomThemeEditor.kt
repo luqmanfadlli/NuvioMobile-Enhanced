@@ -92,6 +92,7 @@ internal fun CustomThemeEditor(
     }
 
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = ::dismiss,
         sheetState = sheetState,
         fullHeight = true,

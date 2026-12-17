@@ -133,6 +133,7 @@ private fun AppIconPickerBottomSheet(
     }
 
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = ::dismiss,
         sheetState = sheetState,
     ) {

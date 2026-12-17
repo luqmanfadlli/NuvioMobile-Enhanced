@@ -94,6 +94,7 @@ private fun MdbListLibraryListsBottomSheet(
     }
 
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = ::dismiss,
         sheetState = sheetState,
     ) {

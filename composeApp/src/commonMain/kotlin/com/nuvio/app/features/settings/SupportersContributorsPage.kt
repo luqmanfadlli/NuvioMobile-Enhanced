@@ -926,6 +926,7 @@ private fun CommunityDetailsDialog(
     content: @Composable () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
         message = subtitle?.takeIf(String::isNotBlank),

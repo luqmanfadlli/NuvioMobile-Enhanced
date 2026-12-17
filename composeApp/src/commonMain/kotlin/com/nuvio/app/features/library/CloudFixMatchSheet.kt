@@ -95,7 +95,7 @@ internal fun CloudFixMatchSheet(entry: CloudPosterEntry, onDismiss: () -> Unit) 
 
     LaunchedEffect(entry, series) { runSearch() }
 
-    NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    NuvioModalBottomSheet(scrollContent = false, onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
