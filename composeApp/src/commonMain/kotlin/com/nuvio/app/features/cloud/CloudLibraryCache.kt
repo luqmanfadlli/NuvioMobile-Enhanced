@@ -37,6 +37,12 @@ private data class CachedCloudLibraryItem(
 private data class CachedCloudLibraryProvider(
     val providerId: String,
     val items: List<CachedCloudLibraryItem> = emptyList(),
+    val savedAtEpochMs: Long = 0L,
+)
+
+internal data class CachedCloudLibrary(
+    val providers: List<CloudLibraryProviderState>,
+    val savedAtEpochMs: Map<String, Long>,
 )
 
 @Serializable
@@ -48,21 +54,34 @@ private data class CachedCloudLibraryPayload(
 internal object CloudLibraryCacheStore {
     private fun path(): String = "cloud_library/${ProfileScopedKey.of("items")}.json"
 
-    fun load(signature: List<String>): List<CloudLibraryProviderState>? = runCatching {
+    fun load(
+        signature: List<String>,
+        providerLookup: (String) -> DebridProvider?,
+    ): CachedCloudLibrary? = runCatching {
         if (signature.isEmpty()) return null
         val payload = AppFileCache.read(path())?.takeIf(String::isNotBlank) ?: return null
         val decoded = cloudLibraryCacheJson.decodeFromString<CachedCloudLibraryPayload>(payload)
         if (decoded.signature != signature) return null
-        decoded.providers.mapNotNull { cachedProvider ->
-            val provider = DebridProviders.byId(cachedProvider.providerId) ?: return@mapNotNull null
-            CloudLibraryProviderState(
+        val restored = decoded.providers.mapNotNull { cachedProvider ->
+            val provider = DebridProviders.byId(cachedProvider.providerId)
+                ?: providerLookup(cachedProvider.providerId)
+                ?: return@mapNotNull null
+            cachedProvider to CloudLibraryProviderState(
                 provider = provider,
                 items = cachedProvider.items.mapNotNull { it.toCloudLibraryItem(provider) },
             )
         }
+        CachedCloudLibrary(
+            providers = restored.map { it.second },
+            savedAtEpochMs = restored.associate { (cached, state) -> state.providerId to cached.savedAtEpochMs },
+        )
     }.getOrNull()
 
-    fun save(signature: List<String>, providers: List<CloudLibraryProviderState>) {
+    fun save(
+        signature: List<String>,
+        providers: List<CloudLibraryProviderState>,
+        savedAtEpochMs: Map<String, Long> = emptyMap(),
+    ) {
         runCatching {
             if (signature.isEmpty()) {
                 AppFileCache.write(path(), "")
@@ -74,6 +93,7 @@ internal object CloudLibraryCacheStore {
                     CachedCloudLibraryProvider(
                         providerId = providerState.providerId,
                         items = providerState.items.map { it.toCachedCloudLibraryItem() },
+                        savedAtEpochMs = savedAtEpochMs[providerState.providerId] ?: 0L,
                     )
                 },
             )
