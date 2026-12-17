@@ -45,6 +45,7 @@ actual object PlayerSettingsStorage {
     private const val seekPreviewEnabledKey = "seek_preview_enabled"
     private const val seekPreviewMobileDataKey = "seek_preview_mobile_data_enabled"
     private const val seekPreviewMakersKey = "seek_preview_makers"
+    private const val lastVideoZoomKey = "last_video_zoom"
     private const val seekPreviewDetailedLogsKey = "seek_preview_detailed_logs_enabled"
     private const val movieRecommendationsEnabledKey = "movie_recommendations_enabled"
     private const val autoShowSubtitlesOnRewindEnabledKey = "auto_show_subtitles_on_rewind_enabled"
@@ -477,6 +478,15 @@ actual object PlayerSettingsStorage {
 
     actual fun saveSeekPreviewMakers(count: Int) {
         saveInt(seekPreviewMakersKey, count)
+    }
+
+    actual fun loadLastVideoZoom(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(lastVideoZoomKey))
+
+    actual fun saveLastVideoZoom(payload: String?) {
+        val defaults = NSUserDefaults.standardUserDefaults
+        val key = ProfileScopedKey.of(lastVideoZoomKey)
+        if (payload == null) defaults.removeObjectForKey(key) else defaults.setObject(payload, forKey = key)
     }
 
     actual fun loadSeekPreviewMobileDataEnabled(): Boolean? = loadBoolean(seekPreviewMobileDataKey)

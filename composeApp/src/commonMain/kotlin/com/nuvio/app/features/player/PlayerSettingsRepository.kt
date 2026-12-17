@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import kotlin.math.roundToInt
 import com.nuvio.app.features.streams.SmartStreamSettingsRepository
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
@@ -212,6 +213,8 @@ object PlayerSettingsRepository {
     private var seekPreviewMobileDataEnabled = false
     private var seekPreviewDetailedLogsEnabled = false
     private var seekPreviewMakers = DefaultSeekPreviewMakers
+    private var lastVideoZoomKey: String? = null
+    private var lastVideoZoom = 1f
     private var movieRecommendationsEnabled = true
     private var autoShowSubtitlesOnRewindEnabled = true
     private var autoShowSubtitlesOnMuteEnabled = true
@@ -349,6 +352,8 @@ object PlayerSettingsRepository {
         seekPreviewMobileDataEnabled = false
         seekPreviewDetailedLogsEnabled = false
         seekPreviewMakers = DefaultSeekPreviewMakers
+        lastVideoZoomKey = null
+        lastVideoZoom = 1f
         movieRecommendationsEnabled = true
         autoShowSubtitlesOnRewindEnabled = true
         autoShowSubtitlesOnMuteEnabled = true
@@ -482,6 +487,14 @@ object PlayerSettingsRepository {
         seekPreviewDetailedLogsEnabled = PlayerSettingsStorage.loadSeekPreviewDetailedLogsEnabled() ?: false
         seekPreviewMakers = (PlayerSettingsStorage.loadSeekPreviewMakers() ?: DefaultSeekPreviewMakers)
             .coerceIn(MinSeekPreviewMakers, MaxSeekPreviewMakers)
+        PlayerSettingsStorage.loadLastVideoZoom()?.let { payload ->
+            val zoom = payload.substringBefore('|').toIntOrNull()
+            val key = payload.substringAfter('|', "")
+            if (zoom != null && key.isNotBlank()) {
+                lastVideoZoomKey = key
+                lastVideoZoom = (zoom / 1000f).coerceIn(PlayerMinVideoZoom, PlayerMaxVideoZoom)
+            }
+        }
         movieRecommendationsEnabled = PlayerSettingsStorage.loadMovieRecommendationsEnabled() ?: true
         autoShowSubtitlesOnRewindEnabled = PlayerSettingsStorage.loadAutoShowSubtitlesOnRewindEnabled() ?: true
         autoShowSubtitlesOnMuteEnabled = PlayerSettingsStorage.loadAutoShowSubtitlesOnMuteEnabled() ?: true
@@ -885,6 +898,24 @@ object PlayerSettingsRepository {
         seekPreviewMakers = coerced
         publish()
         PlayerSettingsStorage.saveSeekPreviewMakers(coerced)
+    }
+
+    fun videoZoomFor(releaseKey: String?): Float {
+        ensureLoaded()
+        if (releaseKey == null) return 1f
+        if (releaseKey == lastVideoZoomKey) return lastVideoZoom
+        setLastVideoZoom(releaseKey, 1f)
+        return 1f
+    }
+
+    fun setLastVideoZoom(releaseKey: String?, zoom: Float) {
+        ensureLoaded()
+        if (releaseKey == null) return
+        val coerced = zoom.coerceIn(PlayerMinVideoZoom, PlayerMaxVideoZoom)
+        if (lastVideoZoomKey == releaseKey && lastVideoZoom == coerced) return
+        lastVideoZoomKey = releaseKey
+        lastVideoZoom = coerced
+        PlayerSettingsStorage.saveLastVideoZoom("${(coerced * 1000f).roundToInt()}|$releaseKey")
     }
 
     fun setMovieRecommendationsEnabled(enabled: Boolean) {
