@@ -31,6 +31,7 @@ data class CloudTitleMeta(
     val poster: String? = null,
     val background: String? = null,
     val year: Int? = null,
+    val genreIds: List<Int>? = null,
     val checkedAtMs: Long = 0,
     val manual: Boolean = false,
 ) {
@@ -67,12 +68,18 @@ object CloudMetadataRepository {
     private const val FlushIntervalMs = 1500L
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = MapSerializer(String.serializer(), CloudTitleMeta.serializer())
+    private const val GenreCachePath = "cloud_library/tmdb_genres.json"
+    private val genreSerializer = MapSerializer(Int.serializer(), String.serializer())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Mutex()
     private val inFlight = mutableSetOf<String>()
     private val _metas = MutableStateFlow<Map<String, CloudTitleMeta>>(emptyMap())
     val metas: StateFlow<Map<String, CloudTitleMeta>> = _metas.asStateFlow()
     private var loaded = false
+    private val _genreNames = MutableStateFlow<Map<Int, String>>(emptyMap())
+    val genreNames: StateFlow<Map<Int, String>> = _genreNames.asStateFlow()
+    private var genreNamesRequested = false
+    private val genreBackfillInFlight = mutableSetOf<String>()
 
     private fun ensureLoaded() {
         if (loaded) return
@@ -130,6 +137,73 @@ object CloudMetadataRepository {
         }
     }
 
+    fun requestGenres(items: List<CloudLibraryItem>) {
+        ensureLoaded()
+        if (!genreNamesRequested) {
+            genreNamesRequested = true
+            scope.launch { loadGenreNames() }
+        }
+        val current = _metas.value
+        val missing = items.asSequence()
+            .flatMap { it.cloudTitleFiles().asSequence() }
+            .mapNotNull { it.parsed?.lookupKey }
+            .distinct()
+            .mapNotNull { key -> current[key]?.takeIf { it.found && it.genreIds == null }?.let { key to it } }
+            .groupBy({ (_, meta) -> "${meta.type}:${meta.tmdbId}" }, { (key, _) -> key })
+        if (missing.isEmpty()) return
+        scope.launch {
+            val pending = lock.withLock { missing.keys.filter { genreBackfillInFlight.add(it) } }
+            try {
+                pending.chunked(FlushBatchSize).forEach { chunk ->
+                    val resolved = chunk.mapNotNull { titleKey ->
+                        val endpoint = if (titleKey.startsWith("series:")) "tv" else "movie"
+                        val tmdbId = titleKey.substringAfter(':')
+                        val genres = try {
+                            fetch<TmdbGenres>("$endpoint/$tmdbId")?.genres
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            null
+                        } ?: return@mapNotNull null
+                        rememberGenreNames(genres)
+                        titleKey to genres.map { it.id }
+                    }.toMap()
+                    if (resolved.isNotEmpty()) {
+                        _metas.update { metas ->
+                            metas + resolved.flatMap { (titleKey, ids) ->
+                                missing[titleKey].orEmpty().mapNotNull { key ->
+                                    metas[key]
+                                        ?.takeIf { "${it.type}:${it.tmdbId}" == titleKey }
+                                        ?.let { key to it.copy(genreIds = ids) }
+                                }
+                            }
+                        }
+                    }
+                }
+                persist()
+            } finally {
+                lock.withLock { genreBackfillInFlight.removeAll(pending.toSet()) }
+            }
+        }
+    }
+
+    private suspend fun loadGenreNames() {
+        runCatching {
+            AppFileCache.read(GenreCachePath)?.takeIf { it.isNotBlank() }
+                ?.let { json.decodeFromString(genreSerializer, it) }
+        }.getOrNull()?.let { cached -> _genreNames.update { cached + it } }
+        listOf("genre/movie/list", "genre/tv/list").forEach { endpoint ->
+            val genres = runCatching { fetch<TmdbGenres>(endpoint)?.genres }.getOrNull() ?: return@forEach
+            rememberGenreNames(genres)
+        }
+        runCatching { AppFileCache.write(GenreCachePath, json.encodeToString(genreSerializer, _genreNames.value)) }
+    }
+
+    private fun rememberGenreNames(genres: List<TmdbGenre>) {
+        val named = genres.mapNotNull { genre -> genre.name?.takeIf { it.isNotBlank() }?.let { genre.id to it } }
+        if (named.isNotEmpty()) _genreNames.update { it + named }
+    }
+
     private fun publish(batch: Map<String, CloudTitleMeta>) {
         if (batch.isEmpty()) return
         _metas.update { current -> current + batch.filterKeys { current[it]?.manual != true } }
@@ -147,6 +221,7 @@ object CloudMetadataRepository {
                     poster = result.posterPath?.let(::posterUrl),
                     background = result.backdropPath?.let(::backdropUrl),
                     year = result.firstAirDate?.take(4)?.toIntOrNull(),
+                genreIds = result.genreIds.orEmpty(),
                 )
             }
         } else {
@@ -158,6 +233,7 @@ object CloudMetadataRepository {
                     poster = result.posterPath?.let(::posterUrl),
                     background = result.backdropPath?.let(::backdropUrl),
                     year = result.releaseDate?.take(4)?.toIntOrNull(),
+                genreIds = result.genreIds.orEmpty(),
                 )
             }
         }
@@ -202,6 +278,7 @@ object CloudMetadataRepository {
                 poster = result.posterPath?.let(::posterUrl),
                 background = result.backdropPath?.let(::backdropUrl),
                 year = result.firstAirDate?.take(4)?.toIntOrNull(),
+                genreIds = result.genreIds.orEmpty(),
                 checkedAtMs = now,
             )
         } else {
@@ -218,6 +295,7 @@ object CloudMetadataRepository {
                 poster = result.posterPath?.let(::posterUrl),
                 background = result.backdropPath?.let(::backdropUrl),
                 year = result.releaseDate?.take(4)?.toIntOrNull(),
+                genreIds = result.genreIds.orEmpty(),
                 checkedAtMs = now,
             )
         }
@@ -248,6 +326,7 @@ object CloudMetadataRepository {
         @SerialName("poster_path") val posterPath: String? = null,
         @SerialName("backdrop_path") val backdropPath: String? = null,
         @SerialName("release_date") val releaseDate: String? = null,
+        @SerialName("genre_ids") val genreIds: List<Int>? = null,
     )
 
     @Serializable
@@ -260,8 +339,15 @@ object CloudMetadataRepository {
         @SerialName("poster_path") val posterPath: String? = null,
         @SerialName("backdrop_path") val backdropPath: String? = null,
         @SerialName("first_air_date") val firstAirDate: String? = null,
+        @SerialName("genre_ids") val genreIds: List<Int>? = null,
     )
 
     @Serializable
     private data class ExternalIds(@SerialName("imdb_id") val imdbId: String? = null)
+
+    @Serializable
+    private data class TmdbGenre(val id: Int, val name: String? = null)
+
+    @Serializable
+    private data class TmdbGenres(val genres: List<TmdbGenre>? = null)
 }
