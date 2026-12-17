@@ -154,7 +154,7 @@ internal object DiscordRpcRepository {
     private const val UPDATE_DEBOUNCE_MS = 1_000L
     private const val SEEK_TOLERANCE_MS = 3_000L
     private const val DURATION_BUCKET_MS = 5_000L
-    private const val FAILURE_COOLDOWN_MS = 60_000L
+    private const val FAILURE_COOLDOWN_MS = 30_000L
     private const val TEST_PRESENCE_DURATION_MS = 60_000L
 
     private val json = Json {
@@ -175,13 +175,14 @@ internal object DiscordRpcRepository {
     private var rpcErrorJob: Job? = null
     private var testJob: Job? = null
     private var updateJob: Job? = null
+    private var retryJob: Job? = null
     private var lastSignature: Any? = null
     private var lastStartEpochMs: Long? = null
     private var lastHiddenReason: String? = null
     private var retryAfterEpochMs = 0L
 
     fun ensureLoaded() {
-        if (hasLoaded) return
+        if (hasLoaded || !DiscordRpcStorage.isReady()) return
         hasLoaded = true
         val settings = DiscordRpcStorage.loadSettingsPayload()
             ?.let { payload -> runCatching { json.decodeFromString<DiscordRpcSettings>(payload) }.getOrNull() }
@@ -412,7 +413,7 @@ internal object DiscordRpcRepository {
                 status = settings.status,
                 applicationId = applicationId,
             )
-            _uiState.update { it.copy(isPresenceActive = true) }
+            _uiState.update { it.copy(isPresenceActive = client.isRpcRunning()) }
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -428,21 +429,70 @@ internal object DiscordRpcRepository {
             it.copy(
                 connectionState = state,
                 lastError = if (state == DiscordGatewayState.Ready) null else it.lastError,
+                isPresenceActive = state == DiscordGatewayState.Ready && playback != null,
             )
         }
         when (state) {
-            DiscordGatewayState.AuthenticationFailed -> {
-                InAppLogger.warn(TAG, "Token Seems to be invalid, Please Login again")
-                signOut(expired = true)
+            DiscordGatewayState.AuthenticationFailed -> scope.launch { handleAuthenticationFailure(client) }
+            DiscordGatewayState.Failed -> scope.launch {
+                if (rpc === client) {
+                    stopRpc()
+                    scheduleRetry()
+                }
             }
-            DiscordGatewayState.Failed -> {
-                retryAfterEpochMs = nowEpochMs() + FAILURE_COOLDOWN_MS
-                stopRpc()
+            DiscordGatewayState.Ready -> {
+                retryAfterEpochMs = 0L
+                retryJob?.cancel()
+                retryJob = null
             }
-            DiscordGatewayState.Ready -> retryAfterEpochMs = 0L
             else -> Unit
         }
     }
+
+    private suspend fun handleAuthenticationFailure(client: DiscordRpc) {
+        if (rpc !== client) return
+        val currentToken = token ?: return
+        when (verifyToken(currentToken)) {
+            TokenCheck.Invalid -> {
+                InAppLogger.warn(TAG, "Discord rejected the token, signing out")
+                signOut(expired = true)
+            }
+            TokenCheck.Valid, TokenCheck.Unknown -> {
+                InAppLogger.warn(TAG, "Gateway rejected the session but the token still works, retrying later")
+                if (rpc === client) stopRpc()
+                scheduleRetry()
+            }
+        }
+    }
+
+    private fun scheduleRetry() {
+        retryAfterEpochMs = nowEpochMs() + FAILURE_COOLDOWN_MS
+        retryJob?.cancel()
+        retryJob = scope.launch {
+            delay(FAILURE_COOLDOWN_MS)
+            retryJob = null
+            retryAfterEpochMs = 0L
+            if (playback != null && token != null) scheduleUpdate(force = true)
+        }
+    }
+
+    private enum class TokenCheck { Valid, Invalid, Unknown }
+
+    private suspend fun verifyToken(candidateToken: String): TokenCheck =
+        try {
+            val status = httpClient.get("${DiscordRpcConfig.DISCORD_API_URL}/users/@me") {
+                header(HttpHeaders.Authorization, candidateToken)
+            }.status.value
+            when (status) {
+                in 200..299 -> TokenCheck.Valid
+                401, 403 -> TokenCheck.Invalid
+                else -> TokenCheck.Unknown
+            }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            TokenCheck.Unknown
+        }
 
     private suspend fun buildCommonRpc(
         info: DiscordPlaybackInfo,
@@ -543,6 +593,8 @@ internal object DiscordRpcRepository {
     private fun signOut(expired: Boolean) {
         testJob?.cancel()
         testJob = null
+        retryJob?.cancel()
+        retryJob = null
         playback = playback?.takeIf { !it.isTest }
         stopRpc()
         token = null

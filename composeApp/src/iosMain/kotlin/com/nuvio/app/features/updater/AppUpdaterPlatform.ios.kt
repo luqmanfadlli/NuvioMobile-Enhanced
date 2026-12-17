@@ -1,36 +1,41 @@
 package com.nuvio.app.features.updater
 
+import com.nuvio.app.core.build.AppFeaturePolicy
 import kotlinx.coroutines.runBlocking
 import platform.Foundation.NSUserDefaults
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.updates_not_available
 import org.jetbrains.compose.resources.getString
 
+private const val IgnoredTagKey = "nuvio_updater_ignored_tag"
+private const val UpdateChannelKey = "nuvio_updater_channel"
+private const val WhatsNewCacheKey = "nuvio_whats_new_cache"
+
 actual object AppUpdaterPlatform {
-    actual val isSupported: Boolean = false
+    actual val isSupported: Boolean = AppFeaturePolicy.inAppUpdaterEnabled
     actual val isDebugBuild: Boolean = false
+    actual val packageExtension: String = "ipa"
+
+    private val defaults: NSUserDefaults
+        get() = NSUserDefaults.standardUserDefaults
+
+    private fun store(key: String, value: String?) {
+        if (value == null) defaults.removeObjectForKey(key) else defaults.setObject(value, forKey = key)
+    }
 
     actual fun getSupportedAbis(): List<String> = emptyList()
 
-    actual fun getIgnoredTag(): String? = null
+    actual fun getIgnoredTag(): String? = defaults.stringForKey(IgnoredTagKey)
 
-    actual fun setIgnoredTag(tag: String?) = Unit
+    actual fun setIgnoredTag(tag: String?) = store(IgnoredTagKey, tag)
 
-    actual fun getUpdateChannel(): String? = null
+    actual fun getUpdateChannel(): String? = defaults.stringForKey(UpdateChannelKey)
 
-    actual fun setUpdateChannel(channel: String) = Unit
+    actual fun setUpdateChannel(channel: String) = store(UpdateChannelKey, channel)
 
-    actual fun getWhatsNewCache(): String? =
-        NSUserDefaults.standardUserDefaults.stringForKey("nuvio_whats_new_cache")
+    actual fun getWhatsNewCache(): String? = defaults.stringForKey(WhatsNewCacheKey)
 
-    actual fun setWhatsNewCache(payload: String?) {
-        val defaults = NSUserDefaults.standardUserDefaults
-        if (payload == null) {
-            defaults.removeObjectForKey("nuvio_whats_new_cache")
-        } else {
-            defaults.setObject(payload, forKey = "nuvio_whats_new_cache")
-        }
-    }
+    actual fun setWhatsNewCache(payload: String?) = store(WhatsNewCacheKey, payload)
 
     actual fun deleteDownloadedApk(path: String) = Unit
 

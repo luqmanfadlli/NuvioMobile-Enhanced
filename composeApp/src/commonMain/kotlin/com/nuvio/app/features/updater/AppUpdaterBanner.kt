@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -99,7 +100,10 @@ fun AppUpdaterHost(
     }
 
     val update = state.update
+    val opensDownloadExternally = AppUpdaterPlatform.packageExtension == "ipa"
     val showBanner = state.showDialog && update != null
+    val uriHandler = LocalUriHandler.current
+
 
     Column(modifier = modifier) {
         AnimatedVisibility(
@@ -117,7 +121,14 @@ fun AppUpdaterHost(
                 AppUpdateBanner(
                     state = state,
                     update = availableUpdate,
-                    onDownload = controller::downloadUpdate,
+                    onDownload = if (opensDownloadExternally) {
+                        {
+                            controller.dismissDialog()
+                            runCatching { uriHandler.openUri(availableUpdate.assetUrl) }
+                        }
+                    } else {
+                        controller::downloadUpdate
+                    },
                     onInstall = controller::installDownloadedUpdate,
                     onShowReleaseNotes = { showReleaseNotes = true },
                     onDismiss = controller::dismissDialog,

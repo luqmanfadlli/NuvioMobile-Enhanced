@@ -3,6 +3,7 @@ package com.nuvio.app.features.updater
 expect object AppUpdaterPlatform {
     val isSupported: Boolean
     val isDebugBuild: Boolean
+    val packageExtension: String
 
     fun getSupportedAbis(): List<String>
 

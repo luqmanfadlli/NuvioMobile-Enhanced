@@ -1,0 +1,33 @@
+<resources>
+    <string name="tracking_source_wetrakr">WeTrakr</string>
+    <string name="settings_wetrakr_library_description">你的 WeTrakr 清單：規劃中、觀看中、等待中、已觀看、暫停與已放棄。</string>
+    <string name="settings_wetrakr_progress_description">來自你的 WeTrakr 播放與已觀看劇集的「繼續觀看」與「下一集」。</string>
+    <string name="library_wetrakr_title">WeTrakr 媒體庫</string>
+    <string name="library_wetrakr_load_failed">無法載入你的 WeTrakr 媒體庫</string>
+    <string name="library_wetrakr_empty_title">你的 WeTrakr 媒體庫是空的</string>
+    <string name="library_wetrakr_empty_message">將電影與節目加入你的 WeTrakr 清單即可在此看到它們。</string>
+    <string name="settings_wetrakr_connect">連接 WeTrakr</string>
+    <string name="settings_wetrakr_connected_as">已連接為 %1$s</string>
+    <string name="settings_wetrakr_connected_description">將你的清單、觀看記錄、評分、Scrobble 與「繼續觀看」與 WeTrakr 同步。</string>
+    <string name="settings_wetrakr_sign_in_description">連接 WeTrakr 以同步你的清單、觀看記錄、評分、Scrobble 與「繼續觀看」。</string>
+    <string name="settings_wetrakr_finish_sign_in">完成登入</string>
+    <string name="settings_wetrakr_approval_description">開啟 WeTrakr 啟用頁面並輸入此代碼。核准後 Nuvio 會自動連接。</string>
+    <string name="settings_wetrakr_open_login">開啟啟用頁面</string>
+    <string name="settings_wetrakr_disconnect">中斷連接 WeTrakr</string>
+    <string name="settings_wetrakr_missing_credentials">此版本無法使用 WeTrakr 連接。</string>
+    <string name="settings_wetrakr_sync_now">立即同步</string>
+    <string name="settings_wetrakr_visit">造訪 WeTrakr</string>
+    <string name="settings_wetrakr_disconnect_description">停止從此個人檔案傳送觀看更新。你的 WeTrakr 清單與記錄會保留。</string>
+    <string name="settings_wetrakr_account_fallback">WeTrakr 使用者</string>
+    <string name="settings_wetrakr_syncing">正在同步你的 WeTrakr 清單…</string>
+    <string name="settings_wetrakr_last_synced">上次同步於 %1$s</string>
+    <string name="settings_wetrakr_auth_denied">連接遭拒絕。請再試一次以連接你的帳戶。</string>
+    <string name="settings_wetrakr_auth_expired">啟用代碼已過期。請再試一次以取得新代碼。</string>
+    <string name="settings_wetrakr_auth_failed">無法連線至 WeTrakr 以開始登入。請再試一次。</string>
+    <string name="settings_wetrakr_auth_rate_limited">登入嘗試次數過多。請等待 15 分鐘後再試。</string>
+    <string name="settings_wetrakr_app_suspended">WeTrakr 已暫停此應用程式。請稍後再試。</string>
+    <string name="settings_wetrakr_auth_revoked">你的 WeTrakr 連接已過期或被撤銷。請重新連接以恢復同步。</string>
+    <string name="settings_wetrakr_unavailable">無法與 WeTrakr 同步。請再試一次。</string>
+    <string name="settings_wetrakr_rate_limited">已達 WeTrakr 的請求上限。同步將很快恢復。</string>
+    <string name="settings_wetrakr_plan_limit">這需要 WeTrakr VIP，或已超出你方案的限額。</string>
+</resources>
