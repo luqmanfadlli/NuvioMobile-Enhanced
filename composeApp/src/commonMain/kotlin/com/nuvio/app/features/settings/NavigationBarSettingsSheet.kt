@@ -121,7 +121,7 @@ internal fun NavigationBarSettingsSheet(
     }
     var defaultIconColorExpanded by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
-    NuvioModalBottomSheet(onDismissRequest = dismiss, sheetState = sheetState) {
+    NuvioModalBottomSheet(scrollContent = false, onDismissRequest = dismiss, sheetState = sheetState) {
         LazyColumn(
             modifier = Modifier.fillMaxWidth(),
             state = listState,

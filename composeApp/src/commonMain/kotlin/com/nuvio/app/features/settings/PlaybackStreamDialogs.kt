@@ -66,6 +66,7 @@ internal fun StreamAutoPlayModeDialog(
     )
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.settings_playback_stream_selection_mode),
     ) {
@@ -145,6 +146,7 @@ internal fun StreamAutoPlaySourceDialog(
     }
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title ?: stringResource(Res.string.settings_playback_source_scope),
     ) {
@@ -187,6 +189,7 @@ internal fun StreamAutoPlayProviderSelectionDialog(
     }
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = {
             onSelectionSaved(selected)
             onDismiss()
@@ -265,6 +268,7 @@ internal fun StreamAutoPlayRegexDialog(
     )
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.settings_playback_regex_pattern),
     ) {

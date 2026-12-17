@@ -101,6 +101,7 @@ fun DownloadsQueueDialog(
     val counts = displayedItems.statusCounts()
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismissRequest,
         modifier = Modifier.padding(16.dp),
     ) {

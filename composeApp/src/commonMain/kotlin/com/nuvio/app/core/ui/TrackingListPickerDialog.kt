@@ -49,6 +49,7 @@ fun TrackingListPickerDialog(
     val showSourceTitles = sources.size > 1
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
     ) {

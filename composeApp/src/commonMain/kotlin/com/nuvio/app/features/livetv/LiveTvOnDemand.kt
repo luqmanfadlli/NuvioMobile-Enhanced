@@ -494,6 +494,7 @@ internal fun LiveTvSeriesSheet(
     }
 
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = dismiss,
         sheetState = sheetState,
     ) {

@@ -77,6 +77,7 @@ internal fun <B : Enum<B>> LegacyPlayerButtonsSettingsDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
         message = stringResource(Res.string.settings_playback_toolbar_note),

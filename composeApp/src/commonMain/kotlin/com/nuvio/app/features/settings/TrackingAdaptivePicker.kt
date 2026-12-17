@@ -103,6 +103,7 @@ private fun <T> TrackingPickerBottomSheet(
     }
 
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = ::dismiss,
         sheetState = sheetState,
     ) {

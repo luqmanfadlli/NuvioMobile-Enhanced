@@ -96,6 +96,7 @@ internal fun PlayerToolbarSettingsDialog(
     val noteText = stringResource(Res.string.settings_playback_toolbar_note)
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         modifier = Modifier.padding(horizontal = 24.dp, vertical = if (isCompactHeight) 8.dp else 24.dp),
         title = stringResource(Res.string.settings_playback_toolbar_layout),

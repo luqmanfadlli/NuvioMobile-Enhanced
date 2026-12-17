@@ -24,6 +24,7 @@ internal fun AutoSkipSegmentSelectionDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         modifier = Modifier.heightIn(max = 560.dp),
         title = stringResource(Res.string.settings_playback_auto_skip_segments),
