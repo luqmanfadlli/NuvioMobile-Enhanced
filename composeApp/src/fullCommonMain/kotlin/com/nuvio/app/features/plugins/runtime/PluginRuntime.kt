@@ -16,6 +16,7 @@ import com.nuvio.app.features.plugins.runtime.wasm.WasmBridge
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeMark
@@ -24,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -40,6 +42,7 @@ import org.jetbrains.compose.resources.getString
 
 internal const val PLUGIN_TIMEOUT_MS = 60_000L
 internal const val PLUGIN_SCRAPE_TIMEOUT_MS = 15_000L
+private const val PLUGIN_STOP_GRACE_MS = 2_000L
 internal const val MAX_CONCURRENT_PLUGINS = 4
 
 internal object PluginRuntime {
@@ -84,6 +87,10 @@ internal object PluginRuntime {
         runCatching {
             try {
                 withTimeout(PLUGIN_SCRAPE_TIMEOUT_MS) { run.await() }
+            } catch (error: TimeoutCancellationException) {
+                run.cancel()
+                withTimeoutOrNull(PLUGIN_STOP_GRACE_MS) { run.join() }
+                throw error
             } finally {
                 run.cancel()
             }
