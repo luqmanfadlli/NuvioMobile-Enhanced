@@ -165,6 +165,13 @@ internal object JsBindings {
             return bytes;
         }
 
+        function __fetch_text_to_bytes(value) {
+            var hex = __crypto_utf8_to_hex(value || '');
+            var bytes = new Uint8Array(hex.length / 2);
+            for (var i = 0; i < bytes.length; i++) bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
+            return bytes;
+        }
+
         function __normalize_fetch_body(body) {
             if (body === undefined || body === null) return { kind: 'none', value: '' };
             if (typeof body === 'string') return { kind: 'text', value: body };
@@ -190,7 +197,6 @@ internal object JsBindings {
             var followRedirects = options.redirect !== 'manual';
             var result = await __native_fetch(url, method, JSON.stringify(headers), body.kind, body.value, followRedirects);
             var parsed = JSON.parse(result);
-            var responseBytes = __fetch_base64_to_bytes(parsed.bodyBase64);
             return {
                 ok: parsed.ok,
                 status: parsed.status,
@@ -202,9 +208,10 @@ internal object JsBindings {
                     }
                 },
                 arrayBuffer: function() {
-                    var copy = new Uint8Array(responseBytes.length);
-                    copy.set(responseBytes);
-                    return Promise.resolve(copy.buffer);
+                    var responseBytes = typeof parsed.bodyBase64 === 'string'
+                        ? __fetch_base64_to_bytes(parsed.bodyBase64)
+                        : __fetch_text_to_bytes(parsed.body);
+                    return Promise.resolve(responseBytes.buffer);
                 },
                 text: function() { return Promise.resolve(parsed.body); },
                 json: function() {
