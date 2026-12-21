@@ -31,6 +31,7 @@ data class CloudLibraryItem(
     val sizeBytes: Long? = null,
     val progressFraction: Float? = null,
     val files: List<CloudLibraryFile> = emptyList(),
+    val addedAtEpochMs: Long? = null,
 ) {
     val stableKey: String
         get() = "$providerId:${type.name}:$id"

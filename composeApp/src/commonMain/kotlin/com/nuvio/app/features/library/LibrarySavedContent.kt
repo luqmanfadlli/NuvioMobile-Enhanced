@@ -308,7 +308,7 @@ internal fun LazyItemScope.libraryContentTransitionModifier(): Modifier =
     )
 
 @Composable
-private fun librarySortOptionLabel(option: LibrarySortOption): String =
+internal fun librarySortOptionLabel(option: LibrarySortOption): String =
     when (option) {
         LibrarySortOption.DEFAULT -> stringResource(Res.string.library_sort_provider_order)
         LibrarySortOption.ADDED_DESC -> stringResource(Res.string.library_sort_added_desc)

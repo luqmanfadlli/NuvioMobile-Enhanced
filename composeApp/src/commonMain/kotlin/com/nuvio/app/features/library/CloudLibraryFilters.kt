@@ -8,6 +8,7 @@ import com.nuvio.app.features.cloud.CloudTitleMeta
 import com.nuvio.app.features.cloud.cloudTitleFiles
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.library_filter_genre
+import nuvio.composeapp.generated.resources.library_filter_sort
 import nuvio.composeapp.generated.resources.library_filter_type
 import nuvio.composeapp.generated.resources.library_filter_watched
 import nuvio.composeapp.generated.resources.library_filter_year
@@ -85,6 +86,8 @@ internal fun CloudLibraryMetaFilterChips(
     filter: CloudLibraryMetaFilter,
     facets: CloudLibraryFacets,
     genreNames: Map<Int, String>,
+    sortOption: LibrarySortOption,
+    onSortSelected: (LibrarySortOption) -> Unit,
     onFilterChange: (CloudLibraryMetaFilter) -> Unit,
 ) {
     val allLabel = stringResource(Res.string.library_type_all)
@@ -106,6 +109,17 @@ internal fun CloudLibraryMetaFilterChips(
         ),
         onSelected = { option ->
             onFilterChange(filter.copy(mediaType = CloudMediaType.entries.firstOrNull { it.name == option.key }))
+        },
+    )
+    NuvioDropdownChip(
+        title = stringResource(Res.string.library_filter_sort),
+        label = librarySortOptionLabel(sortOption),
+        selectedKey = sortOption.name,
+        options = CloudLibrarySortOptions.map { option ->
+            NuvioDropdownOption(key = option.name, label = librarySortOptionLabel(option))
+        },
+        onSelected = { option ->
+            CloudLibrarySortOptions.firstOrNull { it.name == option.key }?.let(onSortSelected)
         },
     )
     val namedGenres = facets.genres

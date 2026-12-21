@@ -31,6 +31,7 @@ private data class CachedCloudLibraryItem(
     val sizeBytes: Long? = null,
     val progressFraction: Float? = null,
     val files: List<CachedCloudLibraryFile> = emptyList(),
+    val addedAtEpochMs: Long? = null,
 )
 
 @Serializable
@@ -38,6 +39,7 @@ private data class CachedCloudLibraryProvider(
     val providerId: String,
     val items: List<CachedCloudLibraryItem> = emptyList(),
     val savedAtEpochMs: Long = 0L,
+    val hasAddedDates: Boolean = false,
 )
 
 internal data class CachedCloudLibrary(
@@ -73,7 +75,9 @@ internal object CloudLibraryCacheStore {
         }
         CachedCloudLibrary(
             providers = restored.map { it.second },
-            savedAtEpochMs = restored.associate { (cached, state) -> state.providerId to cached.savedAtEpochMs },
+            savedAtEpochMs = restored.associate { (cached, state) ->
+                state.providerId to if (cached.hasAddedDates) cached.savedAtEpochMs else 0L
+            },
         )
     }.getOrNull()
 
@@ -94,6 +98,7 @@ internal object CloudLibraryCacheStore {
                         providerId = providerState.providerId,
                         items = providerState.items.map { it.toCachedCloudLibraryItem() },
                         savedAtEpochMs = savedAtEpochMs[providerState.providerId] ?: 0L,
+                        hasAddedDates = true,
                     )
                 },
             )
@@ -119,6 +124,7 @@ private fun CloudLibraryItem.toCachedCloudLibraryItem(): CachedCloudLibraryItem 
                 playable = file.playable,
             )
         },
+        addedAtEpochMs = addedAtEpochMs,
     )
 
 private fun CachedCloudLibraryItem.toCloudLibraryItem(provider: DebridProvider): CloudLibraryItem? {
@@ -141,5 +147,6 @@ private fun CachedCloudLibraryItem.toCloudLibraryItem(provider: DebridProvider):
                 playable = file.playable,
             )
         },
+        addedAtEpochMs = addedAtEpochMs,
     )
 }

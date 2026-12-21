@@ -8,6 +8,7 @@ internal data class WebDavEntry(
     val isCollection: Boolean,
     val sizeBytes: Long?,
     val contentType: String?,
+    val addedAtEpochMs: Long? = null,
 )
 
 internal class WebDavException(val status: Int, message: String) : Exception(message)
@@ -18,6 +19,7 @@ internal object WebDavClient {
         "<?xml version=\"1.0\" encoding=\"utf-8\"?>" +
             "<d:propfind xmlns:d=\"DAV:\"><d:prop>" +
             "<d:resourcetype/><d:getcontentlength/><d:getcontenttype/><d:displayname/>" +
+            "<d:creationdate/><d:getlastmodified/>" +
             "</d:prop></d:propfind>"
 
     private val responseRegex = Regex("<(?:[A-Za-z0-9_-]+:)?response\\b[^>]*>(.*?)</(?:[A-Za-z0-9_-]+:)?response>", RegexOption.DOT_MATCHES_ALL)
@@ -25,6 +27,8 @@ internal object WebDavClient {
     private val collectionRegex = Regex("<(?:[A-Za-z0-9_-]+:)?collection\\b")
     private val lengthRegex = Regex("<(?:[A-Za-z0-9_-]+:)?getcontentlength\\b[^>]*>\\s*(\\d+)\\s*<")
     private val typeRegex = Regex("<(?:[A-Za-z0-9_-]+:)?getcontenttype\\b[^>]*>(.*?)<", RegexOption.DOT_MATCHES_ALL)
+    private val creationDateRegex = Regex("<(?:[A-Za-z0-9_-]+:)?creationdate\\b[^>]*>(.*?)<", RegexOption.DOT_MATCHES_ALL)
+    private val lastModifiedRegex = Regex("<(?:[A-Za-z0-9_-]+:)?getlastmodified\\b[^>]*>(.*?)<", RegexOption.DOT_MATCHES_ALL)
     private val displayNameRegex = Regex("<(?:[A-Za-z0-9_-]+:)?displayname\\b[^>]*>(.*?)<", RegexOption.DOT_MATCHES_ALL)
 
     suspend fun list(connection: WebDavConnection, folderUrl: String): List<WebDavEntry> {
@@ -57,6 +61,8 @@ internal object WebDavClient {
                 isCollection = collectionRegex.containsMatchIn(block),
                 sizeBytes = lengthRegex.find(block)?.groupValues?.get(1)?.toLongOrNull(),
                 contentType = typeRegex.find(block)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotBlank() },
+                addedAtEpochMs = parseCloudTimestamp(creationDateRegex.find(block)?.groupValues?.get(1))
+                    ?: parseCloudTimestamp(lastModifiedRegex.find(block)?.groupValues?.get(1)),
             )
         }.toList()
     }
