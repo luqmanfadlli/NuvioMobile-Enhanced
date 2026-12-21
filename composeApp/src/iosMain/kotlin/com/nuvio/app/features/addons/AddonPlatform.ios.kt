@@ -2,7 +2,6 @@ package com.nuvio.app.features.addons
 
 import com.nuvio.app.core.build.AppVersionConfig
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.defaultRequest
@@ -10,14 +9,18 @@ import io.ktor.client.request.accept
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
-import io.ktor.client.request.request
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.ByteReadChannel
+import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.network_empty_response_body
@@ -179,7 +182,7 @@ actual suspend fun httpRequestRaw(
     bodyBytes: ByteArray?,
 ): RawHttpResponse =
     addonHttpClient
-        .request {
+        .prepareRequest {
             url(url)
             this.method = HttpMethod.parse(method.uppercase())
             headers.forEach { (key, value) ->
@@ -189,18 +192,46 @@ actual suspend fun httpRequestRaw(
                 setBody(bodyBytes ?: body)
             }
         }
-        .let { response ->
-            val receivedBytes = response.body<ByteArray>()
-            val limitedBytes = receivedBytes.copyOf(minOf(receivedBytes.size, maxResponseBodyBytes.coerceAtLeast(0)))
-            val decoded = limitedBytes.decodeToString()
+        .execute { response ->
+            val received = response.bodyAsChannel().readAtMostBytes(maxResponseBodyBytes.coerceAtLeast(0))
+            if (received.truncated) response.cancel()
+            val decoded = received.bytes.decodeToString()
             RawHttpResponse(
                 status = response.status.value,
                 statusText = response.status.description,
                 url = response.call.request.url.toString(),
-                body = if (receivedBytes.size > limitedBytes.size) "$decoded\n...[truncated]" else decoded,
-                bodyBytes = limitedBytes,
+                body = if (received.truncated) "$decoded\n...[truncated]" else decoded,
+                bodyBytes = received.bytes,
                 headers = response.headers.entries().associate { (name, values) ->
                     name.lowercase() to values.joinToString(",")
                 },
             )
         }
+
+private class LimitedBody(val bytes: ByteArray, val truncated: Boolean)
+
+private const val ResponseReadChunkBytes = 32 * 1024
+
+private suspend fun ByteReadChannel.readAtMostBytes(maxBytes: Int): LimitedBody {
+    var bytes = ByteArray(minOf(ResponseReadChunkBytes, maxBytes))
+    var total = 0
+    while (total < maxBytes) {
+        if (total == bytes.size) {
+            bytes = bytes.copyOf(minOf(bytes.size.toLong() * 2, maxBytes.toLong()).toInt())
+        }
+        val count = readAvailable(bytes, total, bytes.size - total)
+        if (count < 0) break
+        total += count
+    }
+    val truncated = total == maxBytes && hasMoreBytes()
+    if (!truncated) closedCause?.let { throw it }
+    return LimitedBody(if (total == bytes.size) bytes else bytes.copyOf(total), truncated)
+}
+
+private suspend fun ByteReadChannel.hasMoreBytes(): Boolean {
+    val probe = ByteArray(1)
+    while (true) {
+        val count = readAvailable(probe, 0, 1)
+        if (count != 0) return count > 0
+    }
+}
