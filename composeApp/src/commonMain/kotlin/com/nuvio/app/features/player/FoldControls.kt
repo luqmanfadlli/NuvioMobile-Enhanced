@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -123,6 +124,7 @@ internal fun FoldControls(
     onScrubChange: (Long) -> Unit,
     onScrubFinished: (Long) -> Unit,
     onSubtitleClick: () -> Unit,
+    onSubtitleLongClick: (() -> Unit)?,
     onAudioClick: () -> Unit,
     onSourcesClick: (() -> Unit)?,
     onEpisodesClick: (() -> Unit)?,
@@ -164,6 +166,7 @@ internal fun FoldControls(
         onOpenInExternalPlayer = onOpenInExternalPlayer,
         onStreamInfoClick = onStreamInfoClick,
         onSubmitIntroClick = onSubmitIntroClick,
+        onSubtitleLongClick = onSubtitleLongClick,
     ) + listOfNotNull(
         onSwitchEngineClick?.let {
             PlayerControlAction(
@@ -329,7 +332,11 @@ internal fun FoldControls(
             horizontalArrangement = Arrangement.spacedBy(TileGap),
         ) {
             actions.forEach { action ->
-                ActionTile(action = action, onClick = interact(action.onClick))
+                ActionTile(
+                    action = action,
+                    onClick = interact(action.onClick),
+                    onLongClick = action.onLongClick?.let { interact(it) },
+                )
             }
         }
     }
@@ -339,6 +346,7 @@ internal fun FoldControls(
 private fun Tile(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     background: Brush = SolidColor(TileColor),
     accentFill: Brush? = null,
     content: @Composable BoxScope.() -> Unit,
@@ -349,7 +357,14 @@ private fun Tile(
             .background(background)
             .then(if (accentFill != null) Modifier.background(accentFill, alpha = 0.5f) else Modifier)
             .border(NuvioTokens.Border.thin, TileBorder, TileShape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                when {
+                    onClick != null && onLongClick != null ->
+                        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                    onClick != null -> Modifier.clickable(onClick = onClick)
+                    else -> Modifier
+                },
+            ),
         contentAlignment = Alignment.Center,
         content = content,
     )
@@ -426,8 +441,8 @@ private fun NowPlayingTile(
 }
 
 @Composable
-private fun ActionTile(action: PlayerControlAction, onClick: () -> Unit) {
-    Tile(onClick = onClick, modifier = Modifier.width(92.dp).height(76.dp)) {
+private fun ActionTile(action: PlayerControlAction, onClick: () -> Unit, onLongClick: (() -> Unit)?) {
+    Tile(onClick = onClick, onLongClick = onLongClick, modifier = Modifier.width(92.dp).height(76.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (action.painter != null) {
                 Icon(action.painter, null, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.md))

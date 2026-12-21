@@ -9,4 +9,25 @@
     <string name="autosync_status_not_needed">Tidak diperlukan</string>
     <string name="autosync_status_synced">Tersinkron</string>
     <string name="autosync_status_title">Status Auto Sync</string>
+    <string name="autosync_status_disabled">Dimatikan</string>
+    <string name="subtitle_sync_panel_title">Sinkronisasi subtitle</string>
+    <string name="subtitle_sync_force_audio">Sinkronkan ke audio</string>
+    <string name="subtitle_sync_force_audio_desc">Abaikan subtitle bawaan dan cocokkan subtitle ini dengan dialog</string>
+    <string name="subtitle_sync_use_embedded">Sinkronkan ke subtitle bawaan</string>
+    <string name="subtitle_sync_use_embedded_desc">Kembali ke waktu yang dicocokkan dengan subtitle di dalam video</string>
+    <string name="subtitle_sync_disable">Matikan sinkronisasi otomatis</string>
+    <string name="subtitle_sync_disable_desc">Tampilkan subtitle ini dengan waktu aslinya</string>
+    <string name="subtitle_sync_enable">Aktifkan sinkronisasi otomatis</string>
+    <string name="subtitle_sync_enable_desc">Sinkronkan lagi subtitle ini</string>
+    <string name="subtitle_sync_stat_source">Disinkronkan ke</string>
+    <string name="subtitle_sync_source_embedded">Subtitle bawaan</string>
+    <string name="subtitle_sync_source_audio">Audio</string>
+    <string name="subtitle_sync_stat_offset">Pergeseran saat ini</string>
+    <string name="subtitle_sync_stat_offset_kept">Pergeseran terukur (tidak diterapkan)</string>
+    <string name="subtitle_sync_stat_speed">Koreksi kecepatan</string>
+    <string name="subtitle_sync_stat_segments">Bagian dengan pergeseran berbeda</string>
+    <string name="subtitle_sync_stat_coverage">Baris yang cocok</string>
+    <string name="subtitle_sync_stat_user_delay">Jeda dari Anda</string>
+    <string name="player_subtitles_turned_on">Subtitle aktif</string>
+    <string name="player_subtitles_turned_off">Subtitle nonaktif</string>
 </resources>
