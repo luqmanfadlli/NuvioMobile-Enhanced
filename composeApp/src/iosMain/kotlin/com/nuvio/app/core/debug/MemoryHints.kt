@@ -10,7 +10,6 @@ import com.nuvio.app.features.plugins.PluginRepository
 import com.nuvio.app.features.library.debugLibraryCalendarEventCount
 import com.nuvio.app.features.player.PlayerStreamsRepository
 import com.nuvio.app.features.streams.StreamSearchSessions
-import com.nuvio.app.features.trakt.TraktProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.home.HomeRepository
 import com.nuvio.app.features.streams.StreamsRepository
@@ -54,7 +53,6 @@ fun memoryHints(): String {
         part("calDays") { CalendarRepository.uiState.value.days.size },
         part("libCalEvents") { debugLibraryCalendarEventCount },
         part("cwEntries") { WatchProgressRepository.uiState.value.entries.size },
-        part("traktEntries") { TraktProgressRepository.uiState.value.entries.size },
         part("catalogItems") { CatalogRepository.uiState.value.items.size },
         part("homeCachedItems") { HomeRepository.debugCachedSectionItemCount },
         part("addons") { AddonRepository.uiState.value.addons.size },
