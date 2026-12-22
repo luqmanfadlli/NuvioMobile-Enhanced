@@ -3,6 +3,7 @@ package com.nuvio.app.features.wetrakr
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.tracking.TrackingLibraryProvider
 import com.nuvio.app.features.tracking.TrackingLibrarySnapshot
+import com.nuvio.app.features.tracking.TrackingLibrarySorter
 import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingLibraryTabKind
 import com.nuvio.app.features.tracking.TrackingMembershipRemovalConfirmation
@@ -14,6 +15,8 @@ import com.nuvio.app.features.tracking.buildTrackingMediaReference
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 class WeTrakrTrackingLibraryProvider internal constructor(
     private val sync: WeTrakrSyncRepository,
@@ -22,6 +25,12 @@ class WeTrakrTrackingLibraryProvider internal constructor(
 ) : TrackingLibraryProvider {
     override val providerId = TrackingProviderId.WETRAKR
     override val changes: Flow<Unit> = combine(sync.projectionState, sync.state) { _, _ -> Unit }
+    override val listSorter: TrackingLibrarySorter = object : TrackingLibrarySorter {
+        override fun observeAddedOrder(listKey: String, descending: Boolean): Flow<List<String>?> =
+            sync.projectionState
+                .map { sync.currentProjection().addedOrder(listKey, descending) }
+                .distinctUntilChanged()
+    }
     override val connectionRefreshIntent = TrackingRefreshIntent.AUTOMATIC
 
     override fun ensureLoaded() = ensureAccountLoaded()

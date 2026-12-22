@@ -43,6 +43,7 @@ internal fun TrackingAddonConsentDialog(
     var accepted by rememberSaveable(manifest.transportUrl) { mutableStateOf(false) }
     val tokens = MaterialTheme.nuvio
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.addons_tracking_consent_title),
     ) {

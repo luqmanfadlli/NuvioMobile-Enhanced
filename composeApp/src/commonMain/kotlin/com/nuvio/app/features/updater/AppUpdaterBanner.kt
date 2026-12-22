@@ -125,6 +125,7 @@ fun AppUpdaterHost(
                         {
                             controller.dismissDialog()
                             runCatching { uriHandler.openUri(availableUpdate.assetUrl) }
+                            Unit
                         }
                     } else {
                         controller::downloadUpdate
@@ -323,6 +324,7 @@ private fun ReleaseNotesDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
     ) {
         Row(
@@ -377,6 +379,7 @@ private fun UnknownSourcesDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.updates_title_allow_installs),
     ) {

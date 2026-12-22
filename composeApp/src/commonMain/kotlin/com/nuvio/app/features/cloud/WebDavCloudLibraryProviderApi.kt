@@ -91,6 +91,7 @@ internal class WebDavCloudLibraryProviderApi : CloudLibraryProviderApi {
             name = video.name,
             sizeBytes = video.sizeBytes,
             files = listOf(video.toFile()),
+            addedAtEpochMs = video.addedAtEpochMs,
         )
 
     private fun folderItem(connection: WebDavConnection, folderUrl: String, videos: List<WebDavEntry>): CloudLibraryItem =
@@ -104,6 +105,7 @@ internal class WebDavCloudLibraryProviderApi : CloudLibraryProviderApi {
                 ?: videos.first().name,
             sizeBytes = videos.mapNotNull { it.sizeBytes }.takeIf { it.isNotEmpty() }?.sum(),
             files = videos.sortedBy { it.name.lowercase() }.map { it.toFile() },
+            addedAtEpochMs = videos.mapNotNull { it.addedAtEpochMs }.maxOrNull(),
         )
 
     private fun WebDavEntry.identity(): String = "${name.lowercase()}|${sizeBytes ?: url}"

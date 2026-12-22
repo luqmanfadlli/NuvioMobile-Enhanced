@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.streams_failed_to_load_scraper
 import org.jetbrains.compose.resources.getString
@@ -101,6 +102,17 @@ internal object StreamSearchSessions {
         var completedAtMs: Long? = null
         var invalidated = false
         var pluginsSkipped = false
+
+        @Volatile
+        var abandoned = false
+    }
+
+    @Volatile
+    private var latestSession: Session? = null
+
+    private fun Session.isAbandoned(): Boolean {
+        if (!abandoned && latestSession !== this && progress.subscriptionCount.value == 0) abandoned = true
+        return abandoned
     }
 
     /**
@@ -166,6 +178,7 @@ internal object StreamSearchSessions {
     suspend fun clear() = mutex.withLock {
         sessions.values.forEach { it.cancel() }
         sessions.clear()
+        latestSession = null
     }
 
     private suspend fun acquire(key: StreamSearchKey, targets: StreamSearchTargets, forceRefresh: Boolean): Session {
@@ -177,6 +190,11 @@ internal object StreamSearchSessions {
                 sessions.remove(key)?.cancel()
             } else {
                 sessions[key]?.let { existing ->
+                    latestSession = existing
+                    if (existing.abandoned) {
+                        sessions.remove(key)?.cancel()
+                        return@let
+                    }
                     log.d { "Joining source search for ${key.type} ${key.videoId}" }
                     return@withLock existing
                 }
@@ -192,7 +210,7 @@ internal object StreamSearchSessions {
                                 skipPlugins = {
                                     val skip = !startedDuringPlayback && PlaybackActivity.isActive
                                     if (skip) session.pluginsSkipped = true
-                                    skip
+                                    skip || session.isAbandoned()
                                 },
                             ) { completion ->
                                 session.progress.update { it.copy(completions = it.completions + completion) }
@@ -203,6 +221,7 @@ internal object StreamSearchSessions {
                     }
                 }
                 sessions[key] = session
+                latestSession = session
                 trimLocked()
                 created = session
             }
@@ -222,7 +241,8 @@ internal object StreamSearchSessions {
                     is StreamLoadCompletion.PluginScraper -> completion.streams.isNotEmpty()
                 }
             }
-            if (hasResults && !session.pluginsSkipped) session.completedAtMs = epochMs() else sessions.remove(key)
+            val reusable = hasResults && !session.pluginsSkipped && !session.abandoned
+            if (reusable) session.completedAtMs = epochMs() else sessions.remove(key)
         }
     }
 

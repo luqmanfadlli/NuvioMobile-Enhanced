@@ -208,6 +208,7 @@ internal fun LazyListScope.usenetStatsContent(isTablet: Boolean) {
         }
         if (confirmReset) {
             DialogSurface(
+                scrollContent = false,
                 onDismissRequest = { confirmReset = false },
                 title = stringResource(Res.string.usenet_stats_reset),
                 message = stringResource(Res.string.usenet_stats_reset_confirm),

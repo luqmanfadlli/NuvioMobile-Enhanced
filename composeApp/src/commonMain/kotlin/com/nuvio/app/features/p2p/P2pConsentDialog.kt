@@ -26,6 +26,7 @@ fun P2pConsentDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.p2p_consent_title),
     ) {

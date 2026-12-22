@@ -178,7 +178,7 @@ internal fun UsenetProviderSheet(
         if (saved) close() else invalid = true
     }
 
-    NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    NuvioModalBottomSheet(scrollContent = false, onDismissRequest = onDismiss, sheetState = sheetState) {
         val scroll = rememberScrollState()
         DeleteQuestionInView(confirmDelete, scroll)
         Column(
@@ -367,7 +367,7 @@ internal fun UsenetIndexerSheet(
         if (saved) close() else invalid = true
     }
 
-    NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    NuvioModalBottomSheet(scrollContent = false, onDismissRequest = onDismiss, sheetState = sheetState) {
         val scroll = rememberScrollState()
         DeleteQuestionInView(confirmDelete, scroll)
         Column(
@@ -571,6 +571,7 @@ internal fun UsenetUserAgentDialog(
         onDismiss()
     }
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
         message = stringResource(
