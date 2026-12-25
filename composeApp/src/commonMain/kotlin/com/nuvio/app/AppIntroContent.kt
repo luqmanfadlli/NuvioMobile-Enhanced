@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.settings.AppBrandWordmark
-import com.nuvio.app.features.settings.AppIconOption
 import com.nuvio.app.features.settings.AppIconRepository
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -126,14 +125,13 @@ private fun LaunchIntroContent(modifier: Modifier, onIntroFinished: () -> Unit) 
         AppIconRepository.ensureLoaded()
         AppIconRepository.state
     }.collectAsStateWithLifecycle()
-    val launchIcon = if (isIos) AppIconOption.ORIGINAL else iconState.selected
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.nuvio.colors.background),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalLaunchIcon provides launchIcon) {
+        CompositionLocalProvider(LocalLaunchIcon provides iconState.selected) {
             LaunchAnimation(onFinished = onIntroFinished)
         }
     }
