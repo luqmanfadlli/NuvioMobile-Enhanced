@@ -636,7 +636,8 @@ final class MPVPlayerViewController: UIViewController {
         metalLayer.contentsGravity = .resize
         if metalLayer.device == nil { metalLayer.device = MTLCreateSystemDefaultDevice() }
         metalLayer.contentsScale = renderScale()
-        metalLayer.framebufferOnly = true
+        metalLayer.pixelFormat = .rgba16Float
+        metalLayer.framebufferOnly = false
         metalLayer.backgroundColor = UIColor.black.cgColor
         metalLayer.wantsExtendedDynamicRangeContent = lastVideoOutputSettings?.extendedDynamicRange ?? true
         metalLayer.anchorPoint = CGPoint(x: 0, y: 0)

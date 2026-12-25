@@ -949,8 +949,11 @@ object WatchProgressRepository {
         else -> WatchProgressDeltaDecision(WatchProgressDeltaDecisionType.IGNORE)
     }
 
-    private fun ProgressSyncRecord.toWatchProgressEntry(cached: WatchProgressEntry?): WatchProgressEntry =
-        WatchProgressEntry(
+    private fun ProgressSyncRecord.toWatchProgressEntry(cached: WatchProgressEntry?): WatchProgressEntry {
+        // A synced row carries no credits marker, so keep the one this device saved for the same release
+        // (same duration). Without it a playback stopped before the outro reads as finished at 90%.
+        val completionFraction = cached?.takeIf { it.durationMs == duration }?.completionFraction
+        return WatchProgressEntry(
             contentType = contentType,
             parentMetaId = contentId,
             parentMetaType = cached?.parentMetaType ?: contentType,
@@ -972,9 +975,11 @@ object WatchProgressRepository {
             lastStreamSubtitle = cached?.lastStreamSubtitle,
             pauseDescription = cached?.pauseDescription,
             lastSourceUrl = cached?.lastSourceUrl,
-            isCompleted = isWatchProgressComplete(position, duration, false),
+            isCompleted = isWatchProgressComplete(position, duration, false, completionFraction?.toDouble()),
+            completionFraction = completionFraction,
             progressKey = resolvedProgressKey(),
         )
+    }
 
     private fun ProgressDeltaEvent.toProgressSyncRecord(): ProgressSyncRecord =
         ProgressSyncRecord(
