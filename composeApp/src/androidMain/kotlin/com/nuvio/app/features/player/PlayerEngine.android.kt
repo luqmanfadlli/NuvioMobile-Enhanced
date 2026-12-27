@@ -285,6 +285,8 @@ actual fun PlatformPlayerSurface(
                 yuv420pEnabled = playerSettings.androidLibmpvYuv420pEnabled,
                 animeUpscaleEnabled = animeContent && playerSettings.androidAnimeUpscaleEnabled,
                 animeLineSharpenEnabled = animeContent && playerSettings.androidAnimeLineSharpenEnabled,
+                motionSmoothingEnabled = playerSettings.iosInterpolationEnabled &&
+                    (playerSettings.iosInterpolationAllMedia || animeContent),
                 animeContent = animeContent,
                 preferredSubtitleLanguage = playerSettings.preferredSubtitleLanguage,
                 controlsVisible = controlsVisible,
@@ -2078,6 +2080,7 @@ private fun LibmpvPlayerSurface(
     yuv420pEnabled: Boolean,
     animeUpscaleEnabled: Boolean,
     animeLineSharpenEnabled: Boolean,
+    motionSmoothingEnabled: Boolean,
     animeContent: Boolean,
     preferredSubtitleLanguage: String?,
     controlsVisible: Boolean,
@@ -2406,6 +2409,8 @@ private fun LibmpvPlayerSurface(
         liveAnimeSettings.androidAnimeUpscaleEnabled,
         liveAnimeSettings.androidAnimeLineSharpenEnabled,
         liveAnimeSettings.androidAnimeSharpenMode,
+        liveAnimeSettings.iosInterpolationEnabled,
+        liveAnimeSettings.iosInterpolationAllMedia,
     ) {
         val view = playerViewRef ?: return@LaunchedEffect
         val paths = AnimeShaders.mpvShaderPaths(
@@ -2414,6 +2419,10 @@ private fun LibmpvPlayerSurface(
             lineSharpenEnabled = animeContent && liveAnimeSettings.androidAnimeLineSharpenEnabled,
         )
         view.setAnimeShaderPaths(paths)
+        view.setMotionSmoothingEnabled(
+            liveAnimeSettings.iosInterpolationEnabled &&
+                (liveAnimeSettings.iosInterpolationAllMedia || animeContent),
+        )
     }
 
     LaunchedEffect(playerViewRef, playWhenReady) {
@@ -2585,6 +2594,7 @@ private fun LibmpvPlayerSurface(
                         upscaleEnabled = animeUpscaleEnabled,
                         lineSharpenEnabled = animeLineSharpenEnabled,
                     ),
+                    motionSmoothingEnabled = motionSmoothingEnabled,
                 ).apply {
                     layoutParams = android.view.ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT)
                     keepScreenOn = false
@@ -2635,9 +2645,30 @@ private class NuvioLibmpvView(
     private val hardwareDecodingEnabled: Boolean,
     private val yuv420pEnabled: Boolean,
     private val animeShaderPaths: List<String>,
+    private val motionSmoothingEnabled: Boolean,
 ) : MpvSurfaceView(context, videoOutput.mpvValue), MpvAudioSyncHost {
     @Volatile
     private var activeAnimeShaderPaths = animeShaderPaths
+
+    @Volatile
+    private var activeMotionSmoothing = motionSmoothingEnabled
+
+    fun setMotionSmoothingEnabled(enabled: Boolean) {
+        if (enabled == activeMotionSmoothing) return
+        activeMotionSmoothing = enabled
+        executeMpv { applyMotionSmoothing(enabled) }
+    }
+
+    private fun applyMotionSmoothing(enabled: Boolean) {
+        if (enabled) {
+            mpv.setPropertyString("interpolation", "yes")
+            mpv.setPropertyString("video-sync", "display-resample")
+            mpv.setPropertyString("tscale", "oversample")
+        } else {
+            mpv.setPropertyString("interpolation", "no")
+            mpv.setPropertyString("video-sync", "audio")
+        }
+    }
 
     fun setAnimeShaderPaths(paths: List<String>) {
         if (paths == activeAnimeShaderPaths) return
@@ -2797,6 +2828,11 @@ private class NuvioLibmpvView(
         mpv.setOptionString("sub-margin-x", "24").logIfMpvError("sub-margin-x")
         if (animeShaderPaths.isNotEmpty()) {
             mpv.setOptionString("glsl-shaders", animeShaderPaths.joinToString(":")).logIfMpvError("glsl-shaders")
+        }
+        if (motionSmoothingEnabled) {
+            mpv.setOptionString("interpolation", "yes").logIfMpvError("interpolation")
+            mpv.setOptionString("video-sync", "display-resample").logIfMpvError("video-sync")
+            mpv.setOptionString("tscale", "oversample").logIfMpvError("tscale")
         }
         mpv.setOptionString("sub-ass-override", "no")
         mpv.setPropertyBoolean("keep-open", true)
@@ -4077,12 +4113,16 @@ private data class AnimeToggles(
     val androidAnimeUpscaleEnabled: Boolean,
     val androidAnimeLineSharpenEnabled: Boolean,
     val androidAnimeSharpenMode: Int,
+    val iosInterpolationEnabled: Boolean,
+    val iosInterpolationAllMedia: Boolean,
 )
 
 private fun PlayerSettingsUiState.animeToggles() = AnimeToggles(
     androidAnimeUpscaleEnabled = androidAnimeUpscaleEnabled,
     androidAnimeLineSharpenEnabled = androidAnimeLineSharpenEnabled,
     androidAnimeSharpenMode = androidAnimeSharpenMode,
+    iosInterpolationEnabled = iosInterpolationEnabled,
+    iosInterpolationAllMedia = iosInterpolationAllMedia,
 )
 
 @Composable
