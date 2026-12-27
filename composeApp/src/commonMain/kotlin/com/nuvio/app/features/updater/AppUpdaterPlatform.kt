@@ -4,6 +4,7 @@ expect object AppUpdaterPlatform {
     val isSupported: Boolean
     val isDebugBuild: Boolean
     val packageExtension: String
+    val installsFromShareSheet: Boolean
 
     fun getSupportedAbis(): List<String>
 
@@ -20,6 +21,8 @@ expect object AppUpdaterPlatform {
     fun setWhatsNewCache(payload: String?)
 
     fun deleteDownloadedApk(path: String)
+
+    fun retainDownloadedUpdate(update: AppUpdate?): String?
 
     suspend fun downloadApk(
         assetUrl: String,

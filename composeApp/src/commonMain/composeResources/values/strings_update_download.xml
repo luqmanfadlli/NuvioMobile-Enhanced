@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="updates_message_ready_share">Downloaded. Tap Install and choose your sideloading app.</string>
+    <string name="updates_download_in_browser">Download in browser</string>
+</resources>

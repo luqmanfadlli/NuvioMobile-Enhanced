@@ -1,11 +1,7 @@
 package com.nuvio.app.features.updater
 
 import com.nuvio.app.core.build.AppFeaturePolicy
-import kotlinx.coroutines.runBlocking
 import platform.Foundation.NSUserDefaults
-import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.updates_not_available
-import org.jetbrains.compose.resources.getString
 
 private const val IgnoredTagKey = "nuvio_updater_ignored_tag"
 private const val UpdateChannelKey = "nuvio_updater_channel"
@@ -15,6 +11,7 @@ actual object AppUpdaterPlatform {
     actual val isSupported: Boolean = AppFeaturePolicy.inAppUpdaterEnabled
     actual val isDebugBuild: Boolean = false
     actual val packageExtension: String = "ipa"
+    actual val installsFromShareSheet: Boolean = true
 
     private val defaults: NSUserDefaults
         get() = NSUserDefaults.standardUserDefaults
@@ -37,18 +34,19 @@ actual object AppUpdaterPlatform {
 
     actual fun setWhatsNewCache(payload: String?) = store(WhatsNewCacheKey, payload)
 
-    actual fun deleteDownloadedApk(path: String) = Unit
+    actual fun deleteDownloadedApk(path: String) = IosUpdateDownloads.delete(path)
+
+    actual fun retainDownloadedUpdate(update: AppUpdate?): String? = IosUpdateDownloads.retain(update)
 
     actual suspend fun downloadApk(
         assetUrl: String,
         assetName: String,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
-    ): Result<String> = Result.failure(IllegalStateException(getString(Res.string.updates_not_available)))
+    ): Result<String> = IosUpdateDownloads.download(assetUrl, assetName, onProgress)
 
-    actual fun canRequestPackageInstalls(): Boolean = false
+    actual fun canRequestPackageInstalls(): Boolean = true
 
     actual fun openUnknownSourcesSettings() = Unit
 
-    actual fun installDownloadedApk(path: String): Result<Unit> =
-        Result.failure(IllegalStateException(runBlocking { getString(Res.string.updates_not_available) }))
+    actual fun installDownloadedApk(path: String): Result<Unit> = IosUpdateDownloads.share(path)
 }

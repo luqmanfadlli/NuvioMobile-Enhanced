@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -68,9 +69,11 @@ import nuvio.composeapp.generated.resources.action_later
 import nuvio.composeapp.generated.resources.action_retry
 import nuvio.composeapp.generated.resources.action_update
 import nuvio.composeapp.generated.resources.updates_debug_test_complete
+import nuvio.composeapp.generated.resources.updates_download_in_browser
 import nuvio.composeapp.generated.resources.updates_downloading_progress
 import nuvio.composeapp.generated.resources.updates_message_allow_installs
 import nuvio.composeapp.generated.resources.updates_message_ready
+import nuvio.composeapp.generated.resources.updates_message_ready_share
 import nuvio.composeapp.generated.resources.updates_no_release_notes
 import nuvio.composeapp.generated.resources.updates_preparing_download
 import nuvio.composeapp.generated.resources.updates_release_notes
@@ -82,6 +85,7 @@ import org.jetbrains.compose.resources.stringResource
 fun AppUpdaterHost(
     controller: AppUpdaterController,
     modifier: Modifier = Modifier,
+    bannerHidden: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     if (!AppFeaturePolicy.inAppUpdaterEnabled || !AppUpdaterPlatform.isSupported) {
@@ -100,10 +104,8 @@ fun AppUpdaterHost(
     }
 
     val update = state.update
-    val opensDownloadExternally = AppUpdaterPlatform.packageExtension == "ipa"
-    val showBanner = state.showDialog && update != null
+    val showBanner = state.showDialog && update != null && !bannerHidden
     val uriHandler = LocalUriHandler.current
-
 
     Column(modifier = modifier) {
         AnimatedVisibility(
@@ -121,14 +123,15 @@ fun AppUpdaterHost(
                 AppUpdateBanner(
                     state = state,
                     update = availableUpdate,
-                    onDownload = if (opensDownloadExternally) {
+                    onDownload = controller::downloadUpdate,
+                    onOpenInBrowser = if (AppUpdaterPlatform.installsFromShareSheet) {
                         {
                             controller.dismissDialog()
                             runCatching { uriHandler.openUri(availableUpdate.assetUrl) }
                             Unit
                         }
                     } else {
-                        controller::downloadUpdate
+                        null
                     },
                     onInstall = controller::installDownloadedUpdate,
                     onShowReleaseNotes = { showReleaseNotes = true },
@@ -173,6 +176,7 @@ private fun AppUpdateBanner(
     state: AppUpdaterUiState,
     update: AppUpdate,
     onDownload: () -> Unit,
+    onOpenInBrowser: (() -> Unit)?,
     onInstall: () -> Unit,
     onShowReleaseNotes: () -> Unit,
     onDismiss: () -> Unit,
@@ -202,6 +206,8 @@ private fun AppUpdateBanner(
         )
         state.isDownloading -> stringResource(Res.string.updates_preparing_download)
         debugTestComplete -> stringResource(Res.string.updates_debug_test_complete)
+        state.downloadedApkPath != null && AppUpdaterPlatform.installsFromShareSheet ->
+            stringResource(Res.string.updates_message_ready_share)
         state.downloadedApkPath != null -> stringResource(Res.string.updates_message_ready)
         else -> stringResource(Res.string.updates_title_available)
     }
@@ -268,6 +274,19 @@ private fun AppUpdateBanner(
                     },
                     maxLines = 2,
                 )
+            }
+
+            if (onOpenInBrowser != null && state.errorMessage != null) {
+                IconButton(
+                    onClick = onOpenInBrowser,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                        contentDescription = stringResource(Res.string.updates_download_in_browser),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
             }
 
             IconButton(
