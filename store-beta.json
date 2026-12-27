@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0-beta.12",
+          "buildVersion": "170",
+          "date": "2026-12-27T12:58:47Z",
+          "localizedDescription": "## 1.1.0-beta.12 release notes\r\n\r\n### Nuvio Enhanced\r\n\r\n- cbe4e0c37 feat(updater): download iOS updates in the app @luqmanfadlli  \r\n- [fix(logs): hide keys inside addon links (#558)](https://github.com/luqmanfadlli/NuvioMobile-Enhanced/pull/558) @lalith14  \r\n\r\n### Upstream (NuvioMedia/NuvioMobile)\r\n\r\n- d78165bae fix(autosync): align sparse subtitles to exact cue starts @tapframe  \r\n- 3e0e30186 fix(ios): use the shared cue search and rename the Usenet test @tapframe  \r\n- [Fix #3192: Keep the audio track when an ASS subtitle rebuilds the player (#3193)](https://github.com/NuvioMedia/NuvioMobile/pull/3193) @DAnaeto  \r\n- bb4099922 fix(addons): merge local edits with the latest server list @tapframe  \r\n- [fix(player): do not read any video file served at a playlist address whole (#3180)](https://github.com/NuvioMedia/NuvioMobile/pull/3180) @skoruppa  \r\n- [fix(profiles): say why the PIN could not be checked in the profile switcher (#3173)](https://github.com/NuvioMedia/NuvioMobile/pull/3173) @vinayworks666  \r\n- [Fix #3162: Look up skip times again after a failed request (#3171)](https://github.com/NuvioMedia/NuvioMobile/pull/3171) @DAnaeto  \r\n- [Keep the resume position when the source changes before playback starts (#3151)](https://github.com/NuvioMedia/NuvioMobile/pull/3151) @DAnaeto  \r\n- [Stop requesting a failed next page without end in folders and comments (#3152)](https://github.com/NuvioMedia/NuvioMobile/pull/3152) @DAnaeto  \r\n- [Accept add-on manifests with null behaviorHints (#3157)](https://github.com/NuvioMedia/NuvioMobile/pull/3157) @DAnaeto  \r\n- [fix(player): unlock the rotation after Android restarted the app (#3136)](https://github.com/NuvioMedia/NuvioMobile/pull/3136) @vinayworks666  \r\n- [fix(trakt): honor Retry-After on activity checks (#3101)](https://github.com/NuvioMedia/NuvioMobile/pull/3101) @Niklaus1911  \r\n- [feat(autosync): faster embedded subtitle sync, cut recovery, and audio sync resume fixes (#3026)](https://github.com/NuvioMedia/NuvioMobile/pull/3026) @DavidVamaiotu  \r\n- [feat(usenet): per-indexer search modes, filters, sort priority and result labels (#3044)](https://github.com/NuvioMedia/NuvioMobile/pull/3044) @kernexshadow  ",
+          "downloadURL": "https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases/download/1.1.0-beta.12/nuvio-1.1.0-beta.12-enhanced-release.ipa",
+          "size": 101120527,
+          "sha256": "efc7f78632e566796899d5bd401d5a4f13047b68884eb2140c7f3259429527a5",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.1.0-beta.11",
           "buildVersion": "169",
           "date": "2026-12-26T01:04:40Z",
