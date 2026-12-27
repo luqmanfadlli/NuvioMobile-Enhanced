@@ -348,13 +348,11 @@ internal object SettingsConfigTransfer {
 
     private fun exportAutoSyncSettings(): JsonObject = buildJsonObject {
         put("start_on_playback", AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value)
-        put("aggressive_mode", AutoSyncPreferencesRepository.aggressiveMode.value)
         put("tolerance_ms", AutoSyncPreferencesRepository.syncToleranceMs.value)
     }
 
     private fun importAutoSyncSettings(payload: JsonObject) {
         payload.boolean("start_on_playback")?.let(AutoSyncPreferencesRepository::setPreferredSubtitleAutoSyncOnStart)
-        payload.boolean("aggressive_mode")?.let(AutoSyncPreferencesRepository::setAggressiveMode)
         payload.int("tolerance_ms")?.let(AutoSyncPreferencesRepository::setSyncToleranceMs)
     }
 

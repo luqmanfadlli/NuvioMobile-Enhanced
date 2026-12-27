@@ -8,6 +8,7 @@
     <string name="autosync_status_no_reference">Tidak ada subtitle bawaan</string>
     <string name="autosync_status_not_needed">Tidak diperlukan</string>
     <string name="autosync_status_synced">Tersinkron</string>
+    <string name="autosync_status_partial">Tersinkron sebagian</string>
     <string name="autosync_status_title">Status Auto Sync</string>
     <string name="autosync_status_disabled">Dimatikan</string>
     <string name="subtitle_sync_panel_title">Sinkronisasi subtitle</string>

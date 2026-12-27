@@ -211,7 +211,7 @@ internal fun StreamCard(
                 }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = stream.displayAddonName(),
+                    text = stream.usenetLabel ?: stream.displayAddonName(),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, shadow = streamGlassTextShadow()),
                     color = Color.White,
                     maxLines = 1,
