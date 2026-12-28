@@ -38,4 +38,13 @@ class LiveTvSportsAddonSourceTest {
         assertEquals(100, kept.size)
         assertEquals("football", kept.first().catalogId)
     }
+
+    @Test
+    fun singularAndPluralSportsTypesAreAccepted() {
+        listOf("sport", "Sports", "event", "events", "tv", "channel", "channels").forEach { type ->
+            assertTrue(isSportsSourceCatalogType(type), type)
+        }
+        listOf("movie", "series").forEach { type -> assertFalse(isSportsSourceCatalogType(type), type) }
+        assertTrue(source(listOf(catalog("football", type = "sport"))).enabled)
+    }
 }

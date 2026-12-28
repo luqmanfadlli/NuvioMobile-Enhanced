@@ -67,8 +67,14 @@ data class LiveTvSportsAddonUiState(
 private const val MaxSportsCatalogsPerAddon = 100
 private val sportsCatalogHint = Regex("live|event|sport|match|game|fixture", RegexOption.IGNORE_CASE)
 
+private val sportsOnlyCatalogTypes = setOf("sport", "sports", "event", "events")
+private val channelCatalogTypes = setOf("tv", "channel", "channels")
+
+internal fun isSportsSourceCatalogType(type: String): Boolean =
+    type.trim().lowercase().let { it in sportsOnlyCatalogTypes || it in channelCatalogTypes }
+
 private fun LiveTvSportsAddonCatalog.looksLikeSports(): Boolean =
-    type.equals("sports", ignoreCase = true) ||
+    type.trim().lowercase() in sportsOnlyCatalogTypes ||
         sportsCatalogHint.containsMatchIn(catalogId) ||
         sportsCatalogHint.containsMatchIn(catalogName)
 
@@ -89,7 +95,6 @@ object LiveTvSportsAddonRepository {
     private const val RefreshIntervalMs = 10L * 60L * 1000L
     private const val EmptyCatalogIntervalMs = 60L * 60L * 1000L
     private const val CatalogTimeoutMs = 20_000L
-    private val sportsCatalogTypes = setOf("tv", "sports", "channel", "events")
     private val json = Json { ignoreUnknownKeys = true }
     private val overridesSerializer = MapSerializer(String.serializer(), Boolean.serializer())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -192,7 +197,7 @@ object LiveTvSportsAddonRepository {
         if (!addon.isActive) return emptyList()
         return manifest.catalogs
             .filter { catalog ->
-                catalog.type.lowercase() in sportsCatalogTypes &&
+                isSportsSourceCatalogType(catalog.type) &&
                     catalog.extra.none { it.isRequired } &&
                     manifest.resources.any { it.name == "meta" && (it.types.isEmpty() || catalog.type in it.types) }
             }
