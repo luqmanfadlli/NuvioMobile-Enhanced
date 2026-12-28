@@ -51,89 +51,139 @@ data class LiveTvSportsAddonEvent(
     val teams: List<String>,
 )
 
+data class LiveTvSportsAddonSource(
+    val manifestUrl: String,
+    val name: String,
+    val catalogs: List<LiveTvSportsAddonCatalog>,
+    val enabled: Boolean,
+)
+
 data class LiveTvSportsAddonUiState(
-    val catalogs: List<LiveTvSportsAddonCatalog> = emptyList(),
-    val enabledKeys: Set<String> = emptySet(),
+    val sources: List<LiveTvSportsAddonSource> = emptyList(),
     val events: List<LiveTvSportsAddonEvent> = emptyList(),
     val isLoading: Boolean = false,
+)
+
+private const val MaxSportsCatalogsPerAddon = 100
+private val sportsCatalogHint = Regex("live|event|sport|match|game|fixture", RegexOption.IGNORE_CASE)
+
+private fun LiveTvSportsAddonCatalog.looksLikeSports(): Boolean =
+    type.equals("sports", ignoreCase = true) ||
+        sportsCatalogHint.containsMatchIn(catalogId) ||
+        sportsCatalogHint.containsMatchIn(catalogName)
+
+internal fun sportsAddonSource(
+    manifestUrl: String,
+    name: String,
+    catalogs: List<LiveTvSportsAddonCatalog>,
+    overrides: Map<String, Boolean>,
+): LiveTvSportsAddonSource = LiveTvSportsAddonSource(
+    manifestUrl = manifestUrl,
+    name = name,
+    catalogs = catalogs.sortedByDescending { it.looksLikeSports() }.take(MaxSportsCatalogsPerAddon),
+    enabled = overrides[manifestUrl] ?: catalogs.any { overrides[it.key] ?: it.looksLikeSports() },
 )
 
 object LiveTvSportsAddonRepository {
     private const val SettingsPath = "live_tv/sports_addon_sources.json"
     private const val RefreshIntervalMs = 10L * 60L * 1000L
+    private const val EmptyCatalogIntervalMs = 60L * 60L * 1000L
     private const val CatalogTimeoutMs = 20_000L
     private val sportsCatalogTypes = setOf("tv", "sports", "channel", "events")
-    private val defaultCatalogHint = Regex("live|event|sport|match|game|fixture", RegexOption.IGNORE_CASE)
     private val json = Json { ignoreUnknownKeys = true }
     private val overridesSerializer = MapSerializer(String.serializer(), Boolean.serializer())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val fetchPermits = Semaphore(4)
     private val _uiState = MutableStateFlow(LiveTvSportsAddonUiState())
     val uiState: StateFlow<LiveTvSportsAddonUiState> = _uiState.asStateFlow()
+    private val loadedCatalogs = MutableStateFlow<Map<String, LoadedCatalog>>(emptyMap())
     private var overrides: Map<String, Boolean>? = null
     private var refreshJob: Job? = null
-    private var loadedAtMs = 0L
-    private var loadedKeys: Set<String> = emptySet()
+    private var refreshingKeys: Set<String> = emptySet()
+
+    private class LoadedCatalog(val events: List<LiveTvSportsAddonEvent>, val staleAtMs: Long)
 
     private fun overrides(): Map<String, Boolean> = overrides ?: runCatching {
         AppFileCache.read(SettingsPath)?.takeIf { it.isNotBlank() }?.let { json.decodeFromString(overridesSerializer, it) }
     }.getOrNull().orEmpty().also { overrides = it }
 
-    fun syncCatalogs() {
-        val catalogs = AddonRepository.uiState.value.addons.flatMap(::sportsCatalogsOf)
+    fun syncSources() {
         val current = overrides()
-        val enabled = catalogs.filter { catalog ->
-            current[catalog.key] ?: isDefaultSportsCatalog(catalog)
-        }.map { it.key }.toSet()
-        _uiState.update { it.copy(catalogs = catalogs, enabledKeys = enabled) }
+        val sources = AddonRepository.uiState.value.addons.mapNotNull { addon ->
+            sportsCatalogsOf(addon).takeIf { it.isNotEmpty() }?.let { catalogs ->
+                sportsAddonSource(addon.manifestUrl, addon.displayTitle, catalogs, current)
+            }
+        }
+        _uiState.update { it.copy(sources = sources) }
+        publishEvents()
     }
 
-    fun setEnabled(catalog: LiveTvSportsAddonCatalog, enabled: Boolean) {
-        val updated = overrides() + (catalog.key to enabled)
+    fun setEnabled(source: LiveTvSportsAddonSource, enabled: Boolean) {
+        val updated = overrides().filterKeys { !it.startsWith("${source.manifestUrl}|") } + (source.manifestUrl to enabled)
         overrides = updated
         runCatching { AppFileCache.write(SettingsPath, json.encodeToString(overridesSerializer, updated)) }
-        syncCatalogs()
-        refresh(force = true)
+        syncSources()
     }
 
     fun refreshIfStale() = refresh(force = false)
 
     fun refresh(force: Boolean = true) {
-        syncCatalogs()
-        val state = _uiState.value
-        val selected = state.catalogs.filter { it.key in state.enabledKeys }
-        val keys = selected.map { it.key }.toSet()
+        syncSources()
+        val sources = _uiState.value.sources
+        val knownKeys = sources.flatMap { it.catalogs }.mapTo(mutableSetOf()) { it.key }
+        loadedCatalogs.update { loaded -> loaded.filterKeys { it in knownKeys } }
+        val selected = sources.filter { it.enabled }.flatMap { it.catalogs }
+        val keys = selected.mapTo(mutableSetOf()) { it.key }
+        if (refreshJob?.isActive == true && keys == refreshingKeys) return
         val now = Clock.System.now().toEpochMilliseconds()
-        if (selected.isEmpty()) {
-            loadedKeys = emptySet()
-            _uiState.update { it.copy(events = emptyList(), isLoading = false) }
-            return
+        val pending = selected.filter { catalog ->
+            force || (loadedCatalogs.value[catalog.key]?.staleAtMs ?: 0L) <= now
         }
-        if (!force && keys == loadedKeys && now - loadedAtMs < RefreshIntervalMs) return
-        if (refreshJob?.isActive == true && keys == loadedKeys) return
         refreshJob?.cancel()
-        _uiState.update { it.copy(isLoading = true) }
+        refreshingKeys = keys
+        _uiState.update { it.copy(isLoading = pending.isNotEmpty()) }
+        if (pending.isEmpty()) return
         refreshJob = scope.launch {
-            val events = selected.map { catalog ->
-                async { fetchCatalog(catalog) }
-            }.awaitAll().flatten().distinctBy { "${it.type}:${it.id}" }
-            loadedKeys = keys
-            loadedAtMs = Clock.System.now().toEpochMilliseconds()
-            _uiState.update { it.copy(events = events, isLoading = false) }
+            val (likely, others) = pending.partition { it.looksLikeSports() }
+            listOf(likely, others).filter { it.isNotEmpty() }.forEach { batch ->
+                batch.map { catalog -> async { loadCatalog(catalog) } }.awaitAll()
+                publishEvents()
+            }
+            _uiState.update { it.copy(isLoading = false) }
         }
     }
 
-    private suspend fun fetchCatalog(catalog: LiveTvSportsAddonCatalog): List<LiveTvSportsAddonEvent> =
+    private fun publishEvents() {
+        _uiState.update { state ->
+            val loaded = loadedCatalogs.value
+            val events = state.sources.filter { it.enabled }
+                .flatMap { it.catalogs }
+                .flatMap { loaded[it.key]?.events.orEmpty() }
+                .distinctBy { "${it.type}:${it.id}" }
+            if (events == state.events) state else state.copy(events = events)
+        }
+    }
+
+    private suspend fun loadCatalog(catalog: LiveTvSportsAddonCatalog) {
+        val events = fetchCatalog(catalog)
+        val interval = if (events != null && events.isEmpty()) EmptyCatalogIntervalMs else RefreshIntervalMs
+        val staleAtMs = Clock.System.now().toEpochMilliseconds() + interval
+        loadedCatalogs.update { loaded ->
+            loaded + (catalog.key to LoadedCatalog(events ?: loaded[catalog.key]?.events.orEmpty(), staleAtMs))
+        }
+    }
+
+    private suspend fun fetchCatalog(catalog: LiveTvSportsAddonCatalog): List<LiveTvSportsAddonEvent>? =
         fetchPermits.withPermit {
             try {
                 val url = buildCatalogUrl(catalog.manifestUrl, catalog.type, catalog.catalogId, null, null, null)
-                val payload = withTimeoutOrNull(CatalogTimeoutMs) { httpGetText(url) } ?: return@withPermit emptyList()
+                val payload = withTimeoutOrNull(CatalogTimeoutMs) { httpGetText(url) } ?: return@withPermit null
                 parseSportsAddonCatalog(payload, catalog)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 InAppLogger.warn("LiveTvSports", "Addon catalog ${catalog.addonName}/${catalog.catalogId} failed: ${error.message}")
-                emptyList()
+                null
             }
         }
 
@@ -156,11 +206,6 @@ object LiveTvSportsAddonRepository {
                 )
             }
     }
-
-    private fun isDefaultSportsCatalog(catalog: LiveTvSportsAddonCatalog): Boolean =
-        catalog.type.equals("sports", ignoreCase = true) ||
-            defaultCatalogHint.containsMatchIn(catalog.catalogId) ||
-            defaultCatalogHint.containsMatchIn(catalog.catalogName)
 }
 
 private val addonJson = Json { ignoreUnknownKeys = true }

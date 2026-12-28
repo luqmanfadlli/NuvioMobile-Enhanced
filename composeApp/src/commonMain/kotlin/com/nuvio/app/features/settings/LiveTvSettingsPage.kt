@@ -150,17 +150,6 @@ internal fun LazyListScope.liveTvSettingsContent(
 
     item {
         SettingsSection(
-            title = stringResource(Res.string.live_tv_settings_section_sports_sources),
-            isTablet = isTablet,
-        ) {
-            SettingsGroup(isTablet = isTablet) {
-                LiveTvSportsSourcesRows(isTablet)
-            }
-        }
-    }
-
-    item {
-        SettingsSection(
             title = stringResource(Res.string.live_tv_settings_section_playlist),
             isTablet = isTablet,
         ) {
@@ -188,6 +177,17 @@ internal fun LazyListScope.liveTvSettingsContent(
                     isTablet = isTablet,
                     uiState = uiState,
                 )
+            }
+        }
+    }
+
+    item {
+        SettingsSection(
+            title = stringResource(Res.string.live_tv_settings_section_sports_sources),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                LiveTvSportsSourcesRows(isTablet)
             }
         }
     }
@@ -861,26 +861,31 @@ private fun LiveTvSportsSourcesRows(isTablet: Boolean) {
     val addonsState by AddonRepository.uiState.collectAsStateWithLifecycle()
     val state by LiveTvSportsAddonRepository.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(addonsState.addons) {
-        LiveTvSportsAddonRepository.syncCatalogs()
+        LiveTvSportsAddonRepository.syncSources()
     }
     val horizontalPadding = if (isTablet) 20.dp else 16.dp
     Text(
         text = stringResource(
-            if (state.catalogs.isEmpty()) Res.string.live_tv_sports_sources_empty
+            if (state.sources.isEmpty()) Res.string.live_tv_sports_sources_empty
             else Res.string.live_tv_sports_sources_description,
         ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 14.dp),
     )
-    state.catalogs.forEach { catalog ->
+    val repeatedNames = state.sources.groupingBy { it.name }.eachCount().filterValues { it > 1 }.keys
+    state.sources.forEach { source ->
         SettingsGroupDivider(isTablet = isTablet)
         SettingsSwitchRow(
-            title = catalog.catalogName,
-            description = catalog.addonName,
-            checked = catalog.key in state.enabledKeys,
+            title = source.name,
+            description = if (source.name in repeatedNames) {
+                source.manifestUrl.substringAfter("://").substringBefore('/')
+            } else {
+                ""
+            },
+            checked = source.enabled,
             isTablet = isTablet,
-            onCheckedChange = { enabled -> LiveTvSportsAddonRepository.setEnabled(catalog, enabled) },
+            onCheckedChange = { enabled -> LiveTvSportsAddonRepository.setEnabled(source, enabled) },
         )
     }
 }
