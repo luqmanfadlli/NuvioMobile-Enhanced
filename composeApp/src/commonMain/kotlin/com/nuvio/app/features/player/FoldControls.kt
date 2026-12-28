@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Groups
@@ -137,6 +138,7 @@ internal fun FoldControls(
     onStreamInfoClick: () -> Unit,
     onSubmitIntroClick: (() -> Unit)?,
     onSwitchEngineClick: (() -> Unit)?,
+    sleepTimer: PlayerSleepTimerControl?,
     gestureController: PlayerGestureController?,
     dimmed: Boolean,
     onWake: () -> Unit,
@@ -168,6 +170,14 @@ internal fun FoldControls(
         onSubmitIntroClick = onSubmitIntroClick,
         onSubtitleLongClick = onSubtitleLongClick,
     ) + listOfNotNull(
+        sleepTimer?.let {
+            PlayerControlAction(
+                sleepTimerLabel(it), it.onClick,
+                icon = Icons.Rounded.Bedtime,
+                tint = sleepTimerTint(it),
+                popup = { PlayerSleepTimerPopup(it) },
+            )
+        },
         onSwitchEngineClick?.let {
             PlayerControlAction(
                 stringResource(Res.string.cd_switch_player_engine), it,
@@ -332,11 +342,14 @@ internal fun FoldControls(
             horizontalArrangement = Arrangement.spacedBy(TileGap),
         ) {
             actions.forEach { action ->
-                ActionTile(
-                    action = action,
-                    onClick = interact(action.onClick),
-                    onLongClick = action.onLongClick?.let { interact(it) },
-                )
+                Box {
+                    ActionTile(
+                        action = action,
+                        onClick = interact(action.onClick),
+                        onLongClick = action.onLongClick?.let { interact(it) },
+                    )
+                    action.popup?.invoke()
+                }
             }
         }
     }
@@ -445,9 +458,9 @@ private fun ActionTile(action: PlayerControlAction, onClick: () -> Unit, onLongC
     Tile(onClick = onClick, onLongClick = onLongClick, modifier = Modifier.width(92.dp).height(76.dp)) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             if (action.painter != null) {
-                Icon(action.painter, null, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.md))
+                Icon(action.painter, null, tint = action.tint, modifier = Modifier.size(NuvioTokens.Icon.md))
             } else if (action.icon != null) {
-                Icon(action.icon, null, tint = Color.White, modifier = Modifier.size(NuvioTokens.Icon.md))
+                Icon(action.icon, null, tint = action.tint, modifier = Modifier.size(NuvioTokens.Icon.md))
             }
             Spacer(Modifier.height(6.dp))
             Text(

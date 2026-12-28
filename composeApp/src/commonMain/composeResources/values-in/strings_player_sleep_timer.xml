@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_sleep_timer">Timer tidur</string>
+    <string name="player_sleep_timer_off">Mati</string>
+    <string name="player_sleep_timer_minutes">%1$d menit</string>
+    <string name="player_sleep_timer_minutes_left">Sisa %1$d menit</string>
+    <string name="player_sleep_timer_end_of_episode">Akhir episode</string>
+</resources>

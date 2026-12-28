@@ -20,6 +20,7 @@ enum class LegacyTopButton(val storageId: String) {
     CAST("cast"),
     PICTURE_IN_PICTURE("picture_in_picture"),
     ORIENTATION("orientation"),
+    SLEEP_TIMER("sleep_timer"),
     RATE("rate"),
     PLAYBACK_INFO("playback_info"),
     VIDEO_SETTINGS("video_settings"),

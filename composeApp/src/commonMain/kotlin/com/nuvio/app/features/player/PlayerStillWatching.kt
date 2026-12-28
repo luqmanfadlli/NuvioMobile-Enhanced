@@ -27,6 +27,7 @@ internal fun nextConsecutiveAutoPlayCount(
 ): Int = if (isAutoPlay) currentCount + 1 else 0
 
 internal fun PlayerScreenRuntime.countEpisodeSwitch(isAutoPlay: Boolean) {
+    onSleepTimerEpisodeSwitch()
     consecutiveAutoPlayCount = nextConsecutiveAutoPlayCount(consecutiveAutoPlayCount, isAutoPlay)
 }
 

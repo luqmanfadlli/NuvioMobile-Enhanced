@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_sleep_timer_off">Off</string>
+    <string name="player_sleep_timer_minutes">%1$d min</string>
+    <string name="player_sleep_timer_minutes_left">%1$d min left</string>
+    <string name="player_sleep_timer_end_of_episode">End of episode</string>
+</resources>

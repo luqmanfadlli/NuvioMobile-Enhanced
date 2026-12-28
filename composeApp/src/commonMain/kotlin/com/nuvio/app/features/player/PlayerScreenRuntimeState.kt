@@ -234,6 +234,10 @@ internal class PlayerScreenRuntime(
     var showSourcesPanel by mutableStateOf(false)
     var showQualityPanel by mutableStateOf(false)
     var showSpeedPanel by mutableStateOf(false)
+    var showSleepTimerPanel by mutableStateOf(false)
+    var sleepTimer by mutableStateOf<PlayerSleepTimer?>(null)
+    var sleepTimerMinutesLeft by mutableStateOf<Int?>(null)
+    var sleepTimerJob: Job? = null
     var showEpisodesPanel by mutableStateOf(false)
     var showChaptersPanel by mutableStateOf(false)
     var showDiscTitlesPanel by mutableStateOf(false)
@@ -388,6 +392,7 @@ internal class PlayerScreenRuntime(
             showSourcesPanel ||
             showQualityPanel ||
             showSpeedPanel ||
+            showSleepTimerPanel ||
             showEpisodesPanel ||
             showChaptersPanel ||
             showDiscTitlesPanel ||

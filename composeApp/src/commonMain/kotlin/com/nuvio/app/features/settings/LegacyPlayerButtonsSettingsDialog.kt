@@ -60,6 +60,7 @@ internal val LegacyTopButton.labelRes: StringResource
         LegacyTopButton.CAST -> Res.string.player_cast
         LegacyTopButton.PICTURE_IN_PICTURE -> Res.string.compose_player_picture_in_picture
         LegacyTopButton.ORIENTATION -> Res.string.player_toolbar_button_orientation
+        LegacyTopButton.SLEEP_TIMER -> Res.string.player_sleep_timer
         LegacyTopButton.RATE -> Res.string.user_rating_action_rate
         LegacyTopButton.PLAYBACK_INFO -> Res.string.compose_player_playback_info
         LegacyTopButton.VIDEO_SETTINGS -> Res.string.player_action_video_settings
