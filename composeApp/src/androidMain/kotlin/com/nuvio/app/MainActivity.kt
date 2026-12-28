@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.nuvio.app.core.auth.AuthStorage
@@ -107,6 +108,8 @@ import kotlinx.coroutines.launch
 open class MainActivity : AppCompatActivity() {
     private val startupScope = MainScope()
     private var contentReady = false
+    private var launchAnimationLoading = false
+    private val onLaunchAnimationLoading: (Boolean) -> Unit = { launchAnimationLoading = it }
 
     private fun applyEdgeToEdge() {
         enableEdgeToEdge(
@@ -214,7 +217,7 @@ open class MainActivity : AppCompatActivity() {
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
-        splashScreen.setKeepOnScreenCondition { !contentReady }
+        splashScreen.setKeepOnScreenCondition { !contentReady || launchAnimationLoading }
         splashScreen.setOnExitAnimationListener {
             it.remove()
             applyEdgeToEdge()
@@ -235,8 +238,10 @@ open class MainActivity : AppCompatActivity() {
         setContent {
             val sheetBackdropSource = rememberNuvioBackdrop()
             val sheetBackdrop = remember(sheetBackdropSource) { NuvioSheetBackdrop(sheetBackdropSource) }
-            NuvioSheetBackdropHost(sheetBackdrop = sheetBackdrop) {
-                App()
+            CompositionLocalProvider(LocalLaunchAnimationLoading provides onLaunchAnimationLoading) {
+                NuvioSheetBackdropHost(sheetBackdrop = sheetBackdrop) {
+                    App()
+                }
             }
         }
         contentReady = true

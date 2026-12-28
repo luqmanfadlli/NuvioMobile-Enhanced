@@ -14,7 +14,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -72,10 +74,10 @@ internal fun LaunchAnimation(onFinished: () -> Unit) {
 
     val composition = result.value
     Image(
-        painter = if (composition == null) {
-            painterResource(Res.drawable.launch_symbol)
-        } else {
-            rememberLottiePainter(composition, progress = { progress.value })
+        painter = when {
+            composition != null -> rememberLottiePainter(composition, progress = { progress.value })
+            icon == AppIconOption.ORIGINAL -> painterResource(Res.drawable.launch_symbol)
+            else -> ColorPainter(Color.Transparent)
         },
         contentDescription = stringResource(Res.string.app_brand_name),
         modifier = Modifier
