@@ -18,6 +18,7 @@ import com.nuvio.app.core.diagnostics.SentryInitializer
 import com.nuvio.app.core.deeplink.handleAppUrl
 import com.nuvio.app.core.poster.CustomPosterUrlStorage
 import com.nuvio.app.core.storage.PlatformLocalAccountDataCleaner
+import com.nuvio.app.core.storage.RetiredDiscordLogin
 import com.nuvio.app.core.startup.StartupPreloader
 import com.nuvio.app.core.sync.SyncClientIdentityStorage
 import com.nuvio.app.core.ui.CardDepthStyleStorage
@@ -30,7 +31,6 @@ import com.nuvio.app.features.addons.AddonStorage
 import com.nuvio.app.features.collection.CollectionMobileSettingsStorage
 import com.nuvio.app.features.collection.CollectionStorage
 import com.nuvio.app.features.debrid.DebridSettingsStorage
-import com.nuvio.app.features.discord.DiscordRpcStorage
 import com.nuvio.app.features.downloads.DownloadNetworkGuard
 import com.nuvio.app.features.downloads.DownloadsLiveStatusPlatform
 import com.nuvio.app.features.downloads.DownloadsPlatformDownloader
@@ -184,7 +184,7 @@ open class MainActivity : AppCompatActivity() {
         PlatformWeTrakrSyncStorage.initialize(applicationContext)
         PlatformPublicMetaDbAuthPersistence.initialize(applicationContext)
         PlatformPublicMetaDbSyncStorage.initialize(applicationContext)
-        DiscordRpcStorage.initialize(applicationContext)
+        RetiredDiscordLogin.initialize(applicationContext)
         SimklAuthStorage.initialize(applicationContext)
         SimklSyncStorage.initialize(applicationContext)
         LibraryDisplaySettingsStorage.initialize(applicationContext)

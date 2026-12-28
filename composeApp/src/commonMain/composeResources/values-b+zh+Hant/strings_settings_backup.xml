@@ -1,7 +1,7 @@
 <resources>
     <string name="settings_backup_section">備份</string>
     <string name="settings_backup_include_sensitive">包含敏感資訊</string>
-    <string name="settings_backup_include_sensitive_description">將 API 金鑰、Debrid 金鑰、附加元件、Live TV 與 Discord 應用程式 ID 加入匯出的檔案。請妥善保管該檔案</string>
+    <string name="settings_backup_include_sensitive_description">將 API 金鑰、Debrid 金鑰、附加元件與 Live TV 加入匯出的檔案。請妥善保管該檔案</string>
     <string name="settings_backup_export">匯出設定</string>
     <string name="settings_backup_export_description">將設定與外掛儲存至檔案。集合、追蹤器與你的 Nuvio 帳戶絕不會包含在內</string>
     <string name="settings_backup_export_done">設定已匯出</string>
