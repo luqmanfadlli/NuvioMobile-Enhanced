@@ -50,87 +50,54 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.live_tv_sports_broadcast
+import nuvio.composeapp.generated.resources.live_tv_sports_category_australian_football
+import nuvio.composeapp.generated.resources.live_tv_sports_category_baseball
+import nuvio.composeapp.generated.resources.live_tv_sports_category_basketball
+import nuvio.composeapp.generated.resources.live_tv_sports_category_cricket
+import nuvio.composeapp.generated.resources.live_tv_sports_category_fighting
+import nuvio.composeapp.generated.resources.live_tv_sports_category_football
+import nuvio.composeapp.generated.resources.live_tv_sports_category_golf
+import nuvio.composeapp.generated.resources.live_tv_sports_category_hockey
+import nuvio.composeapp.generated.resources.live_tv_sports_category_lacrosse
+import nuvio.composeapp.generated.resources.live_tv_sports_category_racing
+import nuvio.composeapp.generated.resources.live_tv_sports_category_rugby
+import nuvio.composeapp.generated.resources.live_tv_sports_category_soccer
+import nuvio.composeapp.generated.resources.live_tv_sports_category_tennis
+import nuvio.composeapp.generated.resources.live_tv_sports_category_volleyball
 import nuvio.composeapp.generated.resources.live_tv_sports_live_badge
 import nuvio.composeapp.generated.resources.live_tv_sports_no_channels
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 import kotlin.time.Instant
-
-// ---------------------------------------------------------------------------------------------
-// Models
-// ---------------------------------------------------------------------------------------------
-
-/** One ESPN scoreboard feed. Public, keyless endpoints, so this works the same on Android and iOS. */
-data class LiveTvSportsLeague(
-    val id: String,
-    val label: String,
-    val path: String,
-)
-
-internal val liveTvSportsLeagues = listOf(
-    LiveTvSportsLeague("eng.1", "Premier League", "soccer/eng.1"),
-    LiveTvSportsLeague("esp.1", "LaLiga", "soccer/esp.1"),
-    LiveTvSportsLeague("ita.1", "Serie A", "soccer/ita.1"),
-    LiveTvSportsLeague("ger.1", "Bundesliga", "soccer/ger.1"),
-    LiveTvSportsLeague("fra.1", "Ligue 1", "soccer/fra.1"),
-    LiveTvSportsLeague("uefa.champions", "Champions League", "soccer/uefa.champions"),
-    LiveTvSportsLeague("uefa.europa", "Europa League", "soccer/uefa.europa"),
-    LiveTvSportsLeague("idn.1", "Liga 1 Indonesia", "soccer/idn.1"),
-    LiveTvSportsLeague("nba", "NBA", "basketball/nba"),
-    LiveTvSportsLeague("nfl", "NFL", "football/nfl"),
-    LiveTvSportsLeague("nhl", "NHL", "hockey/nhl"),
-    LiveTvSportsLeague("mlb", "MLB", "baseball/mlb"),
-    LiveTvSportsLeague("ufc", "UFC", "mma/ufc"),
-)
-
-enum class LiveTvSportsState { Upcoming, Live, Finished }
-
-data class LiveTvSportsCompetitor(
-    val name: String,
-    val shortName: String,
-    val logoUrl: String?,
-    val score: String?,
-    val isHome: Boolean,
-    val isWinner: Boolean,
-)
-
-data class LiveTvSportsEvent(
-    val id: String,
-    val league: LiveTvSportsLeague,
-    val name: String,
-    val startMillis: Long,
-    val state: LiveTvSportsState,
-    val statusDetail: String,
-    val competitors: List<LiveTvSportsCompetitor>,
-    val broadcasts: List<String>,
-)
-
-data class LiveTvSportsUiState(
-    val isLoading: Boolean = false,
-    val hasLoaded: Boolean = false,
-    val errorMessage: String? = null,
-    val events: List<LiveTvSportsEvent> = emptyList(),
-    val updatedAtMillis: Long = 0L,
-)
 
 // ---------------------------------------------------------------------------------------------
 // Repository
 // ---------------------------------------------------------------------------------------------
 
 object LiveTvSportsRepository {
+    private class MotoGpCalendar(val seasonId: String, val events: List<MotoGpEvent>, val fetchedAtMillis: Long)
+
+    private class LeagueFeed(val events: List<LiveTvSportsEvent>, val fetchedAtMillis: Long, val error: Throwable?)
+
+    private const val MOTO_GP_BASE = "https://api.motogp.pulselive.com/motogp/v1/results"
+    private const val MOTO_GP_CALENDAR_MAX_AGE_MILLIS = 12 * HOUR_MILLIS
+
     private val log = Logger.withTag("LiveTvSports")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val requestPermits = Semaphore(8)
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val headers = mapOf(
         "Accept" to "application/json",
@@ -138,176 +105,163 @@ object LiveTvSportsRepository {
     )
     private val _uiState = MutableStateFlow(LiveTvSportsUiState())
     val uiState: StateFlow<LiveTvSportsUiState> = _uiState.asStateFlow()
+    private val feeds = mutableMapOf<String, LeagueFeed>()
+    private var motoGpCalendar: MotoGpCalendar? = null
     private var job: Job? = null
 
-    /** Refreshes when stale: every minute while something is live, otherwise every five minutes. */
     fun refreshIfStale() {
-        val state = _uiState.value
-        if (state.isLoading) return
+        if (_uiState.value.isLoading) return
         val now = Clock.System.now().toEpochMilliseconds()
-        val maxAge = if (state.events.any { it.state == LiveTvSportsState.Live }) 60_000L else 5 * 60_000L
-        if (state.hasLoaded && now - state.updatedAtMillis < maxAge) return
-        refresh()
+        val due = liveTvSportsLeagues.filter { league ->
+            val feed = feeds[league.id] ?: return@filter true
+            now - feed.fetchedAtMillis >= liveTvSportsMaxAgeMillis(league, feed.events, feed.error != null)
+        }
+        if (due.isNotEmpty()) load(due)
     }
 
-    fun refresh() {
+    fun refresh() = load(liveTvSportsLeagues)
+
+    private fun load(leagues: List<LiveTvSportsLeague>) {
         job?.cancel()
         _uiState.value = _uiState.value.copy(isLoading = true, errorMessage = null)
         job = scope.launch {
-            val now = Clock.System.now()
-            val range = espnDates(now.toEpochMilliseconds())
-            val results = withContext(Dispatchers.Default) {
-                liveTvSportsLeagues.map { league ->
-                    async {
-                        try {
-                            Result.success(fetchLeague(league, range))
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Throwable) {
-                            log.w { "ESPN ${league.id} failed: ${error.message}" }
-                            InAppLogger.warn(SPORTS_LOG_TAG, "ESPN ${league.id} failed: ${error.message ?: error::class.simpleName}")
-                            Result.failure(error)
-                        }
-                    }
-                }.awaitAll()
-            }
-            val nowMillis = now.toEpochMilliseconds()
-            val events = results
-                .flatMap { it.getOrNull().orEmpty() }
-                .filter { event ->
-                    when (event.state) {
-                        LiveTvSportsState.Live -> true
-                        LiveTvSportsState.Upcoming -> event.startMillis - nowMillis <= 48 * HOUR_MILLIS
-                        LiveTvSportsState.Finished -> nowMillis - event.startMillis <= 18 * HOUR_MILLIS
-                    }
+            val range = espnDates(Clock.System.now().toEpochMilliseconds())
+            val priorityIds = liveTvSportsLeagues.take(LiveTvSportsPriorityLeagues).mapTo(mutableSetOf()) { it.id }
+            val (priority, others) = leagues.partition { it.id in priorityIds }
+            val batches = listOf(priority, others).filter { it.isNotEmpty() }
+            batches.forEachIndexed { index, batch ->
+                val results = withContext(Dispatchers.Default) {
+                    batch.map { league -> async { league to requestPermits.withPermit { fetch(league, range) } } }.awaitAll()
                 }
-                .distinctBy { "${it.league.id}:${it.id}" }
-                .sortedWith(liveTvSportsEventOrder)
-            val allFailed = results.isNotEmpty() && results.all { it.isFailure }
-            val failures = results.mapIndexedNotNull { index, result ->
-                result.exceptionOrNull()?.let { "${liveTvSportsLeagues[index].label}: ${it.message ?: it::class.simpleName}" }
+                val fetchedAt = Clock.System.now().toEpochMilliseconds()
+                results.forEach { (league, result) ->
+                    feeds[league.id] = LeagueFeed(
+                        events = result.getOrNull() ?: feeds[league.id]?.events.orEmpty(),
+                        fetchedAtMillis = fetchedAt,
+                        error = result.exceptionOrNull(),
+                    )
+                }
+                publish(isLast = index == batches.lastIndex)
             }
-            val rawCount = results.sumOf { it.getOrNull()?.size ?: 0 }
-            InAppLogger.info(
-                SPORTS_LOG_TAG,
-                "ESPN refresh: ${events.size} shown, $rawCount parsed, ${failures.size} leagues failed, range=${range.range}",
-            )
-            val emptyReason = when {
-                events.isNotEmpty() -> null
-                failures.isNotEmpty() -> failures.take(3).joinToString("\n")
-                else -> null
-            }
-            _uiState.value = LiveTvSportsUiState(
-                isLoading = false,
-                hasLoaded = true,
-                errorMessage = emptyReason ?: if (allFailed) results.first().exceptionOrNull()?.message ?: "Network error" else null,
-                events = if (allFailed) _uiState.value.events else events,
-                updatedAtMillis = nowMillis,
-            )
         }
     }
 
-    private suspend fun fetchLeague(league: LiveTvSportsLeague, dates: LiveTvSportsDates): List<LiveTvSportsEvent> {
-        val base = "https://site.api.espn.com/apis/site/v2/sports/${league.path}/scoreboard"
-        var lastError: Throwable? = null
-        suspend fun attempt(url: String): List<LiveTvSportsEvent>? = try {
-            fetchScoreboard(league, url)
+    private suspend fun fetch(league: LiveTvSportsLeague, range: LiveTvSportsDates): Result<List<LiveTvSportsEvent>> =
+        try {
+            Result.success(
+                when (league.feed) {
+                    LiveTvSportsFeed.Cricket -> fetchCricket(league)
+                    LiveTvSportsFeed.MotoGp -> fetchMotoGp(league)
+                    else -> fetchLeague(league, range)
+                },
+            )
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            lastError = error
-            InAppLogger.warn(SPORTS_LOG_TAG, "ESPN ${league.id} ${error.message ?: error::class.simpleName} for $url")
-            null
+            log.w { "${league.id} failed: ${error.message}" }
+            InAppLogger.warn(SPORTS_LOG_TAG, "${league.id} failed: ${error.message ?: error::class.simpleName}")
+            Result.failure(error)
         }
 
-        attempt("$base?dates=${dates.range}&limit=1000")?.takeIf { it.isNotEmpty() }?.let { return it }
-
-        val perDay = mutableListOf<LiveTvSportsEvent>()
-        var anyDaySucceeded = false
-        for (day in dates.days) {
-            attempt("$base?dates=$day")?.let { events ->
-                anyDaySucceeded = true
-                perDay += events
+    private fun publish(isLast: Boolean) {
+        val nowMillis = Clock.System.now().toEpochMilliseconds()
+        val loaded = liveTvSportsLeagues.mapNotNull { league -> feeds[league.id]?.let { league to it } }
+        val events = loaded
+            .flatMap { (_, feed) -> feed.events }
+            .filter { event ->
+                when (event.state) {
+                    LiveTvSportsState.Live -> true
+                    LiveTvSportsState.Upcoming -> event.startMillis - nowMillis <= 48 * HOUR_MILLIS
+                    LiveTvSportsState.Finished -> nowMillis - event.startMillis <= 18 * HOUR_MILLIS
+                }
             }
+            .distinctBy { "${it.league.id}:${it.id}" }
+            .sortedWith(liveTvSportsEventOrder)
+        val failures = loaded.mapNotNull { (league, feed) ->
+            feed.error?.let { "${league.label}: ${it.message ?: it::class.simpleName}" }
         }
-        if (perDay.isNotEmpty()) return perDay
-
-        attempt(base)?.let { return it }
-        if (anyDaySucceeded) return emptyList()
-        throw lastError ?: IllegalStateException("No scoreboard response")
-    }
-
-    private suspend fun fetchScoreboard(league: LiveTvSportsLeague, url: String): List<LiveTvSportsEvent> {
-        val text = httpGetTextWithHeaders(url, headers)
-        val root = json.parseToJsonElement(text) as? JsonObject ?: return emptyList()
-        val raw = root.arr("events")
-        var firstFailure: String? = null
-        val parsed = raw.mapNotNull { element ->
-            val event = element as? JsonObject ?: return@mapNotNull null
-            runCatching { parseEvent(event, league) }
-                .onFailure { if (firstFailure == null) firstFailure = it.message ?: it::class.simpleName }
-                .getOrNull()
-        }
-        if (raw.isNotEmpty() && parsed.isEmpty()) {
-            val reason = firstFailure?.let { failure -> " ($failure)" }.orEmpty()
-            error("0 of " + raw.size + " events readable" + reason)
-        }
-        return parsed
-    }
-
-    private fun parseEvent(event: JsonObject, league: LiveTvSportsLeague): LiveTvSportsEvent? {
-        val id = event.str("id") ?: return null
-        val rawDate = event.str("date")
-        val startMillis = rawDate?.let(::parseEspnDate) ?: error("unreadable date: " + rawDate)
-        val statusType = (event.obj("status") ?: event.arr("competitions").firstObj()?.obj("status"))?.obj("type")
-        val state = when (statusType?.str("state")) {
-            "in" -> LiveTvSportsState.Live
-            "post" -> LiveTvSportsState.Finished
-            else -> LiveTvSportsState.Upcoming
-        }
-        val competitions = event.arr("competitions").mapNotNull { it as? JsonObject }
-        val competition = if (league.id == "ufc") competitions.lastOrNull() else competitions.firstOrNull()
-        val competitors = competition?.arr("competitors").orEmpty().mapNotNull { element ->
-            val item = element as? JsonObject ?: return@mapNotNull null
-            val team = item.obj("team")
-            val athlete = item.obj("athlete")
-            val name = team?.str("displayName") ?: athlete?.str("displayName") ?: return@mapNotNull null
-            LiveTvSportsCompetitor(
-                name = name,
-                shortName = team?.str("shortDisplayName") ?: athlete?.str("shortName") ?: name,
-                logoUrl = team?.str("logo") ?: athlete?.obj("flag")?.str("href"),
-                score = item.str("score"),
-                isHome = item.str("homeAway") == "home",
-                isWinner = (item["winner"] as? JsonPrimitive)?.contentOrNull == "true",
+        if (isLast) {
+            InAppLogger.info(
+                SPORTS_LOG_TAG,
+                "refresh: ${events.size} shown, ${loaded.size} leagues loaded, ${failures.size} failed",
             )
-        }.sortedBy { if (it.isHome) 1 else 0 }
-        val broadcasts = buildList {
-            competitions.forEach { comp ->
-                comp.arr("broadcasts").forEach { broadcast ->
-                    (broadcast as? JsonObject)?.arr("names")?.forEach { name ->
-                        (name as? JsonPrimitive)?.contentOrNull?.let(::add)
-                    }
-                }
-                comp.arr("geoBroadcasts").forEach { broadcast ->
-                    (broadcast as? JsonObject)?.obj("media")?.str("shortName")?.let(::add)
-                }
-            }
-        }.map(String::trim).filter(String::isNotBlank).distinctBy(String::lowercase)
-        return LiveTvSportsEvent(
-            id = id,
-            league = league,
-            name = event.str("name") ?: event.str("shortName") ?: competitors.joinToString(" vs ") { it.name },
-            startMillis = startMillis,
-            state = state,
-            statusDetail = statusType?.str("shortDetail") ?: statusType?.str("detail").orEmpty(),
-            competitors = competitors,
-            broadcasts = broadcasts,
+        }
+        _uiState.value = LiveTvSportsUiState(
+            isLoading = !isLast,
+            hasLoaded = isLast || _uiState.value.hasLoaded || events.isNotEmpty(),
+            errorMessage = failures.takeIf { isLast && events.isEmpty() && it.isNotEmpty() }?.take(3)?.joinToString("\n"),
+            events = events,
+            updatedAtMillis = nowMillis,
         )
     }
+
+    private suspend fun fetchLeague(league: LiveTvSportsLeague, dates: LiveTvSportsDates): List<LiveTvSportsEvent> {
+        val base = "$ESPN_BASE/${league.path}/scoreboard"
+        suspend fun attempt(dateValue: String): Result<List<LiveTvSportsEvent>> = try {
+            Result.success(parseEspnScoreboard(fetchObject("$base?dates=$dateValue&limit=1000${league.query}"), league))
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Throwable) {
+            Result.failure(error)
+        }
+
+        attempt(dates.range).onSuccess { return it }
+        val firstDay = attempt(dates.days.first()).getOrThrow()
+        return firstDay + dates.days.drop(1).flatMap { attempt(it).getOrNull().orEmpty() }
+    }
+
+    private suspend fun fetchCricket(league: LiveTvSportsLeague): List<LiveTvSportsEvent> = try {
+        parseEspnScoreboard(fetchObject("$ESPN_BASE/cricket/scorepanel"), league)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (error: Throwable) {
+        InAppLogger.warn(SPORTS_LOG_TAG, "cricket scorepanel failed: ${error.message ?: error::class.simpleName}")
+        parseEspnScoreboard(
+            fetchObject("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&region=in"),
+            league,
+        )
+    }
+
+    private suspend fun fetchMotoGp(league: LiveTvSportsLeague): List<LiveTvSportsEvent> {
+        val now = Clock.System.now().toEpochMilliseconds()
+        val calendar = motoGpCalendar
+            ?.takeIf { now - it.fetchedAtMillis < MOTO_GP_CALENDAR_MAX_AGE_MILLIS }
+            ?: run {
+                val seasonId = parseMotoGpSeasonId(fetchElement("$MOTO_GP_BASE/seasons")) ?: error("no current season")
+                val events = parseMotoGpEvents(fetchElement("$MOTO_GP_BASE/events?seasonUuid=$seasonId"))
+                MotoGpCalendar(seasonId, events, now).also { motoGpCalendar = it }
+            }
+        val from = isoDay(now - 24 * HOUR_MILLIS)
+        val until = isoDay(now + 48 * HOUR_MILLIS)
+        return calendar.events.filter { it.lastDay >= from && it.firstDay <= until }.flatMap { event ->
+            val categoryId = parseMotoGpCategoryId(fetchElement("$MOTO_GP_BASE/categories?seasonUuid=${calendar.seasonId}"))
+                ?: return@flatMap emptyList()
+            parseMotoGpSessions(
+                root = fetchElement("$MOTO_GP_BASE/sessions?eventUuid=${event.id}&categoryUuid=$categoryId"),
+                event = event,
+                league = league,
+                nowMillis = now,
+                toEpochMillis = ::zonedToEpochMillis,
+            )
+        }
+    }
+
+    private suspend fun fetchElement(url: String): JsonElement = json.parseToJsonElement(httpGetTextWithHeaders(url, headers))
+
+    private suspend fun fetchObject(url: String): JsonObject =
+        fetchElement(url) as? JsonObject ?: error("unexpected response")
 }
 
 private const val HOUR_MILLIS = 60L * 60L * 1000L
 private const val SPORTS_LOG_TAG = "LiveTvSports"
+private const val ESPN_BASE = "https://site.api.espn.com/apis/site/v2/sports"
+
+private fun isoDay(millis: Long): String =
+    Instant.fromEpochMilliseconds(millis).toLocalDateTime(TimeZone.UTC).date.toString()
+
+private fun zonedToEpochMillis(localDateTime: String, zoneId: String): Long? = runCatching {
+    LocalDateTime.parse(localDateTime).toInstant(TimeZone.of(zoneId)).toEpochMilliseconds()
+}.getOrNull()
 
 private val liveTvSportsEventOrder = Comparator<LiveTvSportsEvent> { a, b ->
     val rank = { event: LiveTvSportsEvent ->
@@ -341,32 +295,6 @@ private fun espnDates(nowMillis: Long): LiveTvSportsDates {
     return LiveTvSportsDates(range = "${days.first()}-${days.last()}", days = days)
 }
 
-private val espnDateRegex = Regex("""(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?""")
-
-private fun parseEspnDate(value: String): Long? {
-    val match = espnDateRegex.find(value) ?: return null
-    val g = match.groupValues
-    val year = g[1].toInt()
-    val month = g[2].toInt()
-    val day = g[3].toInt()
-    val hour = g[4].toInt()
-    val minute = g[5].toInt()
-    val second = g.getOrNull(6)?.toIntOrNull() ?: 0
-    val y = if (month <= 2) year - 1 else year
-    val era = (if (y >= 0) y else y - 399) / 400
-    val yoe = y - era * 400
-    val mp = if (month > 2) month - 3 else month + 9
-    val doy = (153 * mp + 2) / 5 + day - 1
-    val doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
-    val days = era * 146097L + doe - 719468L
-    return ((days * 24 + hour) * 60 + minute) * 60_000L + second * 1000L
-}
-
-private fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf(String::isNotBlank)
-private fun JsonObject.obj(key: String) = this[key] as? JsonObject
-private fun JsonObject.arr(key: String): List<JsonElement> = (this[key] as? JsonArray)?.toList().orEmpty()
-private fun List<JsonElement>.firstObj() = firstOrNull() as? JsonObject
-
 // ---------------------------------------------------------------------------------------------
 // Channel matching
 // ---------------------------------------------------------------------------------------------
@@ -397,7 +325,8 @@ internal fun matchSportsChannels(
         .map { normalizeSportsName(it.shortName).ifBlank { normalizeSportsName(it.name) } }
         .filter { it.length >= 3 }
     val broadcastKeys = event.broadcasts.map(::normalizeSportsName).filter { it.length >= 3 }
-    if (teamKeys.size < 2 && broadcastKeys.isEmpty()) return emptyList()
+    val leagueKeys = event.league.channelKeywords
+    if (teamKeys.size < 2 && broadcastKeys.isEmpty() && leagueKeys.isEmpty()) return emptyList()
     return channels.asSequence()
         .mapNotNull { (channel, normalized) ->
             val padded = " $normalized "
@@ -405,6 +334,7 @@ internal fun matchSportsChannels(
                 teamKeys.size >= 2 && teamKeys.all { padded.contains(" $it ") } -> 3
                 broadcastKeys.any { it == normalized } -> 2
                 broadcastKeys.any { padded.contains(" $it ") } -> 1
+                leagueKeys.any { padded.contains(" $it ") } -> 1
                 else -> 0
             }
             if (score > 0) channel to score else null
@@ -429,44 +359,84 @@ internal fun LiveTvSportsControls(
     counts: Map<String, Int>,
     onFilterSelected: (String) -> Unit,
 ) {
-    val tokens = MaterialTheme.nuvio
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-        ) {
+    val categories = leagues.map { it.category }.distinct().sorted()
+    val selectedCategory = categories.firstOrNull { it.filterKey == selectedFilter }
+        ?: leagues.firstOrNull { it.id == selectedFilter }?.category
+    val categoryLeagues = leagues.filter { it.category == selectedCategory }
+    LiveTvSportsChipRow {
+        LiveTvPanelFilterChip(
+            label = allLabel,
+            selected = selectedFilter == LIVE_TV_SPORTS_FILTER_ALL,
+            onClick = { onFilterSelected(LIVE_TV_SPORTS_FILTER_ALL) },
+            count = counts[LIVE_TV_SPORTS_FILTER_ALL],
+        )
+        if (hasLive) {
             LiveTvPanelFilterChip(
-                label = allLabel,
-                selected = selectedFilter == LIVE_TV_SPORTS_FILTER_ALL,
-                onClick = { onFilterSelected(LIVE_TV_SPORTS_FILTER_ALL) },
-                count = counts[LIVE_TV_SPORTS_FILTER_ALL],
+                label = liveLabel,
+                selected = selectedFilter == LIVE_TV_SPORTS_FILTER_LIVE,
+                onClick = { onFilterSelected(LIVE_TV_SPORTS_FILTER_LIVE) },
+                count = counts[LIVE_TV_SPORTS_FILTER_LIVE],
             )
-            if (hasLive) {
-                LiveTvPanelFilterChip(
-                    label = liveLabel,
-                    selected = selectedFilter == LIVE_TV_SPORTS_FILTER_LIVE,
-                    onClick = { onFilterSelected(LIVE_TV_SPORTS_FILTER_LIVE) },
-                    count = counts[LIVE_TV_SPORTS_FILTER_LIVE],
-                )
-            }
-            leagues.forEach { league ->
+        }
+        categories.forEach { category ->
+            LiveTvPanelFilterChip(
+                label = stringResource(category.labelRes),
+                selected = selectedCategory == category,
+                onClick = { onFilterSelected(category.filterKey) },
+                count = counts[category.filterKey],
+            )
+        }
+    }
+    if (categoryLeagues.size > 1) {
+        LiveTvSportsChipRow {
+            categoryLeagues.forEach { league ->
                 LiveTvPanelFilterChip(
                     label = league.label,
                     selected = selectedFilter == league.id,
-                    onClick = { onFilterSelected(league.id) },
+                    onClick = {
+                        onFilterSelected(if (selectedFilter == league.id) league.category.filterKey else league.id)
+                    },
                     count = counts[league.id],
                 )
             }
         }
     }
 }
+
+@Composable
+private fun LiveTvSportsChipRow(content: @Composable () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 4.dp)
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        content()
+    }
+}
+
+internal val LiveTvSportsCategory.filterKey: String
+    get() = "sport:$name"
+
+private val LiveTvSportsCategory.labelRes: StringResource
+    get() = when (this) {
+        LiveTvSportsCategory.Soccer -> Res.string.live_tv_sports_category_soccer
+        LiveTvSportsCategory.Football -> Res.string.live_tv_sports_category_football
+        LiveTvSportsCategory.Basketball -> Res.string.live_tv_sports_category_basketball
+        LiveTvSportsCategory.Baseball -> Res.string.live_tv_sports_category_baseball
+        LiveTvSportsCategory.Cricket -> Res.string.live_tv_sports_category_cricket
+        LiveTvSportsCategory.Fighting -> Res.string.live_tv_sports_category_fighting
+        LiveTvSportsCategory.Hockey -> Res.string.live_tv_sports_category_hockey
+        LiveTvSportsCategory.Tennis -> Res.string.live_tv_sports_category_tennis
+        LiveTvSportsCategory.Racing -> Res.string.live_tv_sports_category_racing
+        LiveTvSportsCategory.Rugby -> Res.string.live_tv_sports_category_rugby
+        LiveTvSportsCategory.Golf -> Res.string.live_tv_sports_category_golf
+        LiveTvSportsCategory.Volleyball -> Res.string.live_tv_sports_category_volleyball
+        LiveTvSportsCategory.AustralianFootball -> Res.string.live_tv_sports_category_australian_football
+        LiveTvSportsCategory.Lacrosse -> Res.string.live_tv_sports_category_lacrosse
+    }
 
 internal const val LIVE_TV_SPORTS_FILTER_ALL = "all"
 internal const val LIVE_TV_SPORTS_FILTER_LIVE = "live"
@@ -517,7 +487,7 @@ private fun LiveTvSportsEventCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = event.league.label,
+                    text = listOfNotNull(event.league.label, event.competition).joinToString(" · "),
                     style = MaterialTheme.typography.labelMedium,
                     color = tokens.colors.textMuted,
                     modifier = Modifier.weight(1f),

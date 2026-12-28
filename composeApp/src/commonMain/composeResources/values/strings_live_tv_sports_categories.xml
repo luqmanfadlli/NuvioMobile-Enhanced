@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_sports_category_soccer">Soccer</string>
+    <string name="live_tv_sports_category_football">Football</string>
+    <string name="live_tv_sports_category_basketball">Basketball</string>
+    <string name="live_tv_sports_category_baseball">Baseball</string>
+    <string name="live_tv_sports_category_cricket">Cricket</string>
+    <string name="live_tv_sports_category_fighting">Fighting</string>
+    <string name="live_tv_sports_category_hockey">Hockey</string>
+    <string name="live_tv_sports_category_tennis">Tennis</string>
+    <string name="live_tv_sports_category_racing">Racing</string>
+    <string name="live_tv_sports_category_rugby">Rugby</string>
+    <string name="live_tv_sports_category_golf">Golf</string>
+    <string name="live_tv_sports_category_volleyball">Volleyball</string>
+    <string name="live_tv_sports_category_australian_football">Aussie rules</string>
+    <string name="live_tv_sports_category_lacrosse">Lacrosse</string>
+</resources>

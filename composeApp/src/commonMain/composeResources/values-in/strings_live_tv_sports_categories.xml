@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_sports_category_soccer">Sepak bola</string>
+    <string name="live_tv_sports_category_football">American football</string>
+    <string name="live_tv_sports_category_basketball">Basket</string>
+    <string name="live_tv_sports_category_baseball">Bisbol</string>
+    <string name="live_tv_sports_category_cricket">Kriket</string>
+    <string name="live_tv_sports_category_fighting">Tarung</string>
+    <string name="live_tv_sports_category_hockey">Hoki</string>
+    <string name="live_tv_sports_category_tennis">Tenis</string>
+    <string name="live_tv_sports_category_racing">Balap</string>
+    <string name="live_tv_sports_category_rugby">Rugbi</string>
+    <string name="live_tv_sports_category_golf">Golf</string>
+    <string name="live_tv_sports_category_volleyball">Voli</string>
+    <string name="live_tv_sports_category_australian_football">Aussie rules</string>
+    <string name="live_tv_sports_category_lacrosse">Lacrosse</string>
+</resources>

@@ -375,6 +375,7 @@ fun LiveTvScreen(
             put(LIVE_TV_SPORTS_FILTER_ALL, sportsState.events.size)
             put(LIVE_TV_SPORTS_FILTER_LIVE, sportsState.events.count { it.state == LiveTvSportsState.Live })
             sportsState.events.groupingBy { it.league.id }.eachCount().forEach { (id, count) -> put(id, count) }
+            sportsState.events.groupingBy { it.league.category.filterKey }.eachCount().forEach { (key, count) -> put(key, count) }
         }
     }
     val hasLiveSports = sportsState.events.any { it.state == LiveTvSportsState.Live }
@@ -383,15 +384,15 @@ fun LiveTvScreen(
             when (sportsFilter) {
                 LIVE_TV_SPORTS_FILTER_ALL -> true
                 LIVE_TV_SPORTS_FILTER_LIVE -> event.state == LiveTvSportsState.Live
-                else -> event.league.id == sportsFilter
+                else -> event.league.id == sportsFilter || event.league.category.filterKey == sportsFilter
             }
         }
     }
     LaunchedEffect(sportsLeagues, hasLiveSports, sportsFilter) {
         val valid = sportsFilter == LIVE_TV_SPORTS_FILTER_ALL ||
             (sportsFilter == LIVE_TV_SPORTS_FILTER_LIVE && hasLiveSports) ||
-            sportsLeagues.any { it.id == sportsFilter }
-        if (!valid && sportsState.hasLoaded) sportsFilter = LIVE_TV_SPORTS_FILTER_ALL
+            sportsLeagues.any { it.id == sportsFilter || it.category.filterKey == sportsFilter }
+        if (!valid && sportsState.hasLoaded && !sportsState.isLoading) sportsFilter = LIVE_TV_SPORTS_FILTER_ALL
     }
 
     // On Demand --------------------------------------------------------------------------------
