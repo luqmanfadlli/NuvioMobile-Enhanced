@@ -3,7 +3,6 @@ package com.nuvio.app.features.player.skip
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -135,15 +134,6 @@ fun SkipIntroButton(
     val dismissThreshold = with(LocalDensity.current) { 60.dp.toPx() }
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val swipeEnabled = isVisible && !controlsVisible
-    val emphasized = isVisible && !controlsVisible
-    val containerColor by animateColorAsState(
-        targetValue = if (!emphasized) Color(0xFF1E1E1E).copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary,
-        label = "skip_intro_container",
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (!emphasized) Color.White else MaterialTheme.colorScheme.onPrimary,
-        label = "skip_intro_content",
-    )
 
     LaunchedEffect(isVisible, controlsVisible) {
         if (isVisible) {
@@ -217,12 +207,12 @@ fun SkipIntroButton(
                 Icon(
                     imageVector = Icons.Default.SkipNext,
                     contentDescription = null,
-                    tint = contentColor,
+                    tint = Color.White,
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
                     text = skipLabel(lastType, lastSkipsToPostCredits),
-                    color = contentColor,
+                    color = Color.White,
                     fontSize = 14.sp,
                     modifier = Modifier.padding(start = 8.dp),
                 )
@@ -232,15 +222,15 @@ fun SkipIntroButton(
                     .fillMaxWidth()
                     .height(3.dp)
                     .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
-                    .background(Color.White.copy(alpha = if (controlsVisible || autoHidden || dismissed) 0f else 0.15f)),
+                    .background(Color.White.copy(alpha = if (controlsVisible || autoHidden || dismissed) 0f else 0.25f)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(progress.value)
                         .height(3.dp)
                         .background(
-                            Color(0xFF1E1E1E).copy(
-                                alpha = if (controlsVisible || autoHidden || dismissed) 0f else 0.85f,
+                            MaterialTheme.colorScheme.primary.copy(
+                                alpha = if (controlsVisible || autoHidden || dismissed) 0f else 1f,
                             ),
                         ),
                 )
