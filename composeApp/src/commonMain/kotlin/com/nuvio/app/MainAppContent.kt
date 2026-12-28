@@ -679,6 +679,10 @@ internal fun MainAppContent(
         }
     }
 
+    LaunchedEffect(rootContentReady) {
+        if (ownsAppRuntime && rootContentReady) InAppLogger.info("App/Startup", "home ready")
+    }
+
     LaunchedEffect(appContentGeneration) {
         if (!ownsAppRuntime) return@LaunchedEffect
         InAppLogger.info("App/Runtime", "Starting main app runtime services")
@@ -888,15 +892,17 @@ internal fun MainAppContent(
     val showResumePromptOnLaunch by ContinueWatchingPreferencesRepository.uiState.collectMappedAsState {
         it.showResumePromptOnLaunch
     }
+    val launchIntroVisible by LaunchIntroCover.visible.collectAsStateWithLifecycle()
 
     LaunchedEffect(
         initialHomeReady,
         profileSwitchLoading,
         activeProfileIndex,
         showResumePromptOnLaunch,
+        launchIntroVisible,
     ) {
         if (!ownsAppRuntime) return@LaunchedEffect
-        if (!initialHomeReady || profileSwitchLoading) return@LaunchedEffect
+        if (!initialHomeReady || profileSwitchLoading || launchIntroVisible) return@LaunchedEffect
         if (resumePromptItem != null) return@LaunchedEffect
         if (currentRoute is StreamRoute || currentRoute is PlayerRoute || currentRoute is PartyRoute) return@LaunchedEffect
         if (showResumePromptOnLaunch) {

@@ -107,7 +107,8 @@ import kotlinx.coroutines.launch
 
 open class MainActivity : AppCompatActivity() {
     private val startupScope = MainScope()
-    private var contentReady = false
+    private var contentShown = false
+    private var intentsReady = false
     private var launchAnimationLoading = false
     private val onLaunchAnimationLoading: (Boolean) -> Unit = { launchAnimationLoading = it }
 
@@ -217,24 +218,34 @@ open class MainActivity : AppCompatActivity() {
         PlatformLocalAccountDataCleaner.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.initialize(applicationContext)
         EpisodeReleaseNotificationPlatform.bindActivity(this)
-        splashScreen.setKeepOnScreenCondition { !contentReady || launchAnimationLoading }
+        splashScreen.setKeepOnScreenCondition { !contentShown || launchAnimationLoading }
         splashScreen.setOnExitAnimationListener {
             it.remove()
             applyEdgeToEdge()
         }
 
+        StartupPreloader.begin()
         if (StartupPreloader.isComplete) {
+            acceptIntents()
             showContent()
         } else {
+            val restoring = savedInstanceState != null
+            if (!restoring) showContent()
             startupScope.launch {
                 StartupPreloader.awaitReady()
-                if (!isFinishing && !isDestroyed) showContent()
+                if (isFinishing || isDestroyed) return@launch
+                acceptIntents()
+                if (restoring) showContent()
             }
         }
     }
 
-    private fun showContent() {
+    private fun acceptIntents() {
+        intentsReady = true
         handleIncomingAppIntent(intent)
+    }
+
+    private fun showContent() {
         setContent {
             val sheetBackdropSource = rememberNuvioBackdrop()
             val sheetBackdrop = remember(sheetBackdropSource) { NuvioSheetBackdrop(sheetBackdropSource) }
@@ -244,13 +255,13 @@ open class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        contentReady = true
+        contentShown = true
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (contentReady) handleIncomingAppIntent(intent)
+        if (intentsReady) handleIncomingAppIntent(intent)
     }
 
     override fun onUserLeaveHint() {

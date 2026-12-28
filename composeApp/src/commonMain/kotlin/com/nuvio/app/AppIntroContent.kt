@@ -38,7 +38,7 @@ import kotlin.math.sin
 
 internal const val AppIntroMinDurationMs = 1300L
 internal const val AppLaunchIntroMaxDurationMs = 5000L
-private val LaunchBackgroundColor = Color(0xFF0D0D0D)
+internal val LaunchBackgroundColor = Color(0xFF0D0D0D)
 
 @Composable
 internal fun AppIntroContent(
