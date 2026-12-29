@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Tv
@@ -25,10 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -120,13 +120,14 @@ internal fun LazyListScope.liveTvGuideRows(
     onChannelClick: (LiveTvChannel) -> Unit,
     onProgramClick: (LiveTvChannel, LiveTvEpgProgram) -> Unit,
 ) {
-    items(channels, key = { "guide:${it.id}" }) { channel ->
+    itemsIndexed(channels, key = { _, channel -> "guide:${channel.id}" }) { index, channel ->
         LiveTvGuideRow(
             channel = channel,
             programs = epgPrograms[channel.id].orEmpty(),
             scrollState = scrollState,
             windowStart = windowStart,
             nowMillis = nowMillis,
+            modifier = Modifier.liveTvCardSegment(isFirst = index == 0, isLast = index == channels.lastIndex),
             onChannelClick = { onChannelClick(channel) },
             onProgramClick = { program -> onProgramClick(channel, program) },
         )
@@ -140,13 +141,14 @@ private fun LiveTvGuideRow(
     scrollState: ScrollState,
     windowStart: Long,
     nowMillis: Long,
+    modifier: Modifier,
     onChannelClick: () -> Unit,
     onProgramClick: (LiveTvEpgProgram) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
     val windowEnd = windowStart + LIVE_TV_GUIDE_WINDOW_MILLIS
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(LiveTvGuideRowHeight)
             .padding(vertical = 3.dp),
@@ -165,7 +167,7 @@ private fun LiveTvGuideRow(
                 modifier = Modifier
                     .size(width = 52.dp, height = 32.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(tokens.colors.surfaceCard),
+                    .background(LiveTvTileColor),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!channel.logoUrl.isNullOrBlank()) {
@@ -187,7 +189,7 @@ private fun LiveTvGuideRow(
                 }
             }
             Text(
-                text = channel.name,
+                text = remember(channel.name) { liveTvChannelLabel(channel.name).name },
                 style = MaterialTheme.typography.labelSmall,
                 color = tokens.colors.textSecondary,
                 maxLines = 1,
@@ -220,7 +222,7 @@ private fun LiveTvGuideRow(
                             .width(width)
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (airing) tokens.colors.overlaySelected else tokens.colors.surface)
+                            .background(if (airing) tokens.colors.overlaySelected else LiveTvTileColor)
                             .clickable { onProgramClick(program) }
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.Center,

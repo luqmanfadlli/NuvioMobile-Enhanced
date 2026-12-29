@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.core.ui.nuvioScreenSideBleed
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,9 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,7 +76,8 @@ internal fun SportsDayStrip(selected: Int, onSelect: (Int) -> Unit) {
     val today = liveTvSportsToday()
     LazyRow(
         state = rememberLazyListState(initialFirstVisibleItemIndex = (selected + LIVE_TV_SPORTS_DAYS_BACK - 1).coerceAtLeast(0)),
-        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        modifier = Modifier.nuvioScreenSideBleed().fillMaxWidth().padding(bottom = 8.dp),
+        contentPadding = PaddingValues(horizontal = LiveTvScreenHorizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         items((-LIVE_TV_SPORTS_DAYS_BACK..LIVE_TV_SPORTS_DAYS_AHEAD).toList(), key = { it }) { offset ->
@@ -128,9 +128,9 @@ internal fun SportsLiveRow(
     onSeeAll: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().liveTvCardSegment().padding(bottom = 12.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -151,7 +151,10 @@ internal fun SportsLiveRow(
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             items(events, key = { it.key }) { event ->
                 SportsLiveCard(event = event, hideScores = hideScores, onClick = { onEventClick(event) })
             }
@@ -164,10 +167,10 @@ private fun SportsLiveCard(event: LiveTvSportsEvent, hideScores: Boolean, onClic
     val tokens = MaterialTheme.nuvio
     Column(
         modifier = Modifier
-            .width(272.dp)
-            .heightIn(min = 124.dp)
-            .clip(tokens.shapes.compactCard)
-            .background(tokens.colors.surface)
+            .width(296.dp)
+            .heightIn(min = 122.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(LiveTvTileColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -229,7 +232,7 @@ internal fun SportsMatchup(
                 style = when {
                     !showsScores || !isShort -> MaterialTheme.typography.titleMedium
                     isLarge -> MaterialTheme.typography.headlineLarge
-                    else -> MaterialTheme.typography.headlineSmall
+                    else -> MaterialTheme.typography.titleLarge
                 },
                 color = if (showsScores && isShort) tokens.colors.textPrimary else tokens.colors.textMuted,
                 fontWeight = FontWeight.Bold,
@@ -300,18 +303,6 @@ internal fun SportsLiveStatus(event: LiveTvSportsEvent, hideScores: Boolean, mod
 }
 
 @Composable
-private fun Modifier.joinPreviousItem(): Modifier {
-    val gap = MaterialTheme.nuvio.spacing.listGap
-    return layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        val overlap = gap.roundToPx().coerceAtMost(placeable.height)
-        layout(placeable.width, placeable.height - overlap) { placeable.place(0, -overlap) }
-    }
-}
-
-private val SportsCardRadius = 18.dp
-
-@Composable
 internal fun SportsGroupHeader(group: LiveTvSportsGroup, isExpanded: Boolean, onClick: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     val title = when (val title = group.title) {
@@ -320,16 +311,10 @@ internal fun SportsGroupHeader(group: LiveTvSportsGroup, isExpanded: Boolean, on
         is LiveTvSportsGroupTitle.Day -> sportsDayLabel(title.offset)
     }
     val league = (group.title as? LiveTvSportsGroupTitle.League)?.league
-    val shape = if (isExpanded) {
-        RoundedCornerShape(topStart = SportsCardRadius, topEnd = SportsCardRadius)
-    } else {
-        RoundedCornerShape(SportsCardRadius)
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(tokens.colors.surface)
+            .liveTvCardSegment(isLast = !isExpanded)
             .clickable(onClick = onClick)
             .heightIn(min = 52.dp)
             .padding(start = 12.dp, end = if (league != null) 4.dp else 14.dp),
@@ -385,17 +370,10 @@ internal fun SportsEventRow(
     onClick: () -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    val shape: Shape = if (isLast) {
-        RoundedCornerShape(bottomStart = SportsCardRadius, bottomEnd = SportsCardRadius)
-    } else {
-        RectangleShape
-    }
     Column(
         modifier = Modifier
-            .joinPreviousItem()
             .fillMaxWidth()
-            .clip(shape)
-            .background(tokens.colors.surface)
+            .liveTvCardSegment(isFirst = false, isLast = isLast)
             .clickable(onClick = onClick),
     ) {
         Box(Modifier.fillMaxWidth().height(SportsDivider).background(tokens.colors.borderSubtle))

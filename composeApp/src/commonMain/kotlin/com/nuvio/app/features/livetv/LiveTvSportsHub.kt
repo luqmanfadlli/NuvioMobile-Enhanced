@@ -1,6 +1,6 @@
 package com.nuvio.app.features.livetv
 
-import androidx.compose.foundation.background
+import com.nuvio.app.core.ui.nuvioScreenSideBleed
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +15,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.EmojiEvents
@@ -42,8 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -227,7 +224,8 @@ internal fun LiveTvSportsControls(hub: LiveTvSportsHub, allLabel: String) {
         SportsDayStrip(selected = hub.day, onSelect = { hub.day = it })
     }
     LazyRow(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+        modifier = Modifier.nuvioScreenSideBleed().fillMaxWidth().padding(bottom = 6.dp),
+        contentPadding = PaddingValues(horizontal = LiveTvScreenHorizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
     ) {
         item(key = "all") {
@@ -397,57 +395,39 @@ internal fun LiveTvGroupHeader(
     count: Int,
     isExpanded: Boolean,
     onClick: () -> Unit,
-    badge: String? = null,
-    trailing: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(tokens.shapes.compactCard)
             .clickable(onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 4.dp),
+            .heightIn(min = 52.dp)
+            .padding(start = 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
     ) {
         Icon(
             imageVector = if (isExpanded) Icons.Rounded.KeyboardArrowDown else Icons.AutoMirrored.Rounded.KeyboardArrowRight,
             contentDescription = null,
-            tint = if (isExpanded) tokens.colors.accent else tokens.colors.textMuted,
+            tint = tokens.colors.textMuted,
+            modifier = Modifier.size(20.dp),
         )
         Text(
             text = title,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.titleMedium,
             color = tokens.colors.textPrimary,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (badge != null) SportsLiveBadge(badge)
         Text(
             text = count.toString(),
             style = MaterialTheme.typography.labelMedium,
             color = tokens.colors.textMuted,
         )
-        trailing?.invoke()
     }
-}
-
-@Composable
-private fun SportsLiveBadge(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.labelSmall,
-        color = Color.White,
-        fontWeight = FontWeight.Bold,
-        maxLines = 1,
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xFFE53935))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-    )
 }
 
 @Composable
