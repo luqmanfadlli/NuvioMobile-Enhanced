@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_sports_hub_live_now">Sedang live</string>
+    <string name="live_tv_sports_hub_see_all">Lihat semua %1$d</string>
+    <string name="live_tv_sports_hub_can_watch">Bisa ditonton</string>
+    <string name="live_tv_sports_hub_replay">Replay</string>
+    <string name="live_tv_sports_hub_play_best">Putar sumber terbaik</string>
+    <string name="live_tv_sports_hub_addons">Addon</string>
+    <plurals name="live_tv_sports_hub_game_count">
+        <item quantity="other">%1$d laga</item>
+    </plurals>
+    <plurals name="live_tv_sports_hub_source_count">
+        <item quantity="other">%1$d sumber</item>
+    </plurals>
+</resources>
