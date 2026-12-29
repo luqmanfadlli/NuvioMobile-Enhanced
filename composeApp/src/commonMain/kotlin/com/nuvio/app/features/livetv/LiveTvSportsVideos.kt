@@ -107,6 +107,9 @@ internal fun parseYouTubeVideos(root: JsonElement, event: LiveTvSportsEvent, now
     }.distinctBy { it.id }.sortedBy { it.kind }.take(MAX_YOUTUBE_VIDEOS)
 }
 
+internal fun countYouTubeVideos(root: JsonElement): Int =
+    mutableListOf<JsonObject>().also { collectVideoRenderers(root, it) }.size
+
 private fun parseableYear(millis: Long): Int = 1970 + (millis / (365.2425 * DAY)).toInt()
 
 private fun collectVideoRenderers(element: JsonElement, into: MutableList<JsonObject>) {

@@ -57,6 +57,12 @@ object LiveTvSportsVideoRepository {
 
     private suspend fun searchYouTube(event: LiveTvSportsEvent, nowMillis: Long): List<LiveTvSportsVideo> {
         if (!AppFeaturePolicy.youTubeTrailerPlaybackEnabled) return emptyList()
+        val isRecent = nowMillis - event.startMillis < WEEK_FILTER_MILLIS
+        val videos = searchYouTube(event, nowMillis, if (isRecent) VIDEOS_THIS_WEEK else VIDEOS_ANY_TIME)
+        return if (videos.isEmpty() && isRecent) searchYouTube(event, nowMillis, VIDEOS_ANY_TIME) else videos
+    }
+
+    private suspend fun searchYouTube(event: LiveTvSportsEvent, nowMillis: Long, params: String): List<LiveTvSportsVideo> {
         val body = buildJsonObject {
             putJsonObject("context") {
                 putJsonObject("client") {
@@ -67,11 +73,19 @@ object LiveTvSportsVideoRepository {
                 }
             }
             put("query", youTubeSearchQuery(event))
-            put("params", if (nowMillis - event.startMillis < WEEK_FILTER_MILLIS) VIDEOS_THIS_WEEK else VIDEOS_ANY_TIME)
+            put("params", params)
         }
-        val headers = mapOf("Origin" to "https://www.youtube.com", "User-Agent" to USER_AGENT)
+        val headers = mapOf(
+            "Origin" to "https://www.youtube.com",
+            "User-Agent" to USER_AGENT,
+            "Accept-Language" to "en-US,en;q=0.9",
+            "X-YouTube-Client-Name" to "1",
+            "X-YouTube-Client-Version" to YOUTUBE_CLIENT_VERSION,
+        )
         val root = json.parseToJsonElement(httpPostJsonWithHeaders(YOUTUBE_SEARCH, body.toString(), headers))
-        return parseYouTubeVideos(root, event, nowMillis)
+        val videos = parseYouTubeVideos(root, event, nowMillis)
+        InAppLogger.info(LOG_TAG, "YouTube search: ${countYouTubeVideos(root)} results, ${videos.size} kept")
+        return videos
     }
 
     private suspend fun attempt(label: String, load: suspend () -> List<LiveTvSportsVideo>): List<LiveTvSportsVideo> =
