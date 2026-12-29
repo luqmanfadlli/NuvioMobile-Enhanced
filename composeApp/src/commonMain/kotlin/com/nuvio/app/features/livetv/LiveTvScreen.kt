@@ -162,6 +162,7 @@ fun LiveTvScreen(
     onChannelClick: (LiveTvChannel) -> Unit,
     onVodClick: (LiveTvVodPlayback) -> Unit = {},
     onSportsEventClick: (MetaPreview) -> Unit = {},
+    onSportsStreamsClick: (LiveTvSportsAddonEvent) -> Unit = {},
 ) {
     val uiState by remember {
         LiveTvRepository.ensureChannelsLoaded()
@@ -342,15 +343,19 @@ fun LiveTvScreen(
         nowMillis = epgNowMillis,
     )
     val openSportsAddonEvent: (LiveTvSportsAddonEvent) -> Unit = { addonEvent ->
-        onSportsEventClick(
-            MetaPreview(
-                id = addonEvent.id,
-                type = addonEvent.type,
-                name = addonEvent.name,
-                poster = addonEvent.poster,
-                posterShape = if (addonEvent.landscape) PosterShape.Landscape else PosterShape.Poster,
-            ),
-        )
+        if (addonEvent.opensDetails) {
+            onSportsEventClick(
+                MetaPreview(
+                    id = addonEvent.id,
+                    type = addonEvent.type,
+                    name = addonEvent.name,
+                    poster = addonEvent.poster,
+                    posterShape = if (addonEvent.landscape) PosterShape.Landscape else PosterShape.Poster,
+                ),
+            )
+        } else {
+            onSportsStreamsClick(addonEvent)
+        }
     }
 
     // On Demand --------------------------------------------------------------------------------
@@ -857,6 +862,7 @@ fun LiveTvScreen(
             nowMillis = epgNowMillis,
             onChannelClick = playChannel,
             onAddonEventClick = openSportsAddonEvent,
+            onVodClick = onVodClick,
         )
 
         val seriesSheetItem = seriesSheetItemId?.let { id ->

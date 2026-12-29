@@ -150,6 +150,7 @@ import com.nuvio.app.features.library.toggleLibraryWithFeedback
 import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.livetv.LiveTvChannel
 import com.nuvio.app.features.livetv.LiveTvRepository
+import com.nuvio.app.features.livetv.LiveTvSportsAddonEvent
 import com.nuvio.app.features.livetv.LiveTvVodPlayback
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
@@ -1646,6 +1647,27 @@ internal fun MainAppContent(
             }
         }
 
+        val onLiveTvSportsStreamsClick: (LiveTvSportsAddonEvent) -> Unit = { event ->
+            launchPlaybackWithDownloadPreference(
+                type = event.type,
+                videoId = event.id,
+                parentMetaId = event.id,
+                parentMetaType = event.type,
+                title = event.name,
+                logo = null,
+                poster = event.poster,
+                background = event.poster,
+                seasonNumber = null,
+                episodeNumber = null,
+                episodeTitle = null,
+                episodeThumbnail = null,
+                pauseDescription = null,
+                resumePositionMs = null,
+                resumeProgressFraction = null,
+                manualSelection = true,
+                startFromBeginning = true,
+            )
+        }
         val onLiveTvVodClick: (LiveTvVodPlayback) -> Unit = { vod ->
             val launchId = PlayerLaunchStore.put(
                 PlayerLaunch(
@@ -1849,6 +1871,7 @@ internal fun MainAppContent(
                                 onContinueWatchingLongPress = onContinueWatchingLongPress,
                                 onLiveTvChannelClick = onLiveTvChannelClick,
                                 onLiveTvVodClick = onLiveTvVodClick,
+                                onLiveTvSportsStreamsClick = onLiveTvSportsStreamsClick,
                                 onSwitchProfile = onSwitchProfile,
                                 onEditProfile = pushEditProfile,
                                 onSettingsPageClick = if (useNativeNavigation && !isTabletLayout) {

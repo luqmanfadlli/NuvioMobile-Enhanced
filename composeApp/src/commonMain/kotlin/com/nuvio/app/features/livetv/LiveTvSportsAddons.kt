@@ -2,6 +2,8 @@ package com.nuvio.app.features.livetv
 
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.storage.AppFileCache
+import com.nuvio.app.features.addons.AddonExtraProperty
+import com.nuvio.app.features.addons.AddonManifest
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.httpGetText
@@ -38,8 +40,10 @@ data class LiveTvSportsAddonCatalog(
     val catalogId: String,
     val catalogName: String,
     val isReplay: Boolean = false,
+    val opensDetails: Boolean = true,
     val requiresGenre: Boolean = false,
     val supportsSearch: Boolean = false,
+    val supportsSkip: Boolean = false,
     val genres: List<String> = emptyList(),
 ) {
     val isHighlights: Boolean
@@ -60,6 +64,7 @@ data class LiveTvSportsAddonEvent(
     val timeMillis: Long? = null,
     val isDayOnly: Boolean = false,
     val isHighlights: Boolean = false,
+    val opensDetails: Boolean = true,
 )
 
 data class LiveTvSportsAddonSource(
@@ -88,12 +93,19 @@ private val replayCatalogHint = Regex("replay|recap|highlight|catch-?\\s?up|full
 
 private val sportsOnlyCatalogTypes = setOf("sport", "sports", "event", "events")
 private val channelCatalogTypes = setOf("tv", "channel", "channels")
+private val libraryCatalogTypes = setOf("movie", "series", "anime", "music", "podcast", "audiobook", "manga", "book", "game")
 
 internal fun isReplayCatalog(id: String, name: String): Boolean =
     replayCatalogHint.containsMatchIn(id) || replayCatalogHint.containsMatchIn(name)
 
 internal fun isSportsSourceCatalogType(type: String): Boolean =
     type.trim().lowercase().let { it in sportsOnlyCatalogTypes || it in channelCatalogTypes }
+
+internal fun isSportsSourceCatalog(type: String, id: String, name: String): Boolean {
+    if (isSportsSourceCatalogType(type)) return true
+    if (type.trim().lowercase() in libraryCatalogTypes) return false
+    return isReplayCatalog(id, name) || sportsCatalogHint.containsMatchIn(id) || sportsCatalogHint.containsMatchIn(name)
+}
 
 private fun LiveTvSportsAddonCatalog.looksLikeSports(): Boolean =
     isReplay || type.trim().lowercase() in sportsOnlyCatalogTypes ||
@@ -118,6 +130,9 @@ object LiveTvSportsAddonRepository {
     private const val EmptyCatalogIntervalMs = 60L * 60L * 1000L
     private const val CatalogTimeoutMs = 20_000L
     private const val MaxReplayCatalogsPerAddon = 6
+    private const val MaxHighlightCatalogsPerAddon = 2
+    private const val MaxReplayPages = 4
+    private const val DayMs = 24L * 60L * 60L * 1000L
     private const val MaxCachedReplays = 50
     private val json = Json { ignoreUnknownKeys = true }
     private val overridesSerializer = MapSerializer(String.serializer(), Boolean.serializer())
@@ -209,14 +224,16 @@ object LiveTvSportsAddonRepository {
         val now = Clock.System.now().toEpochMilliseconds()
         if (cached != null && now - cached.fetchedAtMs < RefreshIntervalMs) return cached
         syncSources()
+        val daysAgo = ((now - event.startMillis) / DayMs).toInt().coerceAtLeast(0)
         val catalogs = _uiState.value.sources.filter { it.enabled }
             .flatMap { source ->
-                source.catalogs.filter { it.isReplay }
-                    .map { it to replayCatalogRank(it, event) }
+                val (highlights, replayLists) = source.catalogs.filter { it.isReplay }
+                    .map { it to replayCatalogRank(it, event, daysAgo) }
                     .filter { it.second >= 0 }
                     .sortedByDescending { it.second }
-                    .take(MaxReplayCatalogsPerAddon)
                     .map { it.first }
+                    .partition { it.isHighlights }
+                replayLists.take(MaxReplayCatalogsPerAddon) + highlights.take(MaxHighlightCatalogsPerAddon)
             }
         val found = withContext(Dispatchers.Default) {
             catalogs.map { catalog -> async { findReplaysIn(catalog, event, now) } }.awaitAll().flatten()
@@ -237,21 +254,38 @@ object LiveTvSportsAddonRepository {
         nowMillis: Long,
     ): List<LiveTvSportsAddonEvent> {
         val genre = if (catalog.requiresGenre) replayGenre(catalog, event) ?: return emptyList() else null
-        val listed = fetchCatalog(catalog, genre, requireTeams = false).orEmpty().filter { isReplayOf(event, it, nowMillis) }
-        if (listed.isNotEmpty() || !catalog.supportsSearch) return listed
-        val search = event.competitors.firstOrNull()?.shortName ?: event.name.substringBefore(" –").take(40)
-        return fetchCatalog(catalog, genre, search, requireTeams = false).orEmpty().filter { isReplayOf(event, it, nowMillis) }
+        var page = fetchCatalog(catalog, genre, requireTeams = false).orEmpty()
+        var found = page.filter { isReplayOf(event, it, nowMillis) }
+        if (found.isNotEmpty()) return found
+        if (catalog.supportsSearch) {
+            val names = event.competitors.map { it.shortName }.ifEmpty { listOf(event.name.substringBefore(" –").take(40)) }
+            return names.flatMap { fetchCatalog(catalog, genre, it, requireTeams = false).orEmpty() }
+                .filter { isReplayOf(event, it, nowMillis) }
+        }
+        if (!catalog.supportsSkip) return emptyList()
+        var skip = 0
+        repeat(MaxReplayPages) {
+            if (page.isEmpty() || page.mapNotNull { it.timeMillis }.let { times -> times.isNotEmpty() && times.all { it < event.startMillis - 2 * DayMs } }) {
+                return emptyList()
+            }
+            skip += page.size
+            page = fetchCatalog(catalog, genre, skip = skip, requireTeams = false).orEmpty()
+            found = page.filter { isReplayOf(event, it, nowMillis) }
+            if (found.isNotEmpty()) return found
+        }
+        return emptyList()
     }
 
     private suspend fun fetchCatalog(
         catalog: LiveTvSportsAddonCatalog,
         genre: String? = null,
         search: String? = null,
+        skip: Int? = null,
         requireTeams: Boolean = true,
     ): List<LiveTvSportsAddonEvent>? =
         fetchPermits.withPermit {
             try {
-                val url = buildCatalogUrl(catalog.manifestUrl, catalog.type, catalog.catalogId, genre, search, null)
+                val url = buildCatalogUrl(catalog.manifestUrl, catalog.type, catalog.catalogId, genre, search, skip)
                 val payload = withTimeoutOrNull(CatalogTimeoutMs) { httpGetText(url) } ?: return@withPermit null
                 parseSportsAddonCatalog(payload, catalog, requireTeams)
             } catch (error: CancellationException) {
@@ -267,10 +301,10 @@ object LiveTvSportsAddonRepository {
         if (!addon.isActive) return emptyList()
         return manifest.catalogs
             .filter { catalog ->
-                val required = catalog.extra.filter { it.isRequired }
-                isSportsSourceCatalogType(catalog.type) &&
-                    (required.isEmpty() || (isReplayCatalog(catalog.id, catalog.name) && required.all { it.name == "genre" })) &&
-                    manifest.resources.any { it.name == "meta" && (it.types.isEmpty() || catalog.type in it.types) }
+                val required = catalog.extra.filter { it.isRequired && !it.name.equals("skip", ignoreCase = true) }
+                isSportsSourceCatalog(catalog.type, catalog.id, catalog.name) &&
+                    (required.isEmpty() || (isReplayCatalog(catalog.id, catalog.name) && required.all { it.isGenre })) &&
+                    (manifest.offers("meta", catalog.type) || manifest.offers("stream", catalog.type))
             }
             .map { catalog ->
                 LiveTvSportsAddonCatalog(
@@ -280,13 +314,21 @@ object LiveTvSportsAddonRepository {
                     catalogId = catalog.id,
                     catalogName = catalog.name.ifBlank { catalog.id },
                     isReplay = isReplayCatalog(catalog.id, catalog.name),
-                    requiresGenre = catalog.extra.any { it.name == "genre" && it.isRequired },
-                    supportsSearch = catalog.extra.any { it.name == "search" },
-                    genres = catalog.extra.firstOrNull { it.name == "genre" }?.options.orEmpty(),
+                    opensDetails = manifest.offers("meta", catalog.type),
+                    requiresGenre = catalog.extra.any { it.isGenre && it.isRequired },
+                    supportsSearch = catalog.extra.any { it.name.equals("search", ignoreCase = true) },
+                    supportsSkip = catalog.extra.any { it.name.equals("skip", ignoreCase = true) },
+                    genres = catalog.extra.firstOrNull { it.isGenre }?.options.orEmpty(),
                 )
             }
     }
 }
+
+private val AddonExtraProperty.isGenre: Boolean
+    get() = name.equals("genre", ignoreCase = true)
+
+private fun AddonManifest.offers(resource: String, type: String): Boolean =
+    resources.any { it.name == resource && (it.types.isEmpty() || type in it.types) }
 
 private val addonJson = Json { ignoreUnknownKeys = true }
 private val leadingNoise = Regex("^[^\\p{L}\\p{N}]*(?:live\\s*(?:now)?\\s*[:|\\-–]\\s*)?", RegexOption.IGNORE_CASE)
@@ -319,6 +361,7 @@ internal fun parseSportsAddonCatalog(
             teams = teams,
             timeMillis = time?.millis,
             isDayOnly = time?.isDayOnly == true,
+            opensDetails = catalog.opensDetails,
             isHighlights = catalog.isHighlights || name.contains("highlight", ignoreCase = true),
         )
     }

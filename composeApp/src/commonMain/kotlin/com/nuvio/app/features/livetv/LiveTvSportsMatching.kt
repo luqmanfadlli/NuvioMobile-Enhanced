@@ -110,6 +110,39 @@ internal class LiveTvSportsMatcher(
     }
     private val results = HashMap<String, List<LiveTvSportsChannelMatch>>()
 
+    private val channelsById: Map<String, LiveTvChannel> = channels.associateBy { it.id }
+    private val hasCatchup: Boolean = channels.any { it.catchup != null }
+
+    fun matchCatchup(
+        events: List<LiveTvSportsEvent>,
+        airings: Map<String, List<SportsGuideAiring>>,
+        nowMillis: Long,
+        checkActive: () -> Unit = {},
+    ): Map<String, List<LiveTvSportsChannelMatch>> {
+        if (!hasCatchup) return emptyMap()
+        val finished = events.filter { it.state == LiveTvSportsState.Finished }
+        if (finished.isEmpty()) return emptyMap()
+        val guide = matchGuide(finished, checkActive)
+        return finished.associate { event ->
+            checkActive()
+            val fromGuide = rank(event, guide[event.matchSignature].orEmpty()) { index ->
+                channels[index].catchup?.covers(event.startMillis, nowMillis) == true
+            }
+            val remembered = airings[event.key].orEmpty().mapNotNull { airing ->
+                val channel = channelsById[airing.channelId] ?: return@mapNotNull null
+                if (channel.catchup?.covers(airing.startMillis, nowMillis) != true) return@mapNotNull null
+                LiveTvSportsChannelMatch(
+                    channel = channel,
+                    reason = LiveTvSportsMatchReason.Guide,
+                    program = LiveTvEpgProgram(airing.title, airing.startMillis, airing.endMillis),
+                )
+            }
+            event.key to (fromGuide.filter { it.program != null } + remembered + fromGuide)
+                .distinctBy { it.channel.id }
+                .take(MAX_CHANNELS)
+        }.filterValues { it.isNotEmpty() }
+    }
+
     fun match(events: List<LiveTvSportsEvent>, checkActive: () -> Unit = {}): Map<String, List<LiveTvSportsChannelMatch>> {
         val wanted = events.filter { it.state != LiveTvSportsState.Finished }.associateBy { it.matchSignature }
         val missing = wanted.filterKeys { it !in results }
@@ -128,7 +161,11 @@ internal class LiveTvSportsMatcher(
         return channelsByToken[rarest].orEmpty().filter { hasPhrase(names[it], phrase) }
     }
 
-    private fun rank(event: LiveTvSportsEvent, guide: Map<Int, LiveTvEpgProgram>): List<LiveTvSportsChannelMatch> {
+    private fun rank(
+        event: LiveTvSportsEvent,
+        guide: Map<Int, LiveTvEpgProgram>,
+        isEligible: (Int) -> Boolean = { true },
+    ): List<LiveTvSportsChannelMatch> {
         val scores = HashMap<Int, Int>()
         fun score(index: Int, value: Int) {
             if (value > (scores[index] ?: 0)) scores[index] = value
@@ -147,6 +184,7 @@ internal class LiveTvSportsMatcher(
             candidates(keyword).forEach { score(it, 1) }
         }
         return scores.entries
+            .filter { isEligible(it.key) }
             .sortedWith(
                 compareByDescending<Map.Entry<Int, Int>> { it.value }
                     .thenBy { channels[it.key].name.length }
@@ -285,15 +323,20 @@ internal fun isReplayOf(event: LiveTvSportsEvent, item: LiveTvSportsAddonEvent, 
         else -> abs(time - event.startMillis) <= 36 * HOUR
     }
     if (!rightTime) return false
+    if (event.competitors.size == 2 && item.teams.size >= 2) {
+        val teams = item.teams.take(2).map { sportsTeamKeys(it) }
+        if (sameTeams(event.competitors.map { it.matchKeys }, teams)) return true
+    }
+    return titleNames(event, item.name)
+}
+
+internal fun titleNames(event: LiveTvSportsEvent, title: String): Boolean {
+    val name = padded(normalizeSportsName(title))
     if (event.competitors.size == 2) {
-        val sides = event.competitors.map { it.matchKeys }
-        if (item.teams.size >= 2) return sameTeams(sides, item.teams.take(2).map { sportsTeamKeys(it) })
-        val name = padded(normalizeSportsName(item.name))
-        return sides.all { side -> side.any { hasPhrase(name, it) } }
+        return event.competitors.all { competitor -> competitor.matchKeys.any { hasPhrase(name, it) } }
     }
     val words = sportsTokens(event.name).filter { it.length >= 4 }.distinct()
     if (words.size < 2) return false
-    val name = padded(normalizeSportsName(item.name))
     val hits = words.count { hasPhrase(name, it) }
     return hits >= 2 && hits * 10 >= words.size * 6
 }
@@ -355,14 +398,34 @@ private fun sportsNamedIn(text: String): Set<LiveTvSportsCategory> {
     return found
 }
 
-internal fun replayCatalogRank(catalog: LiveTvSportsAddonCatalog, event: LiveTvSportsEvent): Int {
+private val leagueHints = listOf(
+    "premier league", "champions league", "europa league", "la liga", "laliga", "serie a", "bundesliga", "ligue 1",
+    "epl", "ucl", "uefa", "mls", "nfl", "ncaaf", "ncaab", "cfl", "nba", "wnba", "euroleague", "nhl", "mlb",
+    "formula 1", "f1", "motogp", "nascar", "indycar", "atp", "wta", "ufc", "pga", "ipl", "nrl", "afl",
+)
+
+internal fun replayCatalogRank(catalog: LiveTvSportsAddonCatalog, event: LiveTvSportsEvent, daysAgo: Int): Int {
     val text = "${catalog.catalogId} ${catalog.catalogName}"
+    val name = padded(normalizeSportsName(text))
     val sports = sportsNamedIn(text)
     if (sports.isNotEmpty() && event.league.category !in sports) return -1
-    var rank = if (sports.isNotEmpty()) 4 else 0
-    if (hasPhrase(padded(normalizeSportsName(text)), normalizeSportsName(event.league.label))) rank += 8
-    if (catalog.isHighlights) rank -= 2
-    return rank
+    var rank = 10 + if (sports.isNotEmpty()) 4 else 0
+    if (hasPhrase(name, normalizeSportsName(event.league.label))) {
+        rank += 8
+    } else if (leagueHints.any { hasPhrase(name, it) }) {
+        rank -= 3
+    }
+    fun fits(wanted: IntRange, tolerated: IntRange = wanted): Boolean {
+        if (daysAgo in wanted) rank += 3
+        return daysAgo in tolerated
+    }
+    val fitsDay = when {
+        hasPhrase(name, "today") -> fits(0..0, 0..1)
+        hasPhrase(name, "yesterday") -> fits(1..1, 0..2)
+        hasPhrase(name, "week") -> fits(0..7, 0..8)
+        else -> true
+    }
+    return if (fitsDay) rank else -1
 }
 
 internal fun replayGenre(catalog: LiveTvSportsAddonCatalog, event: LiveTvSportsEvent): String? {
