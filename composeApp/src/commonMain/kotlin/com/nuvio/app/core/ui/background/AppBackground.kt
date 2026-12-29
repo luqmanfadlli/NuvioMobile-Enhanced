@@ -1,5 +1,9 @@
 package com.nuvio.app.core.ui.background
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -306,6 +310,28 @@ internal fun Modifier.appGlassBackdrop(shape: Shape): Modifier {
                 color = Color.White.copy(alpha = glass.hairlineAlpha),
                 style = Stroke(width = 1.dp.toPx()),
             )
+        }
+}
+
+@Composable
+internal fun Modifier.appGlassSegment(isFirst: Boolean, isLast: Boolean, radius: Dp): Modifier {
+    if (isFirst && isLast) return appGlassBackdrop(RoundedCornerShape(radius))
+    val glass = LocalAppGlass.current?.takeIf { it.glassEnabled } ?: return this
+    val origin = remember { mutableStateOf(Offset.Unspecified) }
+    return this
+        .onGloballyPositioned { origin.value = it.positionOnScreen() }
+        .drawWithContent {
+            val corner = radius.toPx()
+            val top = if (isFirst) 0f else -2f * corner
+            val bottom = if (isLast) size.height else size.height + 2f * corner
+            val card = Path().apply { addRoundRect(RoundRect(0f, top, size.width, bottom, CornerRadius(corner))) }
+            clipRect {
+                clipPath(card) { drawBlurredSlice(glass, origin.value) }
+            }
+            drawContent()
+            clipRect {
+                drawPath(card, color = Color.White.copy(alpha = glass.hairlineAlpha), style = Stroke(width = 1.dp.toPx()))
+            }
         }
 }
 

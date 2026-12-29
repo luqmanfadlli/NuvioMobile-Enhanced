@@ -738,17 +738,12 @@ private fun SportsFollowedTable(
     onToggle: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    val tokens = MaterialTheme.nuvio
     val table = result?.getOrNull()
     val groups = remember(table, teamIds) { table?.groupsOf(teamIds).orEmpty() }
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().liveTvCardSegment()) {
         LiveTvGroupHeader(title = title, count = groups.sumOf { it.rows.size }, isExpanded = isFull, onClick = onToggle)
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(tokens.shapes.compactCard)
-                .background(tokens.colors.surface)
-                .padding(vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
         ) {
             when {
                 result == null -> SportsLoading()

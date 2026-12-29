@@ -15,6 +15,7 @@ import org.jetbrains.compose.resources.getString
 import com.nuvio.app.core.ui.nuvioScreenSideBleed
 import androidx.compose.ui.input.pointer.pointerInput
 import com.nuvio.app.core.ui.background.appBackgroundCover
+import com.nuvio.app.core.ui.background.appGlassBackdrop
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -40,6 +41,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -581,6 +583,7 @@ fun LiveTvScreen(
                     if (uiState.hasPlaylist) {
                         LiveTvSectionTabs(
                             selected = section,
+                            channelCount = uiState.channels.size,
                             onSelected = { selected ->
                                 if (selected != section) {
                                     searchQuery = ""
@@ -599,7 +602,7 @@ fun LiveTvScreen(
                             onSearchQueryChange = { searchQuery = it },
                             filterMode = filterMode,
                             selectedCategoryName = selectedCategoryName,
-                            allLabel = allChannelsLabel,
+                            allLabel = allChannelsLabel.takeIf { section == LiveTvSection.Guide },
                             favoritesLabel = favoritesLabel,
                             showRecents = hasRecents,
                             showFavorites = hasFavorites,
@@ -775,11 +778,12 @@ fun LiveTvScreen(
                 }
 
                 else -> {
-                    fun showChannels(channels: List<LiveTvChannel>) {
+                    fun showChannels(channels: List<LiveTvChannel>, isInGroup: Boolean) {
                         if (uiState.isChannelGridEnabled) {
                             liveTvChannelGrid(
                                 channels = channels,
                                 columns = gridColumns,
+                                isInGroup = isInGroup,
                                 favoriteChannelIds = uiState.favoriteChannelIds,
                                 onFavoriteClick = { channel -> LiveTvRepository.toggleFavoriteChannel(channel.id) },
                                 onPlayClick = playChannel,
@@ -789,6 +793,7 @@ fun LiveTvScreen(
                         } else {
                             liveTvChannelList(
                                 channels = channels,
+                                isInGroup = isInGroup,
                                 favoriteChannelIds = uiState.favoriteChannelIds,
                                 uncategorizedGroupName = uncategorizedLabel,
                                 onFavoriteClick = { channel -> LiveTvRepository.toggleFavoriteChannel(channel.id) },
@@ -828,16 +833,17 @@ fun LiveTvScreen(
                                     title = group.name,
                                     count = group.channels.size,
                                     isExpanded = isExpanded,
+                                    modifier = Modifier.liveTvCardSegment(isLast = !isExpanded),
                                     onClick = {
                                         toggledChannelGroups =
                                             if (isExpanded) toggledChannelGroups - group.key else toggledChannelGroups + group.key
                                     },
                                 )
                             }
-                            if (isExpanded) showChannels(group.channels)
+                            if (isExpanded) showChannels(group.channels, isInGroup = true)
                         }
                     } else {
-                        showChannels(visibleChannels)
+                        showChannels(visibleChannels, isInGroup = false)
                     }
                 }
             }
@@ -910,13 +916,14 @@ private fun Modifier.liveTvBlockPointerPassThrough(): Modifier =
         }
     }
 
-private val LiveTvScreenHorizontalPadding = 16.dp
+internal val LiveTvScreenHorizontalPadding = 16.dp
 private val LiveTvGridMinCellWidth = 108.dp
 private val LiveTvGridGap = 10.dp
 
 private fun LazyListScope.liveTvChannelGrid(
     channels: List<LiveTvChannel>,
     columns: Int,
+    isInGroup: Boolean,
     favoriteChannelIds: Set<String>,
     onFavoriteClick: (LiveTvChannel) -> Unit,
     onPlayClick: (LiveTvChannel) -> Unit,
@@ -930,7 +937,15 @@ private fun LazyListScope.liveTvChannelGrid(
     ) { index ->
         val row = rows[index]
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .liveTvCardSegment(isFirst = !isInGroup && index == 0, isLast = index == rows.lastIndex)
+                .padding(
+                    start = 10.dp,
+                    end = 10.dp,
+                    top = if (!isInGroup && index == 0) 12.dp else 4.dp,
+                    bottom = if (index == rows.lastIndex) 12.dp else 4.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(LiveTvGridGap),
         ) {
             row.forEach { channel ->
@@ -962,51 +977,53 @@ private fun LiveTvChannelGridCell(
     modifier: Modifier = Modifier,
 ) {
     val tokens = MaterialTheme.nuvio
-    Surface(
-        modifier = modifier,
-        onClick = onPlayClick,
-        color = tokens.colors.surface,
-        shape = tokens.shapes.compactCard,
+    val label = remember(channel.name) { liveTvChannelLabel(channel.name) }
+    Column(
+        modifier = modifier
+            .clip(tokens.shapes.compactCard)
+            .clickable(onClick = onPlayClick)
+            .padding(bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box {
-                ChannelLogo(
-                    channel = channel,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f),
-                )
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(4.dp)
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(Color.Black.copy(alpha = 0.45f))
-                        .clickable(onClick = onFavoriteClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = if (isFavorite) tokens.colors.warning else Color.White,
-                    )
-                }
-            }
-            Text(
-                text = channel.name,
-                style = MaterialTheme.typography.labelLarge,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Box {
+            ChannelLogo(
+                channel = channel,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1.25f),
             )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(Color.Black.copy(alpha = 0.45f))
+                    .clickable(onClick = onFavoriteClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = if (isFavorite) tokens.colors.warning else Color.White,
+                )
+            }
+        }
+        Text(
+            text = label.name,
+            modifier = Modifier.padding(horizontal = 2.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = tokens.colors.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val note = currentProgramTitle?.takeIf { it.isNotBlank() } ?: label.tags.joinToString(" · ")
+        if (note.isNotEmpty()) {
             Text(
-                text = currentProgramTitle.orEmpty(),
+                text = note,
+                modifier = Modifier.padding(horizontal = 2.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = tokens.colors.textMuted,
                 maxLines = 1,
@@ -1019,6 +1036,7 @@ private fun LiveTvChannelGridCell(
 @Composable
 private fun LiveTvSectionTabs(
     selected: LiveTvSection,
+    channelCount: Int,
     onSelected: (LiveTvSection) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -1039,13 +1057,26 @@ private fun LiveTvSectionTabs(
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(
-                    text = stringResource(item.label),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                    color = if (isSelected) tokens.colors.textPrimary else tokens.colors.textMuted,
-                    maxLines = 1,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(item.label),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSelected) tokens.colors.textPrimary else tokens.colors.textMuted,
+                        maxLines = 1,
+                    )
+                    if (item == LiveTvSection.Channels && channelCount > 0) {
+                        Text(
+                            text = channelCount.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isSelected) tokens.colors.accent else tokens.colors.textMuted,
+                            maxLines = 1,
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Box(
                     modifier = Modifier
@@ -1066,7 +1097,7 @@ private fun LiveTvChannelControls(
     onSearchQueryChange: (String) -> Unit,
     filterMode: LiveTvChannelFilterMode,
     selectedCategoryName: String?,
-    allLabel: String,
+    allLabel: String?,
     favoritesLabel: String,
     showRecents: Boolean,
     showFavorites: Boolean,
@@ -1091,28 +1122,32 @@ private fun LiveTvChannelControls(
                 onQueryChange = onSearchQueryChange,
             )
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        if (allLabel != null || showRecents || showFavorites || categories.isNotEmpty()) {
             Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
+                    .nuvioScreenSideBleed()
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = LiveTvScreenHorizontalPadding),
                 horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LiveTvPanelFilterChip(
-                    label = allLabel,
-                    selected = filterMode == LiveTvChannelFilterMode.All,
-                    onClick = onAllSelected,
-                    count = counts.all,
-                )
+                fun toggle(mode: LiveTvChannelFilterMode, select: () -> Unit) {
+                    if (allLabel == null && filterMode == mode) onAllSelected() else select()
+                }
+                if (allLabel != null) {
+                    LiveTvPanelFilterChip(
+                        label = allLabel,
+                        selected = filterMode == LiveTvChannelFilterMode.All,
+                        onClick = onAllSelected,
+                        count = counts.all,
+                    )
+                }
                 if (showRecents) {
                     LiveTvPanelFilterChip(
                         label = stringResource(Res.string.live_tv_filter_recents),
                         selected = filterMode == LiveTvChannelFilterMode.Recents,
-                        onClick = onRecentsSelected,
+                        onClick = { toggle(LiveTvChannelFilterMode.Recents, onRecentsSelected) },
                         count = counts.recents,
                     )
                     if (filterMode == LiveTvChannelFilterMode.Recents) {
@@ -1127,16 +1162,16 @@ private fun LiveTvChannelControls(
                     LiveTvPanelFilterChip(
                         label = favoritesLabel,
                         selected = filterMode == LiveTvChannelFilterMode.Favorites,
-                        onClick = onFavoritesSelected,
+                        onClick = { toggle(LiveTvChannelFilterMode.Favorites, onFavoritesSelected) },
                         count = counts.favorites,
                     )
                 }
                 categories.forEach { category ->
                     LiveTvPanelFilterChip(
-                        label = category,
+                        label = if (allLabel == null) "$category  ✕" else category,
                         selected = filterMode == LiveTvChannelFilterMode.Category &&
                             selectedCategoryName.equals(category, ignoreCase = true),
-                        onClick = { onGroupSelected(category) },
+                        onClick = { if (allLabel == null) onAllSelected() else onGroupSelected(category) },
                         count = counts.categories[category.lowercase()] ?: 0,
                     )
                 }
@@ -1446,7 +1481,7 @@ private fun LiveTvCategoryResultCard(
 ) {
     val tokens = MaterialTheme.nuvio
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().appGlassBackdrop(tokens.shapes.compactCard),
         onClick = onClick,
         color = tokens.colors.surface,
         shape = tokens.shapes.compactCard,
@@ -1499,6 +1534,7 @@ private fun LiveTvCategoryResultCard(
 
 private fun LazyListScope.liveTvChannelList(
     channels: List<LiveTvChannel>,
+    isInGroup: Boolean,
     favoriteChannelIds: Set<String>,
     uncategorizedGroupName: String,
     onFavoriteClick: (LiveTvChannel) -> Unit,
@@ -1507,13 +1543,15 @@ private fun LazyListScope.liveTvChannelList(
     nowMillis: Long = 0L,
     onGuideClick: (LiveTvChannel) -> Unit = {},
 ) {
-    items(
+    itemsIndexed(
         items = channels,
-        key = { channel -> "channel:${channel.id}" },
-    ) { channel ->
+        key = { _, channel -> "channel:${channel.id}" },
+    ) { index, channel ->
         LiveTvChannelCard(
             channel = channel,
-            categoryName = categoryNameForChannel(channel, uncategorizedGroupName),
+            categoryName = categoryNameForChannel(channel, uncategorizedGroupName).takeUnless { isInGroup },
+            isFirst = !isInGroup && index == 0,
+            isLast = index == channels.lastIndex,
             isFavorite = channel.id in favoriteChannelIds,
             onFavoriteClick = { onFavoriteClick(channel) },
             onPlayClick = { onPlayClick(channel) },
@@ -1527,22 +1565,25 @@ private fun LazyListScope.liveTvChannelList(
 @Composable
 private fun LiveTvChannelCard(
     channel: LiveTvChannel,
-    categoryName: String,
+    categoryName: String?,
+    isFirst: Boolean,
+    isLast: Boolean,
     isFavorite: Boolean,
     onFavoriteClick: () -> Unit,
     onPlayClick: () -> Unit,
-    modifier: Modifier = Modifier,
     programs: List<LiveTvEpgProgram> = emptyList(),
     nowMillis: Long = 0L,
     onGuideClick: () -> Unit = {},
 ) {
     val tokens = MaterialTheme.nuvio
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        onClick = onPlayClick,
-        color = tokens.colors.surface,
-        shape = tokens.shapes.compactCard,
+    val label = remember(channel.name) { liveTvChannelLabel(channel.name) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .liveTvCardSegment(isFirst = isFirst, isLast = isLast)
+            .clickable(onClick = onPlayClick),
     ) {
+        if (!isFirst) Box(Modifier.fillMaxWidth().height(1.dp).background(tokens.colors.borderSubtle))
         Row(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1554,14 +1595,15 @@ private fun LiveTvChannelCard(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = channel.name,
+                    text = label.name,
                     style = MaterialTheme.typography.titleMedium,
                     color = tokens.colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                LiveTvCategoryLine(categoryName = categoryName)
+                val note = listOfNotNull(categoryName).plus(label.tags).joinToString(" · ")
+                if (note.isNotEmpty()) LiveTvCategoryLine(categoryName = note)
                 if (programs.isNotEmpty()) {
                     LiveTvEpgNowNext(
                         programs = programs,
@@ -1629,7 +1671,7 @@ private fun ChannelLogo(
     val tokens = MaterialTheme.nuvio
     val boxModifier = modifier
         .clip(shape)
-        .background(tokens.colors.surfaceCard)
+        .background(LiveTvTileColor)
         .then(
             if (borderColor != null) {
                 Modifier.border(
