@@ -17,14 +17,19 @@
     <string name="live_tv_sports_hub_where_to_watch">Tempat menonton</string>
     <string name="live_tv_sports_hub_replays">Tayangan ulang</string>
     <string name="live_tv_sports_hub_highlights">Cuplikan</string>
-    <string name="live_tv_sports_hub_no_replays">Belum ada tayangan ulang pertandingan ini di addon Anda.</string>
-    <string name="live_tv_sports_hub_no_replay_addons">Tidak ada addon olahraga Anda yang menyediakan tayangan ulang.</string>
+    <string name="live_tv_sports_hub_no_replays">Belum ada tayangan ulang untuk pertandingan ini.</string>
     <string name="live_tv_sports_hub_reason_guide">Panduan TV: %1$s</string>
     <string name="live_tv_sports_hub_reason_name">Nama channel</string>
     <string name="live_tv_sports_hub_reason_broadcaster">Penyiar terdaftar</string>
     <string name="live_tv_sports_hub_search_teams">Cari tim</string>
     <string name="live_tv_sports_hub_teams_failed">Gagal memuat tim. Coba lagi nanti.</string>
     <string name="live_tv_sports_hub_teams_empty">Tim tidak ditemukan.</string>
+    <string name="live_tv_sports_hub_catchup">Catch-up</string>
+    <string name="live_tv_sports_hub_replay_failed">Tayangan ulang ini gagal dibuka.</string>
+    <string name="live_tv_sports_hub_video_full">Tayangan penuh</string>
+    <string name="live_tv_sports_hub_video_condensed">Versi ringkas</string>
+    <string name="live_tv_sports_hub_video_recap">Rangkuman</string>
+    <string name="live_tv_sports_hub_video_clip">Klip</string>
     <plurals name="live_tv_sports_hub_channel_count">
         <item quantity="other">%1$d channel</item>
     </plurals>

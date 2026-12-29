@@ -748,6 +748,7 @@ internal fun parseM3uPlaylist(
                         streamType = pendingStreamType,
                         epgId = info?.epgId?.takeIf(String::isNotBlank),
                         drm = pendingDrm.build(),
+                        catchup = info?.catchup,
                     )
                     pendingInfo = null
                     pendingHeaders.clear()
@@ -766,6 +767,7 @@ private data class M3uInfo(
     val group: String?,
     val epgId: String? = null,
     val headers: Map<String, String> = emptyMap(),
+    val catchup: LiveTvCatchup? = null,
 )
 
 private fun parseExtInf(line: String): M3uInfo {
@@ -790,6 +792,7 @@ private fun parseExtInf(line: String): M3uInfo {
         group = readM3uAttribute(line, "group-title"),
         epgId = readM3uAttribute(line, "tvg-id"),
         headers = headers,
+        catchup = parseM3uCatchup { key -> readM3uAttribute(line, key) },
     )
 }
 

@@ -76,6 +76,7 @@ import com.nuvio.app.features.library.LibrarySortOption
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.livetv.LiveTvChannel
 import com.nuvio.app.features.livetv.LiveTvScreen
+import com.nuvio.app.features.livetv.LiveTvSportsAddonEvent
 import com.nuvio.app.features.livetv.LiveTvVodPlayback
 import com.nuvio.app.features.profiles.AvatarRepository
 import com.nuvio.app.features.profiles.NuvioProfile
@@ -161,6 +162,7 @@ internal data class AppTabActions(
     val onContinueWatchingLongPress: ((ContinueWatchingItem) -> Unit)? = null,
     val onLiveTvChannelClick: (LiveTvChannel) -> Unit = {},
     val onLiveTvVodClick: (LiveTvVodPlayback) -> Unit = {},
+    val onLiveTvSportsStreamsClick: (LiveTvSportsAddonEvent) -> Unit = {},
     val onSwitchProfile: (() -> Unit)? = null,
     val onEditProfile: (() -> Unit)? = null,
     val onSettingsPageClick: ((pageName: String, title: String) -> Unit)? = null,
@@ -255,6 +257,7 @@ internal fun AppTabHost(
                     scrollToTopRequests = requests.liveTvScrollToTopRequests,
                     onChannelClick = actions.onLiveTvChannelClick,
                     onVodClick = actions.onLiveTvVodClick,
+                    onSportsStreamsClick = actions.onLiveTvSportsStreamsClick,
                     onSportsEventClick = { preview -> actions.onPosterClick?.invoke(preview) },
                 )
             }

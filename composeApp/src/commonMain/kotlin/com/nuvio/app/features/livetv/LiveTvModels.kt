@@ -15,6 +15,7 @@ data class LiveTvChannel(
     val stalkerCommand: String? = null,
     val epgId: String? = null,
     val drm: PlaybackDrm? = null,
+    val catchup: LiveTvCatchup? = null,
 )
 
 data class LiveTvEpgProgram(
