@@ -97,5 +97,8 @@ data class LiveTvUiState(
             stalkerSettings.isConfigured || xtreamSettings.isConfigured
 
     val showInNavigation: Boolean
-        get() = hasPlaylist && isNavigationEnabled
+        get() = isNavigationEnabled
+
+    val isSportsHubOnly: Boolean
+        get() = !hasPlaylist
 }

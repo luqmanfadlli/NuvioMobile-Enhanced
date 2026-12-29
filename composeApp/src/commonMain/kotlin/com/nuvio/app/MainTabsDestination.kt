@@ -48,11 +48,11 @@ import com.nuvio.app.core.ui.glass.LiquidGlassStyle
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_nav_home
 import nuvio.composeapp.generated.resources.compose_nav_library
-import nuvio.composeapp.generated.resources.compose_nav_live_tv
 import nuvio.composeapp.generated.resources.compose_nav_profile
 import nuvio.composeapp.generated.resources.compose_nav_search
 import nuvio.composeapp.generated.resources.sidebar_library
 import nuvio.composeapp.generated.resources.sidebar_search
+import nuvio.composeapp.generated.resources.sidebar_sports_hub
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.SideEffect
@@ -279,12 +279,14 @@ internal fun mainFloatingNavigationItems(
         ),
     )
     if (showLiveTv) {
+        val liveTvTab = rememberLiveTvNavigationTab()
         add(
             FloatingNavigationItem(
                 selected = highlightedTab == AppScreenTab.LiveTv,
                 onClick = { onTabSelected(AppScreenTab.LiveTv) },
-                icon = Icons.Filled.Tv,
-                label = stringResource(Res.string.compose_nav_live_tv),
+                icon = Icons.Filled.Tv.takeUnless { liveTvTab.isSportsHub },
+                drawable = Res.drawable.sidebar_sports_hub.takeIf { liveTvTab.isSportsHub },
+                label = liveTvTab.label,
             ),
         )
     }
@@ -337,12 +339,22 @@ internal fun MainClassicNavigationBar(
             contentDescription = stringResource(Res.string.compose_nav_library),
         )
         if (showLiveTv) {
-            NavItem(
-                selected = highlightedTab == AppScreenTab.LiveTv,
-                onClick = { onTabSelected(AppScreenTab.LiveTv) },
-                icon = Icons.Filled.Tv,
-                contentDescription = stringResource(Res.string.compose_nav_live_tv),
-            )
+            val liveTvTab = rememberLiveTvNavigationTab()
+            if (liveTvTab.isSportsHub) {
+                NavItem(
+                    selected = highlightedTab == AppScreenTab.LiveTv,
+                    onClick = { onTabSelected(AppScreenTab.LiveTv) },
+                    icon = Res.drawable.sidebar_sports_hub,
+                    contentDescription = liveTvTab.label,
+                )
+            } else {
+                NavItem(
+                    selected = highlightedTab == AppScreenTab.LiveTv,
+                    onClick = { onTabSelected(AppScreenTab.LiveTv) },
+                    icon = Icons.Filled.Tv,
+                    contentDescription = liveTvTab.label,
+                )
+            }
         }
         NavItem(
             selected = highlightedTab == AppScreenTab.Settings,

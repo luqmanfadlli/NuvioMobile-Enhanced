@@ -128,7 +128,7 @@ actual object LiveTvStorage {
         preferences?.edit()?.putString(ProfileScopedKey.of(xtreamSettingsKey), listOf(settings.serverUrl, settings.username, settings.password, settings.isEnabled).joinToString("\u001F"))?.apply()
     }
 
-    actual fun publishNavigationVisibility(visible: Boolean) = Unit
+    actual fun publishNavigationVisibility(visible: Boolean, sportsHubOnly: Boolean) = Unit
 
     actual fun loadEpgSourcesBlob(): String? =
         preferences?.getString(ProfileScopedKey.of(epgSourcesBlobKey), null)

@@ -19,7 +19,7 @@ internal expect object LiveTvStorage {
     fun saveStalkerSettings(settings: LiveTvStalkerSettings)
     fun loadXtreamSettings(): LiveTvXtreamSettings
     fun saveXtreamSettings(settings: LiveTvXtreamSettings)
-    fun publishNavigationVisibility(visible: Boolean)
+    fun publishNavigationVisibility(visible: Boolean, sportsHubOnly: Boolean)
     fun loadEpgSourcesBlob(): String?
     fun saveEpgSourcesBlob(blob: String)
     fun loadEpgAutoDetectEnabled(): Boolean?

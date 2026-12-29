@@ -37,4 +37,7 @@
         <item quantity="one">%1$d channel</item>
         <item quantity="other">%1$d channels</item>
     </plurals>
+    <string name="live_tv_sports_hub_add_playlist">Add playlist</string>
+    <string name="live_tv_sports_hub_navigation_title">Show SportsHub in navigation</string>
+    <string name="live_tv_sports_hub_navigation_description">Display the SportsHub tab in the app navigation bar. It becomes Live TV once you add a playlist or provider.</string>
 </resources>

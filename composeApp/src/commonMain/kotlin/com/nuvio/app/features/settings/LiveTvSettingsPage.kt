@@ -96,6 +96,8 @@ import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.livetv.LiveTvSportsAddonRepository
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import nuvio.composeapp.generated.resources.live_tv_settings_section_sports_sources
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_navigation_description
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_navigation_title
 import nuvio.composeapp.generated.resources.live_tv_sports_sources_description
 import nuvio.composeapp.generated.resources.live_tv_sports_sources_empty
 import org.jetbrains.compose.resources.stringResource
@@ -104,19 +106,18 @@ internal fun LazyListScope.liveTvSettingsContent(
     isTablet: Boolean,
     uiState: LiveTvUiState,
 ) {
-    if (uiState.hasPlaylist) {
-        item {
-            SettingsSection(
-                title = stringResource(Res.string.live_tv_settings_section_navigation),
-                isTablet = isTablet,
-            ) {
-                SettingsGroup(isTablet = isTablet) {
-                    LiveTvNavigationVisibilityRow(
-                        isTablet = isTablet,
-                        enabled = uiState.isNavigationEnabled,
-                        onEnabledChanged = LiveTvRepository::setNavigationEnabled,
-                    )
-                }
+    item {
+        SettingsSection(
+            title = stringResource(Res.string.live_tv_settings_section_navigation),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                LiveTvNavigationVisibilityRow(
+                    isTablet = isTablet,
+                    isSportsHubOnly = uiState.isSportsHubOnly,
+                    enabled = uiState.isNavigationEnabled,
+                    onEnabledChanged = LiveTvRepository::setNavigationEnabled,
+                )
             }
         }
     }
@@ -542,6 +543,7 @@ private fun LiveTvProviderSettingsRow(isTablet: Boolean, uiState: LiveTvUiState)
 @Composable
 private fun LiveTvNavigationVisibilityRow(
     isTablet: Boolean,
+    isSportsHubOnly: Boolean,
     enabled: Boolean,
     onEnabledChanged: (Boolean) -> Unit,
 ) {
@@ -560,13 +562,25 @@ private fun LiveTvNavigationVisibilityRow(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = stringResource(Res.string.live_tv_settings_navigation_title),
+                text = stringResource(
+                    if (isSportsHubOnly) {
+                        Res.string.live_tv_sports_hub_navigation_title
+                    } else {
+                        Res.string.live_tv_settings_navigation_title
+                    },
+                ),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Medium,
             )
             Text(
-                text = stringResource(Res.string.live_tv_settings_navigation_description),
+                text = stringResource(
+                    if (isSportsHubOnly) {
+                        Res.string.live_tv_sports_hub_navigation_description
+                    } else {
+                        Res.string.live_tv_settings_navigation_description
+                    },
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

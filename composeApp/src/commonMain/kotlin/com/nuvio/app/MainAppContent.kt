@@ -433,6 +433,7 @@ internal fun MainAppContent(
     val metaScreenSettingsTitle = stringResource(Res.string.compose_settings_page_meta_screen)
     val continueWatchingSettingsTitle = stringResource(Res.string.compose_settings_page_continue_watching)
     val debridSettingsTitle = stringResource(Res.string.compose_settings_page_debrid)
+    val liveTvSettingsTitle = stringResource(Res.string.compose_settings_page_live_tv)
     val trackingSettingsTitle = stringResource(Res.string.compose_settings_page_tracking)
     val downloadsTitle = stringResource(Res.string.compose_settings_root_downloads_title)
     val addonsSettingsTitle = stringResource(Res.string.compose_settings_page_addons)
@@ -1911,6 +1912,20 @@ internal fun MainAppContent(
                                 onLiveTvVodClick = onLiveTvVodClick,
                                 onLiveTvSportsStreamsClick = onLiveTvSportsStreamsClick,
                                 onLiveTvSportsStreamPlay = onLiveTvSportsStreamPlay,
+                                onLiveTvSettingsClick = {
+                                    if (useNativeNavigation && !isTabletLayout) {
+                                        activateTab(AppScreenTab.Settings)
+                                        navController.navigate(
+                                            SettingsPageRoute(
+                                                pageName = "LiveTv",
+                                                title = liveTvSettingsTitle,
+                                            )
+                                        )
+                                    } else {
+                                        requestedSettingsPageName = "LiveTv"
+                                        activateTab(AppScreenTab.Settings)
+                                    }
+                                },
                                 onSwitchProfile = onSwitchProfile,
                                 onEditProfile = pushEditProfile,
                                 onSettingsPageClick = if (useNativeNavigation && !isTabletLayout) {
