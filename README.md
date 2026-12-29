@@ -134,8 +134,10 @@ Upstream Nuvio has no Live TV. This fork adds the whole feature.
 | **Xtream** — connect with a server URL, username and password. | Settings → Integrations → Live TV → **Providers** → Xtream | Not configured |
 | **Stalker Portal** — connect with a portal URL and MAC address; login details optional. | Settings → Integrations → Live TV → **Providers** → Stalker Portal | Not configured |
 | **TV guide (EPG)** — now/next programmes in the channel list and the player, plus a full guide per channel. XMLTV guides linked in playlists and from Xtream/Stalker are found automatically; you can also add your own `.xml` or `.xml.gz` URLs. | Settings → Integrations → Live TV → **TV Guide (EPG)** | Auto-detect on |
-| **Sports** — live and upcoming games from over 100 competitions in soccer, American football, basketball, baseball, cricket, MMA, hockey, tennis, racing (F1, MotoGP, NASCAR, IndyCar), rugby, golf, volleyball and more, matched to the channels in your playlists. Filter by sport, then by competition. | Live TV → **Sports** | — |
-| **Sports sources** — games in the Sports tab are also looked up in your installed sports addons. A matching game shows a chip that opens its details page. One switch per addon; addons with a sports catalog are on by default. Stored on this device only. | Settings → Integrations → Live TV → **Sports sources** | On for sports addons |
+| **SportsHub** — games from over 100 competitions, from 7 days back to 14 days ahead, grouped by league in sections you can open and close. Follow your favorite teams and leagues, filter by sport or live games, and hide scores. Tap a game to see every channel (matched by TV guide, channel name and broadcaster) and sports addon showing it. | Live TV → **SportsHub** | — |
+| **Replays** — a finished game looks for its full match and highlights in the replay catalogs of your sports addons. | Live TV → **SportsHub** → a finished game | — |
+| **Channel groups** — channels are grouped by category in sections you can open and close. | Live TV → **Channels** | Always on |
+| **Sports sources** — games in SportsHub are also looked up in your installed sports addons. A matching game lists the addon under **Where to watch**. One switch per addon; addons with a sports catalog are on by default. Stored on this device only. | Settings → Integrations → Live TV → **Sports sources** | On for sports addons |
 | **On Demand** — browse and play the movies and series of your Xtream provider. | Live TV → **On Demand** | — |
 | **Quality chooser** — pick a quality on HLS channels that offer several; Auto stays the default. | Player screen overlay | Auto |
 | **DRM channels** — channels protected with ClearKey or Widevine play when the playlist gives the license (`#KODIPROP` `license_type` / `license_key` / `drm_legacy`). ExoPlayer plays ClearKey and Widevine; mpv (iOS and Android libmpv) plays ClearKey with keys from the playlist. | — | Always on |
@@ -305,6 +307,9 @@ git merge upstream/cmp-rewrite
 
 Nuvio is built by [NuvioMedia](https://github.com/NuvioMedia) — all credit for the app itself belongs to them and its
 contributors. This repository only adds to their work. If you enjoy Nuvio, [support the upstream project](https://nuvio.tv/support).
+
+SportsHub and the channel groups are adapted from ideas and code in
+[Nuvio + IPTV Mobile](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile) by homelessbrian (GPL-3.0).
 
 ## License
 
