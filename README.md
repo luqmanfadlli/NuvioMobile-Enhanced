@@ -144,7 +144,7 @@ Upstream Nuvio has no Live TV. This fork adds the whole feature.
 | **Quality chooser** — pick a quality on HLS channels that offer several; Auto stays the default. | Player screen overlay | Auto |
 | **DRM channels** — channels protected with ClearKey or Widevine play when the playlist gives the license (`#KODIPROP` `license_type` / `license_key` / `drm_legacy`). ExoPlayer plays ClearKey and Widevine; mpv (iOS and Android libmpv) plays ClearKey with keys from the playlist. | — | Always on |
 | **Category search** — Live TV search also matches channel categories. | Live TV → search | Always on |
-| **Show Live TV in navigation** — the tab appears once at least one source is configured. | Settings → Integrations → Live TV → **Show Live TV in navigation** | On |
+| **Show Live TV in navigation** — without a playlist or provider the tab appears as **SportsHub** with a sports field icon, and only SportsHub is shown. Add a source and it becomes Live TV with all its sections. | Settings → Integrations → Live TV → **Show Live TV in navigation** (**Show SportsHub in navigation** without a source) | On |
 
 ### Profiles
 
