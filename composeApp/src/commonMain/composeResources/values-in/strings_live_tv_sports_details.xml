@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_sports_hub_games">Pertandingan</string>
+    <string name="live_tv_sports_hub_table">Klasemen</string>
+    <string name="live_tv_sports_hub_watch">Tonton</string>
+    <string name="live_tv_sports_hub_stats">Statistik</string>
+    <string name="live_tv_sports_hub_timeline">Momen penting</string>
+    <string name="live_tv_sports_hub_team_stats">Statistik tim</string>
+    <string name="live_tv_sports_hub_key_players">Pemain kunci</string>
+    <string name="live_tv_sports_hub_lineups">Susunan pemain</string>
+    <string name="live_tv_sports_hub_substitutes">Pemain pengganti: %1$s</string>
+    <string name="live_tv_sports_hub_form">Lima laga terakhir</string>
+    <string name="live_tv_sports_hub_venue">Stadion</string>
+    <string name="live_tv_sports_hub_attendance">Penonton: %1$s</string>
+    <string name="live_tv_sports_hub_referee">Wasit: %1$s</string>
+    <string name="live_tv_sports_hub_no_stats">Belum ada statistik untuk pertandingan ini.</string>
+    <string name="live_tv_sports_hub_no_table">Tidak ada klasemen untuk kompetisi ini.</string>
+    <string name="live_tv_sports_hub_details_failed">Gagal memuat. Ketuk untuk mencoba lagi.</string>
+    <string name="live_tv_sports_hub_spoiler">Skor disembunyikan. Ketuk untuk tetap menampilkan.</string>
+    <string name="live_tv_sports_hub_red_card">Kartu merah</string>
+    <string name="live_tv_sports_hub_yellow_card">Kartu kuning</string>
+    <string name="live_tv_sports_hub_substitution">Pergantian pemain</string>
+    <string name="live_tv_sports_hub_goal">Skor</string>
+    <string name="live_tv_sports_hub_stat_possession">Penguasaan bola</string>
+    <string name="live_tv_sports_hub_stat_shots">Tembakan</string>
+    <string name="live_tv_sports_hub_stat_on_target">Tembakan tepat sasaran</string>
+    <string name="live_tv_sports_hub_stat_corners">Sepak pojok</string>
+    <string name="live_tv_sports_hub_stat_passes">Akurasi umpan</string>
+    <string name="live_tv_sports_hub_stat_fouls">Pelanggaran</string>
+    <string name="live_tv_sports_hub_stat_offsides">Offside</string>
+    <string name="live_tv_sports_hub_stat_saves">Penyelamatan</string>
+    <string name="live_tv_sports_hub_stat_yellow">Kartu kuning</string>
+    <string name="live_tv_sports_hub_stat_red">Kartu merah</string>
+</resources>
