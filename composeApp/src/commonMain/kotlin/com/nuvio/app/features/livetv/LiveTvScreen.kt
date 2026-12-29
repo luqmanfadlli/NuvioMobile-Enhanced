@@ -53,6 +53,8 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -136,20 +138,17 @@ import nuvio.composeapp.generated.resources.live_tv_on_demand_search_placeholder
 import nuvio.composeapp.generated.resources.live_tv_on_demand_series
 import nuvio.composeapp.generated.resources.live_tv_on_demand_unavailable_message
 import nuvio.composeapp.generated.resources.live_tv_on_demand_unavailable_title
-import nuvio.composeapp.generated.resources.live_tv_sports_empty_message
-import nuvio.composeapp.generated.resources.live_tv_sports_empty_title
-import nuvio.composeapp.generated.resources.live_tv_sports_filter_live
-import nuvio.composeapp.generated.resources.live_tv_sports_load_failed
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.snapshotFlow
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import nuvio.composeapp.generated.resources.live_tv_section_guide
 import nuvio.composeapp.generated.resources.live_tv_section_on_demand
-import nuvio.composeapp.generated.resources.live_tv_section_sports
+import nuvio.composeapp.generated.resources.live_tv_section_sports_hub
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_show_scores
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_hide_scores
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_pick_teams
+import nuvio.composeapp.generated.resources.collections_tab_all
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -178,12 +177,10 @@ fun LiveTvScreen(
     val guideScrollState = rememberScrollState()
     val guideDensity = LocalDensity.current
     val guideWindowStart = remember(epgNowMillis / LIVE_TV_GUIDE_SLOT_MILLIS) { liveTvGuideWindowStart(epgNowMillis) }
-    var sportsFilter by rememberSaveable { mutableStateOf(LIVE_TV_SPORTS_FILTER_ALL) }
     var vodKind by rememberSaveable { mutableStateOf(LiveTvVodKind.Movies) }
     var vodCategoryId by rememberSaveable { mutableStateOf<String?>(null) }
     var seriesSheetItemId by rememberSaveable { mutableStateOf<String?>(null) }
     val sportsState by LiveTvSportsRepository.uiState.collectAsStateWithLifecycle()
-    val sportsAddonState by LiveTvSportsAddonRepository.uiState.collectAsStateWithLifecycle()
     val onDemandState by LiveTvOnDemandRepository.uiState.collectAsStateWithLifecycle()
 
     val allChannelsLabel = stringResource(Res.string.live_tv_group_all_channels)
@@ -325,36 +322,13 @@ fun LiveTvScreen(
             delay(30_000L)
         }
     }
-    val sportsMatches by produceState(
-        initialValue = emptyMap<String, List<LiveTvChannel>>(),
-        sportsState.events,
-        uiState.channels,
-        section == LiveTvSection.Sports,
-    ) {
-        if (section != LiveTvSection.Sports) return@produceState
-        value = withContext(Dispatchers.Default) {
-            val normalized = uiState.channels.map { it to normalizeSportsName(it.name) }
-            sportsState.events.associate { event ->
-                "${event.league.id}:${event.id}" to matchSportsChannels(event, normalized)
-            }
-        }
-    }
-    val sportsAddonMatches by produceState(
-        initialValue = emptyMap<String, List<LiveTvSportsAddonEvent>>(),
-        sportsState.events,
-        sportsAddonState.events,
-        section == LiveTvSection.Sports,
-    ) {
-        if (section != LiveTvSection.Sports || sportsAddonState.events.isEmpty()) {
-            value = emptyMap()
-            return@produceState
-        }
-        value = withContext(Dispatchers.Default) {
-            sportsState.events.associate { event ->
-                "${event.league.id}:${event.id}" to matchSportsAddonEvents(event, sportsAddonState.events)
-            }
-        }
-    }
+    val sportsHub = rememberLiveTvSportsHub(
+        active = section == LiveTvSection.Sports,
+        state = sportsState,
+        channels = uiState.channels,
+        epgPrograms = uiState.epgPrograms,
+        nowMillis = epgNowMillis,
+    )
     val openSportsAddonEvent: (LiveTvSportsAddonEvent) -> Unit = { addonEvent ->
         onSportsEventClick(
             MetaPreview(
@@ -365,34 +339,6 @@ fun LiveTvScreen(
                 posterShape = if (addonEvent.landscape) PosterShape.Landscape else PosterShape.Poster,
             ),
         )
-    }
-    val sportsLeagues = remember(sportsState.events) {
-        val present = sportsState.events.map { it.league.id }.toSet()
-        liveTvSportsLeagues.filter { it.id in present }
-    }
-    val sportsChipCounts = remember(sportsState.events) {
-        buildMap {
-            put(LIVE_TV_SPORTS_FILTER_ALL, sportsState.events.size)
-            put(LIVE_TV_SPORTS_FILTER_LIVE, sportsState.events.count { it.state == LiveTvSportsState.Live })
-            sportsState.events.groupingBy { it.league.id }.eachCount().forEach { (id, count) -> put(id, count) }
-            sportsState.events.groupingBy { it.league.category.filterKey }.eachCount().forEach { (key, count) -> put(key, count) }
-        }
-    }
-    val hasLiveSports = sportsState.events.any { it.state == LiveTvSportsState.Live }
-    val visibleSports = remember(sportsState.events, sportsFilter) {
-        sportsState.events.filter { event ->
-            when (sportsFilter) {
-                LIVE_TV_SPORTS_FILTER_ALL -> true
-                LIVE_TV_SPORTS_FILTER_LIVE -> event.state == LiveTvSportsState.Live
-                else -> event.league.id == sportsFilter || event.league.category.filterKey == sportsFilter
-            }
-        }
-    }
-    LaunchedEffect(sportsLeagues, hasLiveSports, sportsFilter) {
-        val valid = sportsFilter == LIVE_TV_SPORTS_FILTER_ALL ||
-            (sportsFilter == LIVE_TV_SPORTS_FILTER_LIVE && hasLiveSports) ||
-            sportsLeagues.any { it.id == sportsFilter || it.category.filterKey == sportsFilter }
-        if (!valid && sportsState.hasLoaded && !sportsState.isLoading) sportsFilter = LIVE_TV_SPORTS_FILTER_ALL
     }
 
     // On Demand --------------------------------------------------------------------------------
@@ -461,7 +407,7 @@ fun LiveTvScreen(
         }
     }
 
-    LaunchedEffect(searchQuery, filterMode, selectedCategoryName, section, vodKind, vodCategoryId, sportsFilter) {
+    LaunchedEffect(searchQuery, filterMode, selectedCategoryName, section, vodKind, vodCategoryId, sportsHub.filter, sportsHub.day) {
         listState.scrollToItem(0)
     }
 
@@ -564,6 +510,24 @@ fun LiveTvScreen(
                                     },
                                 )
                             }
+                            if (uiState.hasPlaylist && section == LiveTvSection.Sports) {
+                                NuvioIconActionButton(
+                                    icon = if (sportsHub.follows.hideScores) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = stringResource(
+                                        if (sportsHub.follows.hideScores) {
+                                            Res.string.live_tv_sports_hub_show_scores
+                                        } else {
+                                            Res.string.live_tv_sports_hub_hide_scores
+                                        },
+                                    ),
+                                    onClick = LiveTvSportsFollows::toggleHideScores,
+                                )
+                                NuvioIconActionButton(
+                                    icon = Icons.Rounded.StarBorder,
+                                    contentDescription = stringResource(Res.string.live_tv_sports_hub_pick_teams),
+                                    onClick = { sportsHub.isPickingTeams = true },
+                                )
+                            }
                             if (uiState.hasPlaylist) {
                                 NuvioIconActionButton(
                                     icon = Icons.Rounded.Refresh,
@@ -640,16 +604,8 @@ fun LiveTvScreen(
                             nowMillis = epgNowMillis,
                         )
                     }
-                    if (section == LiveTvSection.Sports && sportsState.events.isNotEmpty()) {
-                        LiveTvSportsControls(
-                            allLabel = allChannelsLabel,
-                            liveLabel = stringResource(Res.string.live_tv_sports_filter_live),
-                            leagues = sportsLeagues,
-                            hasLive = hasLiveSports,
-                            selectedFilter = sportsFilter,
-                            counts = sportsChipCounts,
-                            onFilterSelected = { sportsFilter = it },
-                        )
+                    if (section == LiveTvSection.Sports && sportsState.hasLoaded) {
+                        LiveTvSportsControls(hub = sportsHub, allLabel = stringResource(Res.string.collections_tab_all))
                     }
                     if (section == LiveTvSection.OnDemand && hasVodProvider) {
                         AnimatedVisibility(visible = isSearchVisible) {
@@ -708,34 +664,7 @@ fun LiveTvScreen(
                     }
                 }
             } else if (uiState.hasPlaylist && section == LiveTvSection.Sports) {
-                when {
-                    sportsState.events.isEmpty() && (sportsState.isLoading || !sportsState.hasLoaded) -> liveTvLoadingItem()
-
-                    sportsState.events.isEmpty() && sportsState.errorMessage != null -> item {
-                        HomeEmptyStateCard(
-                            title = stringResource(Res.string.live_tv_sports_load_failed),
-                            message = sportsState.errorMessage.orEmpty(),
-                            actionLabel = stringResource(Res.string.action_retry),
-                            onActionClick = LiveTvSportsRepository::refresh,
-                        )
-                    }
-
-                    visibleSports.isEmpty() -> item {
-                        HomeEmptyStateCard(
-                            title = stringResource(Res.string.live_tv_sports_empty_title),
-                            message = stringResource(Res.string.live_tv_sports_empty_message),
-                        )
-                    }
-
-                    else -> liveTvSportsList(
-                        events = visibleSports,
-                        matchedChannels = sportsMatches,
-                        matchedAddonEvents = sportsAddonMatches,
-                        nowMillis = epgNowMillis,
-                        onChannelClick = playChannel,
-                        onAddonEventClick = openSportsAddonEvent,
-                    )
-                }
+                liveTvSportsHubContent(hub = sportsHub, state = sportsState, nowMillis = epgNowMillis)
             } else if (uiState.hasPlaylist && section == LiveTvSection.OnDemand) {
                 when {
                     !hasVodProvider -> item {
@@ -824,6 +753,30 @@ fun LiveTvScreen(
                 }
 
                 else -> {
+                    fun showChannels(channels: List<LiveTvChannel>) {
+                        if (uiState.isChannelGridEnabled) {
+                            liveTvChannelGrid(
+                                channels = channels,
+                                columns = gridColumns,
+                                favoriteChannelIds = uiState.favoriteChannelIds,
+                                onFavoriteClick = { channel -> LiveTvRepository.toggleFavoriteChannel(channel.id) },
+                                onPlayClick = playChannel,
+                                epgPrograms = uiState.epgPrograms,
+                                nowMillis = epgNowMillis,
+                            )
+                        } else {
+                            liveTvChannelList(
+                                channels = channels,
+                                favoriteChannelIds = uiState.favoriteChannelIds,
+                                uncategorizedGroupName = uncategorizedLabel,
+                                onFavoriteClick = { channel -> LiveTvRepository.toggleFavoriteChannel(channel.id) },
+                                onPlayClick = playChannel,
+                                epgPrograms = uiState.epgPrograms,
+                                nowMillis = epgNowMillis,
+                                onGuideClick = { channel -> guideChannelId = channel.id },
+                            )
+                        }
+                    }
                     if (matchingCategories.isNotEmpty()) {
                         liveTvCategorySearchResults(
                             categories = matchingCategories,
@@ -845,27 +798,8 @@ fun LiveTvScreen(
                                 )
                             }
                         }
-                    } else if (uiState.isChannelGridEnabled) {
-                        liveTvChannelGrid(
-                            channels = visibleChannels,
-                            columns = gridColumns,
-                            favoriteChannelIds = uiState.favoriteChannelIds,
-                            onFavoriteClick = { channel -> LiveTvRepository.toggleFavoriteChannel(channel.id) },
-                            onPlayClick = playChannel,
-                            epgPrograms = uiState.epgPrograms,
-                            nowMillis = epgNowMillis,
-                        )
                     } else {
-                        liveTvChannelList(
-                            channels = visibleChannels,
-                            favoriteChannelIds = uiState.favoriteChannelIds,
-                            uncategorizedGroupName = uncategorizedLabel,
-                            onFavoriteClick = { channel -> LiveTvRepository.toggleFavoriteChannel(channel.id) },
-                            onPlayClick = playChannel,
-                            epgPrograms = uiState.epgPrograms,
-                            nowMillis = epgNowMillis,
-                            onGuideClick = { channel -> guideChannelId = channel.id },
-                        )
+                        showChannels(visibleChannels)
                     }
                 }
             }
@@ -884,6 +818,14 @@ fun LiveTvScreen(
                 onDismiss = { guideChannelId = null },
             )
         }
+
+        LiveTvSportsSheets(
+            hub = sportsHub,
+            events = sportsState.events,
+            nowMillis = epgNowMillis,
+            onChannelClick = playChannel,
+            onAddonEventClick = openSportsAddonEvent,
+        )
 
         val seriesSheetItem = seriesSheetItemId?.let { id ->
             onDemandState.series.catalog.items.firstOrNull { it.id == id }
@@ -1686,7 +1628,7 @@ private fun ChannelLogo(
 private enum class LiveTvSection(val label: StringResource) {
     Channels(Res.string.live_tv_section_channels),
     Guide(Res.string.live_tv_section_guide),
-    Sports(Res.string.live_tv_section_sports),
+    Sports(Res.string.live_tv_section_sports_hub),
     OnDemand(Res.string.live_tv_section_on_demand),
 }
 
