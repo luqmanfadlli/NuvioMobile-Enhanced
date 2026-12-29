@@ -70,6 +70,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -278,6 +279,17 @@ fun LiveTvScreen(
                 .groupingBy { categoryNameForChannel(it, uncategorizedLabel).lowercase() }
                 .eachCount(),
         )
+    }
+
+    var toggledChannelGroups by rememberSaveable(
+        stateSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() }),
+    ) { mutableStateOf(emptySet()) }
+    val channelGroups = remember(section, visibleChannels, filterMode, searchQuery, uncategorizedLabel) {
+        if (section != LiveTvSection.Channels || filterMode != LiveTvChannelFilterMode.All || searchQuery.isNotBlank()) {
+            emptyList()
+        } else {
+            groupLiveTvChannels(visibleChannels, uncategorizedLabel).takeIf { it.size > 1 }.orEmpty()
+        }
     }
 
     val matchingCategories = remember(categoryChips, searchQuery, channelChipCounts) {
@@ -576,7 +588,11 @@ fun LiveTvScreen(
                             favoritesLabel = favoritesLabel,
                             showRecents = hasRecents,
                             showFavorites = hasFavorites,
-                            categories = categoryChips,
+                            categories = when {
+                                section == LiveTvSection.Guide -> categoryChips
+                                filterMode == LiveTvChannelFilterMode.Category -> listOfNotNull(selectedCategoryName)
+                                else -> emptyList()
+                            },
                             counts = channelChipCounts,
                             onAllSelected = {
                                 filterMode = LiveTvChannelFilterMode.All
@@ -797,6 +813,22 @@ fun LiveTvScreen(
                                     message = stringResource(Res.string.live_tv_no_matching_channels_message),
                                 )
                             }
+                        }
+                    } else if (channelGroups.isNotEmpty()) {
+                        channelGroups.forEach { group ->
+                            val isExpanded = group.key in toggledChannelGroups
+                            item(key = "channel-group:${group.key}", contentType = "channel-group") {
+                                LiveTvGroupHeader(
+                                    title = group.name,
+                                    count = group.channels.size,
+                                    isExpanded = isExpanded,
+                                    onClick = {
+                                        toggledChannelGroups =
+                                            if (isExpanded) toggledChannelGroups - group.key else toggledChannelGroups + group.key
+                                    },
+                                )
+                            }
+                            if (isExpanded) showChannels(group.channels)
                         }
                     } else {
                         showChannels(visibleChannels)
@@ -1651,6 +1683,20 @@ private data class LiveTvCategoryFilterOption(
     val mode: LiveTvChannelFilterMode,
     val categoryName: String? = null,
 )
+
+private data class LiveTvChannelGroup(
+    val key: String,
+    val name: String,
+    val channels: List<LiveTvChannel>,
+)
+
+private fun groupLiveTvChannels(channels: List<LiveTvChannel>, uncategorizedLabel: String): List<LiveTvChannelGroup> {
+    val uncategorizedKey = uncategorizedLabel.lowercase()
+    return channels
+        .groupBy { categoryNameForChannel(it, uncategorizedLabel).lowercase() }
+        .map { (key, items) -> LiveTvChannelGroup(key, categoryNameForChannel(items.first(), uncategorizedLabel), items) }
+        .sortedWith(compareBy<LiveTvChannelGroup> { it.key == uncategorizedKey }.thenBy { it.key })
+}
 
 private fun buildLiveTvCategoryFilterOptions(
     channels: List<LiveTvChannel>,
