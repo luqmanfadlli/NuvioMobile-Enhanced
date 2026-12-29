@@ -83,6 +83,7 @@ data class LiveTvUiState(
     val lastWatchedChannelId: String? = null,
     val recentChannelIds: List<String> = emptyList(),
     val isChannelGridEnabled: Boolean = false,
+    val toggledChannelGroups: Set<String> = emptySet(),
     val isNavigationEnabled: Boolean = true,
     val isLoading: Boolean = false,
     val errorMessage: String? = null,

@@ -9,6 +9,7 @@ import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.core.ui.NuvioToastController
 import nuvio.composeapp.generated.resources.live_tv_refresh_channels_done
+import nuvio.composeapp.generated.resources.live_tv_recently_watched
 import nuvio.composeapp.generated.resources.live_tv_refresh_done
 import nuvio.composeapp.generated.resources.live_tv_refresh_failed
 import org.jetbrains.compose.resources.getString
@@ -26,6 +27,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -40,6 +42,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -72,7 +75,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -287,14 +289,24 @@ fun LiveTvScreen(
         )
     }
 
-    var toggledChannelGroups by rememberSaveable(
-        stateSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() }),
-    ) { mutableStateOf(emptySet()) }
-    val channelGroups = remember(section, visibleChannels, filterMode, searchQuery, uncategorizedLabel) {
-        if (section != LiveTvSection.Channels || filterMode != LiveTvChannelFilterMode.All || searchQuery.isNotBlank()) {
+    val showsAllChannels = section == LiveTvSection.Channels &&
+        filterMode == LiveTvChannelFilterMode.All && searchQuery.isBlank()
+    val recentChannels = remember(showsAllChannels, uiState.channels, uiState.recentChannelIds) {
+        if (!showsAllChannels || uiState.recentChannelIds.isEmpty()) {
             emptyList()
         } else {
-            groupLiveTvChannels(visibleChannels, uncategorizedLabel).takeIf { it.size > 1 }.orEmpty()
+            val wanted = uiState.recentChannelIds.toSet()
+            val byId = uiState.channels.filter { it.id in wanted }.associateBy { it.id }
+            uiState.recentChannelIds.mapNotNull(byId::get).take(LIVE_TV_RECENT_ROW_LIMIT)
+        }
+    }
+    val channelGroups = remember(showsAllChannels, visibleChannels, uiState.favoriteChannelIds, uncategorizedLabel, favoritesLabel) {
+        if (!showsAllChannels) {
+            emptyList()
+        } else {
+            groupLiveTvChannels(visibleChannels, uncategorizedLabel, uiState.favoriteChannelIds, favoritesLabel)
+                .takeIf { it.size > 1 }
+                .orEmpty()
         }
     }
 
@@ -604,8 +616,10 @@ fun LiveTvScreen(
                             selectedCategoryName = selectedCategoryName,
                             allLabel = allChannelsLabel.takeIf { section == LiveTvSection.Guide },
                             favoritesLabel = favoritesLabel,
-                            showRecents = hasRecents,
-                            showFavorites = hasFavorites,
+                            showRecents = hasRecents &&
+                                (section == LiveTvSection.Guide || filterMode == LiveTvChannelFilterMode.Recents),
+                            showFavorites = hasFavorites &&
+                                (section == LiveTvSection.Guide || filterMode == LiveTvChannelFilterMode.Favorites),
                             categories = when {
                                 section == LiveTvSection.Guide -> categoryChips
                                 filterMode == LiveTvChannelFilterMode.Category -> listOfNotNull(selectedCategoryName)
@@ -778,12 +792,12 @@ fun LiveTvScreen(
                 }
 
                 else -> {
-                    fun showChannels(channels: List<LiveTvChannel>, isInGroup: Boolean) {
+                    fun showChannels(channels: List<LiveTvChannel>, groupKey: String?) {
                         if (uiState.isChannelGridEnabled) {
                             liveTvChannelGrid(
                                 channels = channels,
                                 columns = gridColumns,
-                                isInGroup = isInGroup,
+                                groupKey = groupKey,
                                 favoriteChannelIds = uiState.favoriteChannelIds,
                                 onFavoriteClick = { channel -> LiveTvRepository.toggleFavoriteChannel(channel.id) },
                                 onPlayClick = playChannel,
@@ -793,7 +807,7 @@ fun LiveTvScreen(
                         } else {
                             liveTvChannelList(
                                 channels = channels,
-                                isInGroup = isInGroup,
+                                groupKey = groupKey,
                                 favoriteChannelIds = uiState.favoriteChannelIds,
                                 uncategorizedGroupName = uncategorizedLabel,
                                 onFavoriteClick = { channel -> LiveTvRepository.toggleFavoriteChannel(channel.id) },
@@ -816,6 +830,19 @@ fun LiveTvScreen(
                             },
                         )
                     }
+                    if (recentChannels.isNotEmpty()) {
+                        item(key = "recent-channels", contentType = "recent-channels") {
+                            LiveTvRecentRow(
+                                channels = recentChannels,
+                                favoriteChannelIds = uiState.favoriteChannelIds,
+                                epgPrograms = uiState.epgPrograms,
+                                nowMillis = epgNowMillis,
+                                onFavoriteClick = { channel -> LiveTvRepository.toggleFavoriteChannel(channel.id) },
+                                onPlayClick = playChannel,
+                                onClear = LiveTvRepository::clearRecentChannels,
+                            )
+                        }
+                    }
                     if (visibleChannels.isEmpty()) {
                         if (matchingCategories.isEmpty()) {
                             item {
@@ -827,23 +854,20 @@ fun LiveTvScreen(
                         }
                     } else if (channelGroups.isNotEmpty()) {
                         channelGroups.forEach { group ->
-                            val isExpanded = group.key in toggledChannelGroups
+                            val isExpanded = group.expandedByDefault != (group.key in uiState.toggledChannelGroups)
                             item(key = "channel-group:${group.key}", contentType = "channel-group") {
                                 LiveTvGroupHeader(
                                     title = group.name,
                                     count = group.channels.size,
                                     isExpanded = isExpanded,
                                     modifier = Modifier.liveTvCardSegment(isLast = !isExpanded),
-                                    onClick = {
-                                        toggledChannelGroups =
-                                            if (isExpanded) toggledChannelGroups - group.key else toggledChannelGroups + group.key
-                                    },
+                                    onClick = { LiveTvRepository.toggleChannelGroup(group.key) },
                                 )
                             }
-                            if (isExpanded) showChannels(group.channels, isInGroup = true)
+                            if (isExpanded) showChannels(group.channels, groupKey = group.key)
                         }
                     } else {
-                        showChannels(visibleChannels, isInGroup = false)
+                        showChannels(visibleChannels, groupKey = null)
                     }
                 }
             }
@@ -919,11 +943,13 @@ private fun Modifier.liveTvBlockPointerPassThrough(): Modifier =
 internal val LiveTvScreenHorizontalPadding = 16.dp
 private val LiveTvGridMinCellWidth = 108.dp
 private val LiveTvGridGap = 10.dp
+private const val LIVE_TV_RECENT_ROW_LIMIT = 12
+private const val LIVE_TV_FAVORITES_GROUP = "#favorites"
 
 private fun LazyListScope.liveTvChannelGrid(
     channels: List<LiveTvChannel>,
     columns: Int,
-    isInGroup: Boolean,
+    groupKey: String?,
     favoriteChannelIds: Set<String>,
     onFavoriteClick: (LiveTvChannel) -> Unit,
     onPlayClick: (LiveTvChannel) -> Unit,
@@ -933,17 +959,17 @@ private fun LazyListScope.liveTvChannelGrid(
     val rows = channels.chunked(columns)
     items(
         count = rows.size,
-        key = { index -> "channel-grid:$columns:${rows[index].first().id}" },
+        key = { index -> "channel-grid:$columns:${groupKey.orEmpty()}:${rows[index].first().id}" },
     ) { index ->
         val row = rows[index]
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .liveTvCardSegment(isFirst = !isInGroup && index == 0, isLast = index == rows.lastIndex)
+                .liveTvCardSegment(isFirst = groupKey == null && index == 0, isLast = index == rows.lastIndex)
                 .padding(
                     start = 10.dp,
                     end = 10.dp,
-                    top = if (!isInGroup && index == 0) 12.dp else 4.dp,
+                    top = if (groupKey == null && index == 0) 12.dp else 4.dp,
                     bottom = if (index == rows.lastIndex) 12.dp else 4.dp,
                 ),
             horizontalArrangement = Arrangement.spacedBy(LiveTvGridGap),
@@ -1029,6 +1055,61 @@ private fun LiveTvChannelGridCell(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun LiveTvRecentRow(
+    channels: List<LiveTvChannel>,
+    favoriteChannelIds: Set<String>,
+    epgPrograms: Map<String, List<LiveTvEpgProgram>>,
+    nowMillis: Long,
+    onFavoriteClick: (LiveTvChannel) -> Unit,
+    onPlayClick: (LiveTvChannel) -> Unit,
+    onClear: () -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    Column(modifier = Modifier.fillMaxWidth().liveTvCardSegment().padding(bottom = 10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(Res.string.live_tv_recently_watched),
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+                color = tokens.colors.textPrimary,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(Res.string.live_tv_action_clear_recents),
+                modifier = Modifier
+                    .clip(tokens.shapes.compactCard)
+                    .clickable(onClick = onClear)
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = tokens.colors.accent,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(LiveTvGridGap),
+        ) {
+            items(items = channels, key = { it.id }) { channel ->
+                LiveTvChannelGridCell(
+                    channel = channel,
+                    isFavorite = channel.id in favoriteChannelIds,
+                    currentProgramTitle = epgPrograms[channel.id]?.firstOrNull { it.isAiringAt(nowMillis) }?.title,
+                    onFavoriteClick = { onFavoriteClick(channel) },
+                    onPlayClick = { onPlayClick(channel) },
+                    modifier = Modifier.width(112.dp),
+                )
+            }
         }
     }
 }
@@ -1534,7 +1615,7 @@ private fun LiveTvCategoryResultCard(
 
 private fun LazyListScope.liveTvChannelList(
     channels: List<LiveTvChannel>,
-    isInGroup: Boolean,
+    groupKey: String?,
     favoriteChannelIds: Set<String>,
     uncategorizedGroupName: String,
     onFavoriteClick: (LiveTvChannel) -> Unit,
@@ -1545,12 +1626,12 @@ private fun LazyListScope.liveTvChannelList(
 ) {
     itemsIndexed(
         items = channels,
-        key = { _, channel -> "channel:${channel.id}" },
+        key = { _, channel -> "channel:${groupKey.orEmpty()}:${channel.id}" },
     ) { index, channel ->
         LiveTvChannelCard(
             channel = channel,
-            categoryName = categoryNameForChannel(channel, uncategorizedGroupName).takeUnless { isInGroup },
-            isFirst = !isInGroup && index == 0,
+            categoryName = categoryNameForChannel(channel, uncategorizedGroupName).takeIf { groupKey == null || groupKey == LIVE_TV_FAVORITES_GROUP },
+            isFirst = groupKey == null && index == 0,
             isLast = index == channels.lastIndex,
             isFavorite = channel.id in favoriteChannelIds,
             onFavoriteClick = { onFavoriteClick(channel) },
@@ -1739,14 +1820,30 @@ private data class LiveTvChannelGroup(
     val key: String,
     val name: String,
     val channels: List<LiveTvChannel>,
+    val expandedByDefault: Boolean = false,
 )
 
-private fun groupLiveTvChannels(channels: List<LiveTvChannel>, uncategorizedLabel: String): List<LiveTvChannelGroup> {
+private fun groupLiveTvChannels(
+    channels: List<LiveTvChannel>,
+    uncategorizedLabel: String,
+    favoriteChannelIds: Set<String>,
+    favoritesLabel: String,
+): List<LiveTvChannelGroup> {
     val uncategorizedKey = uncategorizedLabel.lowercase()
-    return channels
-        .groupBy { categoryNameForChannel(it, uncategorizedLabel).lowercase() }
-        .map { (key, items) -> LiveTvChannelGroup(key, categoryNameForChannel(items.first(), uncategorizedLabel), items) }
+    val byCategory = channels.groupBy { categoryNameForChannel(it, uncategorizedLabel).lowercase() }
+    val categories = byCategory
+        .map { (key, items) ->
+            LiveTvChannelGroup(
+                key = key,
+                name = categoryNameForChannel(items.first(), uncategorizedLabel),
+                channels = items,
+                expandedByDefault = byCategory.size == 1,
+            )
+        }
         .sortedWith(compareBy<LiveTvChannelGroup> { it.key == uncategorizedKey }.thenBy { it.key })
+    val favorites = channels.filter { it.id in favoriteChannelIds }
+    if (favorites.isEmpty()) return categories
+    return listOf(LiveTvChannelGroup(LIVE_TV_FAVORITES_GROUP, favoritesLabel, favorites, expandedByDefault = true)) + categories
 }
 
 private fun buildLiveTvCategoryFilterOptions(
