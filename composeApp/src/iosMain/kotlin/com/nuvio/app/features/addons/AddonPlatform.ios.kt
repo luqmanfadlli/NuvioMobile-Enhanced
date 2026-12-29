@@ -95,7 +95,7 @@ private val addonHttpClient = HttpClient(Darwin) {
     defaultRequest {
         // Ktor otherwise sends its own `ktor-client` User-Agent; add-ons use
         // the Nuvio identity to decide which stream variants a client can play.
-        header(HttpHeaders.UserAgent, appUserAgent)
+        if (headers[HttpHeaders.UserAgent] == null) header(HttpHeaders.UserAgent, appUserAgent)
     }
 }
 
