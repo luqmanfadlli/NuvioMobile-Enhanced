@@ -53,6 +53,7 @@ object LiveTvRepository {
             lastWatchedChannelId = LiveTvStorage.loadLastWatchedChannelId(),
             recentChannelIds = loadRecentChannelIds(),
             isChannelGridEnabled = LiveTvStorage.loadChannelViewMode() == "grid",
+            toggledChannelGroups = LiveTvStorage.loadToggledChannelGroupsBlob().orEmpty().lineSequence().filter(String::isNotBlank).toSet(),
             isNavigationEnabled = LiveTvStorage.loadNavigationEnabled() ?: true,
             epgSources = decodeEpgSources(LiveTvStorage.loadEpgSourcesBlob().orEmpty()),
             isEpgAutoDetectEnabled = LiveTvStorage.loadEpgAutoDetectEnabled() ?: true,
@@ -615,6 +616,13 @@ object LiveTvRepository {
         ensureLoaded()
         LiveTvStorage.saveChannelViewMode(if (enabled) "grid" else "list")
         _uiState.value = _uiState.value.copy(isChannelGridEnabled = enabled)
+    }
+
+    fun toggleChannelGroup(key: String) {
+        ensureLoaded()
+        val toggled = _uiState.value.toggledChannelGroups.let { if (key in it) it - key else it + key }
+        LiveTvStorage.saveToggledChannelGroupsBlob(toggled.joinToString("\n"))
+        _uiState.value = _uiState.value.copy(toggledChannelGroups = toggled)
     }
 
     fun clearRecentChannels() {

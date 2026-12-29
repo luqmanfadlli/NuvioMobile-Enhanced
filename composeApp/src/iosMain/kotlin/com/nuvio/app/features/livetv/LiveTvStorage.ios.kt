@@ -17,6 +17,7 @@ actual object LiveTvStorage {
     private const val epgSourcesBlobKey = "epg_sources_blob"
     private const val epgAutoDetectEnabledKey = "epg_auto_detect_enabled"
     private const val sportsHubBlobKey = "sports_hub_blob"
+    private const val toggledChannelGroupsBlobKey = "toggled_channel_groups_blob"
     private const val nativeNavigationVisibleKey = "NuvioLiveTvNavigationVisible"
     private const val nativeSportsHubOnlyKey = "NuvioLiveTvNavigationSportsHubOnly"
     private const val nativeNavigationDidChangeNotification = "NuvioLiveTvNavigationVisibilityDidChange"
@@ -61,6 +62,13 @@ actual object LiveTvStorage {
 
     actual fun saveSportsHubBlob(blob: String) {
         NSUserDefaults.standardUserDefaults.setObject(blob, forKey = ProfileScopedKey.of(sportsHubBlobKey))
+    }
+
+    actual fun loadToggledChannelGroupsBlob(): String? =
+        NSUserDefaults.standardUserDefaults.stringForKey(ProfileScopedKey.of(toggledChannelGroupsBlobKey))
+
+    actual fun saveToggledChannelGroupsBlob(blob: String) {
+        NSUserDefaults.standardUserDefaults.setObject(blob, forKey = ProfileScopedKey.of(toggledChannelGroupsBlobKey))
     }
 
     actual fun loadChannelViewMode(): String? =
