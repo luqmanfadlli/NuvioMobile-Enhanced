@@ -531,10 +531,16 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
     case liveTv = "LiveTv"
     case settings = "Settings"
 
+    static let sportsHubOnlyKey = "NuvioLiveTvNavigationSportsHubOnly"
+
+    static var isSportsHubOnly: Bool {
+        UserDefaults.standard.bool(forKey: sportsHubOnlyKey)
+    }
+
     var fallbackTitle: String {
         switch self {
         case .liveTv:
-            return "Live TV"
+            return Self.isSportsHubOnly ? "SportsHub" : "Live TV"
         default:
             return String(localized: String.LocalizationValue(rawValue))
         }
@@ -556,7 +562,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case .home: return "NuvioTabHome"
         case .search: return "NuvioTabSearch"
         case .library: return "NuvioTabLibrary"
-        case .liveTv: return "NuvioTabLiveTv"
+        case .liveTv: return Self.isSportsHubOnly ? "NuvioTabSportsHub" : "NuvioTabLiveTv"
         case .settings: return "NuvioTabProfile"
         }
     }
@@ -566,7 +572,7 @@ enum NuvioAppTab: String, CaseIterable, Hashable {
         case .home: return "house.fill"
         case .search: return "magnifyingglass"
         case .library: return "rectangle.stack.fill"
-        case .liveTv: return "tv.fill"
+        case .liveTv: return Self.isSportsHubOnly ? "sportscourt.fill" : "tv.fill"
         case .settings: return "person.crop.circle.fill"
         }
     }
@@ -1061,6 +1067,7 @@ final class AppNavigationCoordinator: ObservableObject {
     @Published private(set) var tabBarBehavior: NuvioTabBarBehavior = NuvioTabBarBehavior.current()
     @Published private(set) var isSelectedTabAtRoot = true
     @Published private(set) var isLiveTvTabVisible = false
+    @Published private(set) var isSportsHubOnly = NuvioAppTab.isSportsHubOnly
     @Published private var localizedTabTitles: [NuvioAppTab: String] = [:]
     @Published private(set) var localizedSwitchProfileTitle = ""
     @Published private(set) var localizedAddProfileTitle = ""
@@ -1177,6 +1184,9 @@ final class AppNavigationCoordinator: ObservableObject {
     }
 
     func reloadLiveTvTabVisibility() {
+        if isSportsHubOnly != NuvioAppTab.isSportsHubOnly {
+            isSportsHubOnly = NuvioAppTab.isSportsHubOnly
+        }
         let visible = UserDefaults.standard.bool(forKey: Self.liveTvTabVisibleKey)
         guard isLiveTvTabVisible != visible else { return }
         if !visible && selectedTab == .liveTv {
@@ -1207,7 +1217,8 @@ final class AppNavigationCoordinator: ObservableObject {
     }
 
     func title(for tab: NuvioAppTab) -> String {
-        localizedTabTitles[tab] ?? tab.fallbackTitle
+        guard tab != .liveTv else { return tab.fallbackTitle }
+        return localizedTabTitles[tab] ?? tab.fallbackTitle
     }
 
     func updateTabTitles(
@@ -1222,7 +1233,6 @@ final class AppNavigationCoordinator: ObservableObject {
             .home: home,
             .search: search,
             .library: library,
-            .liveTv: NuvioAppTab.liveTv.fallbackTitle,
             .settings: profile,
         ]
         localizedSwitchProfileTitle = switchProfile
@@ -2123,7 +2133,7 @@ struct NativeNavContentView: View {
                             )
                             .id(
                                 "\(tab.rawValue)-\(iconStore.revision)-" +
-                                    "\(appCoordinator.selectedTab == tab)"
+                                    "\(appCoordinator.selectedTab == tab)-\(appCoordinator.isSportsHubOnly)"
                             )
                         }
                     }
@@ -2161,7 +2171,7 @@ struct NativeNavContentView: View {
                             )
                             .id(
                                 "\(tab.rawValue)-\(iconStore.revision)-" +
-                                    "\(appCoordinator.selectedTab == tab)"
+                                    "\(appCoordinator.selectedTab == tab)-\(appCoordinator.isSportsHubOnly)"
                             )
                         }
                     }

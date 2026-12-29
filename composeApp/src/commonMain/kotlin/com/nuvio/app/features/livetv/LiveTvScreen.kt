@@ -113,14 +113,14 @@ import nuvio.composeapp.generated.resources.live_tv_last_watched_title
 import nuvio.composeapp.generated.resources.live_tv_load_failed
 import nuvio.composeapp.generated.resources.live_tv_no_matching_channels_message
 import nuvio.composeapp.generated.resources.live_tv_no_matching_channels_title
-import nuvio.composeapp.generated.resources.live_tv_no_playlist_message
-import nuvio.composeapp.generated.resources.live_tv_no_playlist_title
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_add_playlist
 import nuvio.composeapp.generated.resources.live_tv_search_placeholder
 import nuvio.composeapp.generated.resources.live_tv_title
 import nuvio.composeapp.generated.resources.live_tv_action_clear_recents
 import nuvio.composeapp.generated.resources.live_tv_action_search
 import nuvio.composeapp.generated.resources.live_tv_action_grid_view
 import nuvio.composeapp.generated.resources.live_tv_action_list_view
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.ViewList
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Folder
@@ -164,6 +164,7 @@ fun LiveTvScreen(
     onSportsEventClick: (MetaPreview) -> Unit = {},
     onSportsStreamsClick: (LiveTvSportsAddonEvent) -> Unit = {},
     onSportsStreamPlay: (LiveTvSportsStreamPlayback) -> Unit = {},
+    onAddPlaylistClick: () -> Unit = {},
 ) {
     val uiState by remember {
         LiveTvRepository.ensureChannelsLoaded()
@@ -172,7 +173,8 @@ fun LiveTvScreen(
     val listState = rememberLazyListState()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var isSearchVisible by rememberSaveable { mutableStateOf(false) }
-    var section by rememberSaveable { mutableStateOf(LiveTvSection.Channels) }
+    var selectedSection by rememberSaveable { mutableStateOf(LiveTvSection.Channels) }
+    val section = if (uiState.isSportsHubOnly) LiveTvSection.Sports else selectedSection
     var filterMode by rememberSaveable { mutableStateOf(LiveTvChannelFilterMode.All) }
     var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
     var guideChannelId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -496,7 +498,9 @@ fun LiveTvScreen(
                         .padding(top = listTopPadding),
                 ) {
                     NuvioScreenHeader(
-                        title = stringResource(Res.string.live_tv_title),
+                        title = stringResource(
+                            if (uiState.isSportsHubOnly) Res.string.live_tv_section_sports_hub else Res.string.live_tv_title,
+                        ),
                         includeStatusBarPadding = false,
                         actions = {
                             if (searchAvailable) {
@@ -528,7 +532,7 @@ fun LiveTvScreen(
                                     },
                                 )
                             }
-                            if (uiState.hasPlaylist && section == LiveTvSection.Sports) {
+                            if (section == LiveTvSection.Sports) {
                                 NuvioIconActionButton(
                                     icon = if (sportsHub.follows.hideScores) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                                     contentDescription = stringResource(
@@ -546,25 +550,30 @@ fun LiveTvScreen(
                                     onClick = { sportsHub.isPickingTeams = true },
                                 )
                             }
-                            if (uiState.hasPlaylist) {
-                                NuvioIconActionButton(
-                                    icon = Icons.Rounded.Refresh,
-                                    contentDescription = stringResource(Res.string.action_retry),
-                                    modifier = Modifier.graphicsLayer { rotationZ = refreshRotation() },
-                                    onClick = {
-                                        if (isSectionRefreshing) return@NuvioIconActionButton
-                                        pendingRefreshSection = section
-                                        sawRefreshLoading = false
-                                        when (section) {
-                                            LiveTvSection.Channels -> LiveTvRepository.refresh()
-                                            LiveTvSection.Guide -> LiveTvRepository.reloadEpg()
-                                            LiveTvSection.Sports -> {
-                                                LiveTvSportsRepository.refresh()
-                                                LiveTvSportsAddonRepository.refresh()
-                                            }
-                                            LiveTvSection.OnDemand -> LiveTvOnDemandRepository.refresh(vodKind)
+                            NuvioIconActionButton(
+                                icon = Icons.Rounded.Refresh,
+                                contentDescription = stringResource(Res.string.action_retry),
+                                modifier = Modifier.graphicsLayer { rotationZ = refreshRotation() },
+                                onClick = {
+                                    if (isSectionRefreshing) return@NuvioIconActionButton
+                                    pendingRefreshSection = section
+                                    sawRefreshLoading = false
+                                    when (section) {
+                                        LiveTvSection.Channels -> LiveTvRepository.refresh()
+                                        LiveTvSection.Guide -> LiveTvRepository.reloadEpg()
+                                        LiveTvSection.Sports -> {
+                                            LiveTvSportsRepository.refresh()
+                                            LiveTvSportsAddonRepository.refresh()
                                         }
-                                    },
+                                        LiveTvSection.OnDemand -> LiveTvOnDemandRepository.refresh(vodKind)
+                                    }
+                                },
+                            )
+                            if (uiState.isSportsHubOnly) {
+                                NuvioIconActionButton(
+                                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                                    contentDescription = stringResource(Res.string.live_tv_sports_hub_add_playlist),
+                                    onClick = onAddPlaylistClick,
                                 )
                             }
                         },
@@ -576,7 +585,7 @@ fun LiveTvScreen(
                                 if (selected != section) {
                                     searchQuery = ""
                                     isSearchVisible = false
-                                    section = selected
+                                    selectedSection = selected
                                 }
                             },
                         )
@@ -685,7 +694,7 @@ fun LiveTvScreen(
                         )
                     }
                 }
-            } else if (uiState.hasPlaylist && section == LiveTvSection.Sports) {
+            } else if (section == LiveTvSection.Sports) {
                 liveTvSportsHubContent(hub = sportsHub, state = sportsState, nowMillis = epgNowMillis)
             } else if (uiState.hasPlaylist && section == LiveTvSection.OnDemand) {
                 when {
@@ -740,15 +749,6 @@ fun LiveTvScreen(
                                 strokeWidth = 2.dp,
                             )
                         }
-                    }
-                }
-
-                !uiState.hasPlaylist -> {
-                    item {
-                        HomeEmptyStateCard(
-                            title = stringResource(Res.string.live_tv_no_playlist_title),
-                            message = stringResource(Res.string.live_tv_no_playlist_message),
-                        )
                     }
                 }
 

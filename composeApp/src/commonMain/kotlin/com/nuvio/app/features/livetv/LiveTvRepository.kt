@@ -634,7 +634,11 @@ object LiveTvRepository {
             .toList()
 
     private fun publishNavigationVisibility() {
-        LiveTvStorage.publishNavigationVisibility(_uiState.value.showInNavigation)
+        val state = _uiState.value
+        LiveTvStorage.publishNavigationVisibility(
+            visible = state.showInNavigation,
+            sportsHubOnly = state.isSportsHubOnly,
+        )
     }
 
     private fun loadSavedPlaylists(): List<LiveTvPlaylist> {
