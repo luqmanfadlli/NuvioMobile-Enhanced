@@ -24,6 +24,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -53,6 +54,7 @@ data class LiveTvSportsAddonCatalog(
         get() = "$manifestUrl|$type|$catalogId"
 }
 
+@Serializable
 data class LiveTvSportsAddonEvent(
     val addonName: String,
     val type: String,
@@ -127,6 +129,8 @@ internal fun sportsAddonSource(
 
 object LiveTvSportsAddonRepository {
     private const val SettingsPath = "live_tv/sports_addon_sources.json"
+    private const val EventsPath = "live_tv/sports_addon_events.json"
+    private const val KeptEventsMs = 3L * 60L * 60L * 1000L
     private const val RefreshIntervalMs = 10L * 60L * 1000L
     private const val EmptyCatalogIntervalMs = 60L * 60L * 1000L
     private const val CatalogTimeoutMs = 20_000L
@@ -137,6 +141,7 @@ object LiveTvSportsAddonRepository {
     private const val MaxCachedReplays = 50
     private val json = Json { ignoreUnknownKeys = true }
     private val overridesSerializer = MapSerializer(String.serializer(), Boolean.serializer())
+    private val catalogsSerializer = MapSerializer(String.serializer(), LoadedCatalog.serializer())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val fetchPermits = Semaphore(4)
     private val _uiState = MutableStateFlow(LiveTvSportsAddonUiState())
@@ -145,8 +150,11 @@ object LiveTvSportsAddonRepository {
     private var overrides: Map<String, Boolean>? = null
     private val replays = mutableMapOf<String, LiveTvSportsReplays>()
     private var refreshJob: Job? = null
+    private var restoreJob: Job? = null
+    private var isRestored = false
     private var refreshingKeys: Set<String> = emptySet()
 
+    @Serializable
     private class LoadedCatalog(val events: List<LiveTvSportsAddonEvent>, val staleAtMs: Long)
 
     private fun overrides(): Map<String, Boolean> = overrides ?: runCatching {
@@ -173,12 +181,35 @@ object LiveTvSportsAddonRepository {
 
     fun refreshIfStale() = refresh(force = false)
 
+    private fun restoreThenRefresh(force: Boolean) {
+        if (restoreJob?.isActive == true) return
+        restoreJob = scope.launch {
+            val now = Clock.System.now().toEpochMilliseconds()
+            val saved = runCatching {
+                AppFileCache.read(EventsPath)?.takeIf { it.isNotBlank() }?.let { json.decodeFromString(catalogsSerializer, it) }
+            }.getOrNull().orEmpty().filterValues { it.staleAtMs in now - KeptEventsMs..now + EmptyCatalogIntervalMs }
+            loadedCatalogs.update { saved + it }
+            withContext(Dispatchers.Main) {
+                isRestored = true
+                refresh(force)
+            }
+        }
+    }
+
+    private fun saveEvents() {
+        val oldest = Clock.System.now().toEpochMilliseconds() - KeptEventsMs
+        val kept = loadedCatalogs.value.filterValues { it.staleAtMs >= oldest }
+        runCatching { AppFileCache.write(EventsPath, json.encodeToString(catalogsSerializer, kept)) }
+    }
+
     fun refresh(force: Boolean = true) {
+        if (!isRestored) {
+            restoreThenRefresh(force)
+            return
+        }
         if (force) replays.clear()
         syncSources()
         val sources = _uiState.value.sources
-        val knownKeys = sources.flatMap { it.catalogs }.mapTo(mutableSetOf()) { it.key }
-        loadedCatalogs.update { loaded -> loaded.filterKeys { it in knownKeys } }
         val selected = sources.filter { it.enabled }.flatMap { it.catalogs }.filterNot { it.isReplay }
         val keys = selected.mapTo(mutableSetOf()) { it.key }
         if (refreshJob?.isActive == true && keys == refreshingKeys) return
@@ -197,6 +228,7 @@ object LiveTvSportsAddonRepository {
                 publishEvents()
             }
             _uiState.update { it.copy(isLoading = false) }
+            saveEvents()
         }
     }
 
