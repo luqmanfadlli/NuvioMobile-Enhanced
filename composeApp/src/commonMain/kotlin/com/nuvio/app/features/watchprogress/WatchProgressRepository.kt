@@ -1949,15 +1949,19 @@ internal fun projectWatchProgressUiState(
         providerSnapshot?.hasLoadedRemoteProgress ?: hasLoadedNuvioRemoteProgress,
 )
 
+private val liveTvContentTypes = setOf("live", "sport", "sports", "event", "events")
+
+internal fun String.isLiveTvContentType(): Boolean = trim().lowercase() in liveTvContentTypes
+
 private fun WatchProgressPlaybackSession.isLiveTvSession(): Boolean =
-    contentType.equals("live", ignoreCase = true) ||
-        parentMetaType.equals("live", ignoreCase = true) ||
+    contentType.isLiveTvContentType() ||
+        parentMetaType.isLiveTvContentType() ||
         providerName.equals("Live TV", ignoreCase = true) ||
         providerAddonId?.equals("live-tv", ignoreCase = true) == true
 
 private fun WatchProgressEntry.isLiveTvEntry(): Boolean =
-    contentType.equals("live", ignoreCase = true) ||
-        parentMetaType.equals("live", ignoreCase = true) ||
+    contentType.isLiveTvContentType() ||
+        parentMetaType.isLiveTvContentType() ||
         providerName?.equals("Live TV", ignoreCase = true) == true ||
         providerAddonId?.equals("live-tv", ignoreCase = true) == true
 
