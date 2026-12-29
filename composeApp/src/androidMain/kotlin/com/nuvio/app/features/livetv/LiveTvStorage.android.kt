@@ -17,6 +17,7 @@ actual object LiveTvStorage {
     private const val xtreamSettingsKey = "xtream_settings"
     private const val epgSourcesBlobKey = "epg_sources_blob"
     private const val epgAutoDetectEnabledKey = "epg_auto_detect_enabled"
+    private const val sportsHubBlobKey = "sports_hub_blob"
 
     private var preferences: SharedPreferences? = null
 
@@ -71,6 +72,16 @@ actual object LiveTvStorage {
         preferences
             ?.edit()
             ?.putString(ProfileScopedKey.of(recentChannelIdsBlobKey), blob)
+            ?.apply()
+    }
+
+    actual fun loadSportsHubBlob(): String? =
+        preferences?.getString(ProfileScopedKey.of(sportsHubBlobKey), null)
+
+    actual fun saveSportsHubBlob(blob: String) {
+        preferences
+            ?.edit()
+            ?.putString(ProfileScopedKey.of(sportsHubBlobKey), blob)
             ?.apply()
     }
 

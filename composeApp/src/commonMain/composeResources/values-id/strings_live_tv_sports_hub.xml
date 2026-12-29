@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_section_sports_hub">SportsHub</string>
+    <string name="live_tv_sports_hub_my_teams">Tim saya</string>
+    <string name="live_tv_sports_hub_today">Hari ini</string>
+    <string name="live_tv_sports_hub_tomorrow">Besok</string>
+    <string name="live_tv_sports_hub_yesterday">Kemarin</string>
+    <string name="live_tv_sports_hub_pick_teams">Pilih tim</string>
+    <string name="live_tv_sports_hub_following">Diikuti</string>
+    <string name="live_tv_sports_hub_follow">Ikuti</string>
+    <string name="live_tv_sports_hub_unfollow">Berhenti mengikuti</string>
+    <string name="live_tv_sports_hub_show_scores">Tampilkan skor</string>
+    <string name="live_tv_sports_hub_hide_scores">Sembunyikan skor</string>
+    <string name="live_tv_sports_hub_no_teams_title">Belum ada tim</string>
+    <string name="live_tv_sports_hub_no_teams_message">Ikuti tim favorit Anda untuk melihat jadwal dan hasilnya di sini.</string>
+    <string name="live_tv_sports_hub_empty_message">Tidak ada pertandingan di sini. Coba hari atau olahraga lain.</string>
+    <string name="live_tv_sports_hub_where_to_watch">Tempat menonton</string>
+    <string name="live_tv_sports_hub_replays">Tayangan ulang</string>
+    <string name="live_tv_sports_hub_highlights">Cuplikan</string>
+    <string name="live_tv_sports_hub_no_replays">Belum ada tayangan ulang pertandingan ini di addon Anda.</string>
+    <string name="live_tv_sports_hub_no_replay_addons">Tidak ada addon olahraga Anda yang menyediakan tayangan ulang.</string>
+    <string name="live_tv_sports_hub_reason_guide">Panduan TV: %1$s</string>
+    <string name="live_tv_sports_hub_reason_name">Nama channel</string>
+    <string name="live_tv_sports_hub_reason_broadcaster">Penyiar terdaftar</string>
+    <string name="live_tv_sports_hub_search_teams">Cari tim</string>
+    <string name="live_tv_sports_hub_teams_failed">Gagal memuat tim. Coba lagi nanti.</string>
+    <string name="live_tv_sports_hub_teams_empty">Tim tidak ditemukan.</string>
+    <plurals name="live_tv_sports_hub_channel_count">
+        <item quantity="other">%1$d channel</item>
+    </plurals>
+</resources>

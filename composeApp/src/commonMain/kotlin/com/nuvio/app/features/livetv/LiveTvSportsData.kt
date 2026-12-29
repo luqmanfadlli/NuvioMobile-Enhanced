@@ -175,6 +175,8 @@ data class LiveTvSportsCompetitor(
     val score: String?,
     val isHome: Boolean,
     val isWinner: Boolean,
+    val teamId: String? = null,
+    val aliases: List<String> = emptyList(),
 )
 
 data class LiveTvSportsEvent(
@@ -187,14 +189,17 @@ data class LiveTvSportsEvent(
     val competitors: List<LiveTvSportsCompetitor>,
     val broadcasts: List<String>,
     val competition: String? = null,
-)
+) {
+    val key: String
+        get() = "${league.id}:$id"
+}
 
 data class LiveTvSportsUiState(
     val isLoading: Boolean = false,
     val hasLoaded: Boolean = false,
     val errorMessage: String? = null,
+    val isLoadingDay: Boolean = false,
     val events: List<LiveTvSportsEvent> = emptyList(),
-    val updatedAtMillis: Long = 0L,
 )
 
 private const val MINUTE_MILLIS = 60_000L
@@ -209,6 +214,90 @@ internal fun liveTvSportsMaxAgeMillis(
         if (league.feed == LiveTvSportsFeed.Tennis || league.category == LiveTvSportsCategory.Golf) 5 * MINUTE_MILLIS else MINUTE_MILLIS
     events.isNotEmpty() -> 5 * MINUTE_MILLIS
     else -> 60 * MINUTE_MILLIS
+}
+
+internal fun parseEspnCalendar(root: JsonObject): Set<String>? {
+    val league = root.arr("leagues").objects().firstOrNull() ?: return null
+    if (league.str("calendarType") != "day" || league.str("calendarIsWhitelist") != "true") return null
+    return league.arr("calendar")
+        .mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.take(10)?.replace("-", "")?.takeIf { day -> day.length == 8 } }
+        .toSet()
+        .takeIf { it.isNotEmpty() }
+}
+
+internal fun calendarHasNoGames(calendar: Set<String>?, days: List<String>): Boolean {
+    if (calendar.isNullOrEmpty() || days.isEmpty()) return false
+    return days.none { it in calendar } && days.first() >= calendar.min() && days.last() <= calendar.max()
+}
+
+internal fun parseEspnSchedule(root: JsonObject, league: LiveTvSportsLeague): List<LiveTvSportsEvent> =
+    root.arr("events").objects().mapNotNull { event ->
+        runCatching {
+            val game = event.arr("competitions").objects().firstOrNull()
+            val source = event.obj("league") ?: game?.obj("league")
+            parseEspnEvent(event, scheduleLeague(source, league), null)
+        }.getOrNull()
+    }
+
+private fun scheduleLeague(source: JsonObject?, league: LiveTvSportsLeague): LiveTvSportsLeague {
+    val slug = source?.str("slug") ?: return league
+    val sport = league.path.substringBefore('/')
+    val path = "$sport/$slug"
+    return liveTvSportsLeagues.firstOrNull { it.path == path }
+        ?: LiveTvSportsLeague(slug, source.str("name") ?: source.str("shortName") ?: league.label, path, league.category, league.feed)
+}
+
+data class LiveTvSportsTeam(
+    val id: String,
+    val leagueId: String,
+    val name: String,
+    val logoUrl: String?,
+) {
+    val key: String
+        get() = liveTvSportsTeamKey(leagueId, id)
+}
+
+private val leaguesById = liveTvSportsLeagues.associateBy { it.id }
+
+internal fun liveTvSportsLeague(id: String): LiveTvSportsLeague? = leaguesById[id]
+
+internal val LiveTvSportsLeague.hasTeams: Boolean
+    get() = path.contains('/') && feed == LiveTvSportsFeed.Matches &&
+        category != LiveTvSportsCategory.Fighting && category != LiveTvSportsCategory.Golf
+
+internal fun liveTvSportsTeamKey(leagueId: String, teamId: String): String {
+    val league = leaguesById[leagueId]
+    val shared = league?.category == LiveTvSportsCategory.Soccer || league?.path?.startsWith("rugby/") == true
+    return "${if (shared) league.path.substringBefore('/') else leagueId}:$teamId"
+}
+
+internal fun LiveTvSportsEvent.teamKey(competitor: LiveTvSportsCompetitor): String? {
+    val teamId = competitor.teamId ?: return null
+    val sport = league.path.substringBefore('/')
+    return if (sport == "soccer" || sport == "rugby") "$sport:$teamId" else liveTvSportsTeamKey(league.id, teamId)
+}
+
+internal fun parseEspnTeams(root: JsonObject, league: LiveTvSportsLeague): List<LiveTvSportsTeam> =
+    root.arr("sports").objects()
+        .flatMap { it.arr("leagues").objects() }
+        .flatMap { it.arr("teams").objects() }
+        .mapNotNull { entry ->
+            val team = entry.obj("team") ?: return@mapNotNull null
+            val id = team.str("id") ?: return@mapNotNull null
+            val name = team.str("displayName") ?: team.str("name") ?: return@mapNotNull null
+            LiveTvSportsTeam(id, league.id, name, compactEspnLogo(team.str("logo") ?: team.defaultLogo()))
+        }
+        .distinctBy { it.id }
+        .sortedBy { it.name.lowercase() }
+
+private fun JsonObject.defaultLogo(): String? = arr("logos").objects().firstNotNullOfOrNull { it.str("href") }
+
+private const val ESPN_IMAGE_HOST = "https://a.espncdn.com/"
+
+internal fun compactEspnLogo(url: String?): String? {
+    if (url == null || !url.startsWith(ESPN_IMAGE_HOST + "i/")) return url
+    val path = url.removePrefix(ESPN_IMAGE_HOST).substringBefore('?')
+    return "${ESPN_IMAGE_HOST}combiner/i?img=/$path&w=96&h=96"
 }
 
 internal fun parseEspnScoreboard(root: JsonObject, league: LiveTvSportsLeague): List<LiveTvSportsEvent> {
@@ -323,17 +412,24 @@ private fun parseCompetitors(competition: JsonObject, league: LiveTvSportsLeague
         LiveTvSportsCompetitor(
             name = name,
             shortName = team?.str("shortDisplayName") ?: athlete?.str("shortName") ?: name,
-            logoUrl = team?.str("logo") ?: athlete?.obj("flag")?.str("href") ?: item.str("logo"),
+            logoUrl = compactEspnLogo(
+                team?.str("logo") ?: team?.defaultLogo() ?: athlete?.obj("flag")?.str("href") ?: item.str("logo"),
+            ),
             score = when (league.feed) {
                 LiveTvSportsFeed.Tennis -> item.arr("linescores").objects()
                     .takeIf { it.isNotEmpty() }
                     ?.count { it.str("winner") == "true" }
                     ?.toString()
                 LiveTvSportsFeed.Cricket -> item.str("score")?.substringBefore(" (")
-                else -> item.str("score")
+                else -> item.str("score") ?: item.obj("score")?.str("displayValue")
             },
             isHome = item.str("homeAway") == "home",
             isWinner = item.str("winner") == "true",
+            teamId = team?.str("id"),
+            aliases = listOfNotNull(
+                team?.str("name"),
+                athlete?.str("displayName")?.substringAfterLast(' ')?.takeIf { it.length >= 4 },
+            ),
         )
     }
     return if (parsed.size == 2) parsed.sortedBy { if (it.isHome) 1 else 0 } else emptyList()
