@@ -3,11 +3,14 @@ package com.nuvio.app.features.livetv
 internal const val LIVE_TV_SPORTS_FILTER_ALL = "all"
 internal const val LIVE_TV_SPORTS_FILTER_LIVE = "live"
 internal const val LIVE_TV_SPORTS_FILTER_MINE = "mine"
+internal const val LIVE_TV_SPORTS_FILTER_WATCH = "watch"
 internal const val LIVE_TV_SPORTS_DAYS_BACK = 7
 internal const val LIVE_TV_SPORTS_DAYS_AHEAD = 14
 
 private const val DAY = 24L * 60L * 60L * 1000L
 private const val MINE_GROUP_KEY = "mine"
+private const val LIVE_ROW_PER_LEAGUE = 3
+private const val LIVE_ROW_LIMIT = 12
 
 internal val LiveTvSportsCategory.filterKey: String
     get() = "sport:$name"
@@ -41,6 +44,7 @@ internal data class LiveTvSportsPage(
     val categories: List<Pair<LiveTvSportsCategory, Int>> = emptyList(),
     val total: Int = 0,
     val liveCount: Int = 0,
+    val liveRow: List<LiveTvSportsEvent> = emptyList(),
     val groups: List<LiveTvSportsGroup> = emptyList(),
 ) {
     val events: List<LiveTvSportsEvent> = groups.flatMap { it.events }.distinctBy { it.key }
@@ -78,10 +82,12 @@ internal fun buildLiveTvSportsPage(events: List<LiveTvSportsEvent>, query: LiveT
         categories = dayEvents.groupingBy { it.league.category }.eachCount().toList().sortedBy { it.first },
         total = dayEvents.size,
         liveCount = live.size,
+        liveRow = if (isToday && query.filter == LIVE_TV_SPORTS_FILTER_ALL) liveRow(live, query) else emptyList(),
     )
     val groups = when (query.filter) {
         LIVE_TV_SPORTS_FILTER_MINE -> groupMine(events, query)
         LIVE_TV_SPORTS_FILTER_LIVE -> groupByLeague(live, query, expandAll = true)
+        LIVE_TV_SPORTS_FILTER_WATCH -> groupByLeague(dayEvents, query, expandAll = true)
         LIVE_TV_SPORTS_FILTER_ALL -> {
             val mine = dayEvents.filter { it.isFollowed(query.teamKeys) }
             val mineGroup = LiveTvSportsGroup(
@@ -96,6 +102,23 @@ internal fun buildLiveTvSportsPage(events: List<LiveTvSportsEvent>, query: LiveT
         else -> groupByLeague(dayEvents.filter { it.league.category.filterKey == query.filter }, query, expandAll = true)
     }
     return page.copy(groups = groups)
+}
+
+private fun liveRow(live: List<LiveTvSportsEvent>, query: LiveTvSportsQuery): List<LiveTvSportsEvent> {
+    val shownPerLeague = mutableMapOf<String, Int>()
+    return live
+        .sortedWith(
+            compareBy<LiveTvSportsEvent> { !it.isFollowed(query.teamKeys) }
+                .thenBy { it.league.id !in query.leagueIds }
+                .thenBy { leagueOrder[it.league.id] ?: Int.MAX_VALUE }
+                .thenBy { it.startMillis },
+        )
+        .filter { event ->
+            val shown = shownPerLeague[event.league.id] ?: 0
+            shownPerLeague[event.league.id] = shown + 1
+            shown < LIVE_ROW_PER_LEAGUE || event.isFollowed(query.teamKeys)
+        }
+        .take(LIVE_ROW_LIMIT)
 }
 
 private fun groupByLeague(

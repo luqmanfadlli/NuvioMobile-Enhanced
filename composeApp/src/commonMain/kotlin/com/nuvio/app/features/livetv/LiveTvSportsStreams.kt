@@ -55,6 +55,92 @@ internal fun sportsStreamLabel(name: String?, description: String?, fallback: St
     return SportsStreamLabel(title, details.takeIf { it.isNotBlank() }, sportsStreamQuality("${name.orEmpty()} ${description.orEmpty()}"))
 }
 
+private val channelMarkers = listOf("\uD83C\uDFF7", "\uD83D\uDCFA", "\uD83D\uDCE1")
+private val channelSuffix = Regex("(?:[\\s|.-]+(?:fhd|uhd|hd|sd|aq|4k|8k|hevc|h\\.?26[45]|\\d{3,4}p?))+$", RegexOption.IGNORE_CASE)
+private val providerSuffix = Regex("(\\w)Provider\\b")
+private val spaces = Regex("\\s+")
+
+private fun String.withoutSymbols(): String =
+    filter { it.isLetterOrDigit() || it.isWhitespace() || it in "+&./:'()-" }.replace(spaces, " ").trim()
+
+internal fun sportsStreamChannel(name: String?, description: String?): String? =
+    (name.lines() + description.lines())
+        .firstNotNullOfOrNull { line -> channelMarkers.firstOrNull(line::startsWith)?.let { line.removePrefix(it) } }
+        ?.withoutSymbols()
+        ?.let { channel -> channel.replace(channelSuffix, "").ifBlank { channel } }
+        ?.takeIf { it.isNotBlank() }
+
+internal fun sportsStreamProvider(name: String?, addonName: String): String? =
+    name.lines().flatMap { it.split('•', '|', '·') }
+        .map { it.withoutSymbols().replace(providerSuffix, "$1") }
+        .filter { it.isNotBlank() && !addonName.contains(it, ignoreCase = true) }
+        .distinct()
+        .joinToString(" ")
+        .takeIf { it.isNotBlank() }
+
+internal fun sportsQualityRank(quality: String?): Int = when (quality) {
+    "4K" -> 6
+    "1440p" -> 5
+    "1080p" -> 4
+    "720p" -> 3
+    null -> 2
+    else -> 1
+}
+
+internal class SportsStreamChoice(
+    val item: LiveTvSportsAddonEvent,
+    val listed: LiveTvSportsStreams,
+    val index: Int,
+) {
+    val stream: StreamItem = listed.streams[index]
+    val id: String = "${item.streamKey}#$index"
+    val quality: String? = sportsStreamQuality("${stream.name.orEmpty()} ${stream.description.orEmpty()}")
+    val provider: String? = sportsStreamProvider(stream.name, item.addonName)
+}
+
+internal class SportsStreamRow(
+    val title: String,
+    val details: String?,
+    val quality: String?,
+    val choices: List<SportsStreamChoice>,
+)
+
+internal fun sportsStreamChoices(
+    items: List<LiveTvSportsAddonEvent>,
+    streams: Map<String, LiveTvSportsStreams>,
+): List<SportsStreamChoice> = items.flatMap { item ->
+    val listed = streams[item.streamKey] ?: return@flatMap emptyList()
+    listed.streams.indices.map { index -> SportsStreamChoice(item, listed, index) }
+}
+
+internal fun sportsStreamRows(choices: List<SportsStreamChoice>): List<SportsStreamRow> {
+    val groups = LinkedHashMap<String, Pair<String?, MutableList<SportsStreamChoice>>>()
+    choices.forEach { choice ->
+        val channel = sportsStreamChannel(choice.stream.name, choice.stream.description)
+        val key = channel?.lowercase() ?: "#${choice.id}"
+        groups.getOrPut(key) { channel to mutableListOf() }.second += choice
+    }
+    return groups.values.map { (channel, found) ->
+        val sorted = found.sortedByDescending { sportsQualityRank(it.quality) }
+        val best = sorted.first()
+        if (channel != null) {
+            val providers = sorted.mapNotNull { it.provider }.distinct()
+            SportsStreamRow(channel, providers.take(3).joinToString(", ").takeIf { it.isNotBlank() }, best.quality, sorted)
+        } else {
+            val label = sportsStreamLabel(best.stream.name, best.stream.description, best.item.name)
+            SportsStreamRow(
+                title = label.title,
+                details = label.details ?: best.item.name.takeIf { it != label.title },
+                quality = label.quality,
+                choices = sorted,
+            )
+        }
+    }
+}
+
+internal fun bestSportsStream(choices: List<SportsStreamChoice>): SportsStreamChoice? =
+    choices.filter { it.stream.playsFromSportsHub && !it.item.isHighlights }.maxByOrNull { sportsQualityRank(it.quality) }
+
 internal fun <T> sameStream(before: List<T>, picked: T, after: List<T>, label: (T) -> String): T? {
     val wanted = label(picked)
     val position = before.filter { label(it) == wanted }.indexOf(picked).coerceAtLeast(0)

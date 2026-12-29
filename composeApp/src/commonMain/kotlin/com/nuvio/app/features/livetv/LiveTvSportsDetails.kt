@@ -37,7 +37,10 @@ data class LiveTvSportsLineup(
     val substitutes: List<LiveTvSportsPlayer>,
 )
 
+data class LiveTvSportsPeriods(val away: List<String>, val home: List<String>, val awayTotal: String, val homeTotal: String)
+
 data class LiveTvSportsDetails(
+    val periods: LiveTvSportsPeriods? = null,
     val moments: List<LiveTvSportsMoment> = emptyList(),
     val stats: List<LiveTvSportsStat> = emptyList(),
     val leaders: List<LiveTvSportsLeaderRow> = emptyList(),
@@ -50,11 +53,11 @@ data class LiveTvSportsDetails(
     val videos: List<LiveTvSportsVideo> = emptyList(),
 ) {
     val isEmpty: Boolean
-        get() = moments.isEmpty() && stats.isEmpty() && leaders.isEmpty() && lineups.isEmpty() &&
+        get() = periods == null && moments.isEmpty() && stats.isEmpty() && leaders.isEmpty() && lineups.isEmpty() &&
             awayForm.isEmpty() && homeForm.isEmpty() && venue == null
 
     fun forState(state: LiveTvSportsState): LiveTvSportsDetails =
-        if (state == LiveTvSportsState.Upcoming) copy(moments = emptyList(), stats = emptyList()) else this
+        if (state == LiveTvSportsState.Upcoming) copy(periods = null, moments = emptyList(), stats = emptyList()) else this
 }
 
 private const val MAX_STATS = 10
@@ -92,6 +95,7 @@ internal fun parseEspnDetails(root: JsonObject, league: LiveTvSportsLeague): Liv
     val forms = part { root.list("lastFiveGames").map { it to form(it) } }
     fun formOf(id: String?): List<String> = forms.firstOrNull { it.first.child("team")?.text("id") == id }?.second.orEmpty()
     return LiveTvSportsDetails(
+        periods = runCatching { periods(root, league.category) }.getOrNull(),
         moments = part { moments(root, league, sides) },
         stats = part { stats(root, league.category, sides) },
         leaders = part { leaders(root, sides) },
@@ -105,6 +109,32 @@ internal fun parseEspnDetails(root: JsonObject, league: LiveTvSportsLeague): Liv
             ?.reversed()?.chunked(3)?.joinToString(".")?.reversed(),
         referee = info?.list("officials")?.firstOrNull { it.child("position")?.text("name") == "Referee" }?.text("displayName"),
         videos = part { parseEspnVideos(root) },
+    )
+}
+
+private val periodCategories = setOf(
+    LiveTvSportsCategory.Basketball,
+    LiveTvSportsCategory.Football,
+    LiveTvSportsCategory.Hockey,
+    LiveTvSportsCategory.Baseball,
+    LiveTvSportsCategory.AustralianFootball,
+)
+
+private fun periods(root: JsonObject, category: LiveTvSportsCategory): LiveTvSportsPeriods? {
+    if (category !in periodCategories) return null
+    val teams = root.child("header")?.list("competitions")?.firstOrNull()?.list("competitors").orEmpty()
+    val home = teams.firstOrNull { it.text("homeAway") == "home" } ?: return null
+    val away = teams.firstOrNull { it.text("homeAway") == "away" } ?: return null
+    fun scores(team: JsonObject) = team.list("linescores").map { it.text("displayValue") ?: "–" }
+    val homeScores = scores(home)
+    val awayScores = scores(away)
+    val count = maxOf(homeScores.size, awayScores.size)
+    if (count == 0) return null
+    return LiveTvSportsPeriods(
+        away = List(count) { awayScores.getOrNull(it) ?: "–" },
+        home = List(count) { homeScores.getOrNull(it) ?: "–" },
+        awayTotal = away.text("score") ?: "–",
+        homeTotal = home.text("score") ?: "–",
     )
 }
 

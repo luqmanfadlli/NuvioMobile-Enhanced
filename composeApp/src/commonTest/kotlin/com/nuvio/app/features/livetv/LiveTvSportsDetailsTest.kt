@@ -104,4 +104,18 @@ class LiveTvSportsDetailsTest {
             followedTableLeagues(listOf(team), listOf(event)),
         )
     }
+
+    @Test
+    fun periodScoresAreReadForBasketballOnly() {
+        val root = json(
+            """{"header":{"competitions":[{"competitors":[
+            {"homeAway":"home","score":"50","team":{"id":"1"},"linescores":[{"displayValue":"26"},{"displayValue":"24"}]},
+            {"homeAway":"away","score":"22","team":{"id":"2"},"linescores":[{"displayValue":"22"}]}]}]}}""",
+        )
+        val periods = parseEspnDetails(root, nba).periods!!
+        assertEquals(listOf("26", "24"), periods.home)
+        assertEquals(listOf("22", "–"), periods.away)
+        assertEquals("50", periods.homeTotal)
+        assertNull(parseEspnDetails(root, premierLeague).periods)
+    }
 }
