@@ -13,6 +13,7 @@ import nuvio.composeapp.generated.resources.live_tv_recently_watched
 import nuvio.composeapp.generated.resources.live_tv_refresh_done
 import nuvio.composeapp.generated.resources.live_tv_refresh_failed
 import org.jetbrains.compose.resources.getString
+import com.nuvio.app.core.ui.awaitNuvioBottomSheetRemoval
 import com.nuvio.app.core.ui.nuvioScreenSideBleed
 import androidx.compose.ui.input.pointer.pointerInput
 import com.nuvio.app.core.ui.background.appBackgroundCover
@@ -174,6 +175,13 @@ fun LiveTvScreen(
         LiveTvRepository.ensureChannelsLoaded()
         LiveTvRepository.uiState
     }.collectAsStateWithLifecycle()
+    val screenScope = rememberCoroutineScope()
+    fun playAfterSheet(play: () -> Unit) {
+        screenScope.launch {
+            awaitNuvioBottomSheetRemoval()
+            play()
+        }
+    }
     val listState = rememberLazyListState()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var isSearchVisible by rememberSaveable { mutableStateOf(false) }
@@ -881,7 +889,7 @@ fun LiveTvScreen(
                 nowMillis = epgNowMillis,
                 onPlayClick = {
                     guideChannelId = null
-                    playChannel(guideChannel)
+                    playAfterSheet { playChannel(guideChannel) }
                 },
                 onDismiss = { guideChannelId = null },
             )
@@ -905,7 +913,9 @@ fun LiveTvScreen(
             LiveTvSeriesSheet(
                 series = seriesSheetItem,
                 onEpisodeClick = { episode ->
-                    onVodClick(LiveTvOnDemandRepository.episodePlayback(seriesSheetItem, episode))
+                    val playback = LiveTvOnDemandRepository.episodePlayback(seriesSheetItem, episode)
+                    seriesSheetItemId = null
+                    playAfterSheet { onVodClick(playback) }
                 },
                 onDismiss = { seriesSheetItemId = null },
             )

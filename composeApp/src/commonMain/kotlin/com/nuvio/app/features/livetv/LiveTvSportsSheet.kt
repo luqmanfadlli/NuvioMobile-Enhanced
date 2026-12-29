@@ -51,8 +51,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.ui.awaitNuvioBottomSheetRemoval
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.collections_tab_all
@@ -97,6 +99,7 @@ internal fun LiveTvSportsSheets(
     onStreamPlay: (LiveTvSportsStreamPlayback) -> Unit,
     onVodClick: (LiveTvVodPlayback) -> Unit,
 ) {
+    val screenScope = rememberCoroutineScope()
     val event = remember(events, hub.openEventKey) { hub.openEventKey?.let { key -> events.firstOrNull { it.key == key } } }
     if (event != null) {
         SportsEventSheet(
@@ -105,6 +108,7 @@ internal fun LiveTvSportsSheets(
             addonEvents = hub.addonMatches[event.key].orEmpty(),
             follows = hub.follows,
             nowMillis = nowMillis,
+            screenScope = screenScope,
             onChannelClick = onChannelClick,
             onAddonEventClick = onAddonEventClick,
             onStreamsClick = onStreamsClick,
@@ -126,6 +130,7 @@ private fun SportsEventSheet(
     addonEvents: List<LiveTvSportsAddonEvent>,
     follows: LiveTvSportsFollowState,
     nowMillis: Long,
+    screenScope: CoroutineScope,
     onChannelClick: (LiveTvChannel) -> Unit,
     onAddonEventClick: (LiveTvSportsAddonEvent) -> Unit,
     onStreamsClick: (LiveTvSportsAddonEvent) -> Unit,
@@ -148,8 +153,9 @@ private fun SportsEventSheet(
     }
     var openingId by remember { mutableStateOf<String?>(null) }
     fun dismissThen(action: () -> Unit) {
-        coroutineScope.launch {
+        screenScope.launch {
             dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+            awaitNuvioBottomSheetRemoval()
             action()
         }
     }
@@ -163,8 +169,7 @@ private fun SportsEventSheet(
             if (playback == null) {
                 NuvioToastController.show(getString(Res.string.live_tv_sports_hub_replay_failed))
             } else {
-                dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                play(playback)
+                dismissThen { play(playback) }
             }
         }
     }
