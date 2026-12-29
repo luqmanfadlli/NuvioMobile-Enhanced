@@ -163,6 +163,7 @@ fun LiveTvScreen(
     onVodClick: (LiveTvVodPlayback) -> Unit = {},
     onSportsEventClick: (MetaPreview) -> Unit = {},
     onSportsStreamsClick: (LiveTvSportsAddonEvent) -> Unit = {},
+    onSportsStreamPlay: (LiveTvSportsStreamPlayback) -> Unit = {},
 ) {
     val uiState by remember {
         LiveTvRepository.ensureChannelsLoaded()
@@ -862,6 +863,8 @@ fun LiveTvScreen(
             nowMillis = epgNowMillis,
             onChannelClick = playChannel,
             onAddonEventClick = openSportsAddonEvent,
+            onStreamsClick = onSportsStreamsClick,
+            onStreamPlay = onSportsStreamPlay,
             onVodClick = onVodClick,
         )
 

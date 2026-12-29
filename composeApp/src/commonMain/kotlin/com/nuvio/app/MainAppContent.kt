@@ -151,6 +151,7 @@ import com.nuvio.app.features.library.toMetaPreview
 import com.nuvio.app.features.livetv.LiveTvChannel
 import com.nuvio.app.features.livetv.LiveTvRepository
 import com.nuvio.app.features.livetv.LiveTvSportsAddonEvent
+import com.nuvio.app.features.livetv.LiveTvSportsStreamPlayback
 import com.nuvio.app.features.livetv.LiveTvVodPlayback
 import com.nuvio.app.features.membership.MemberAccessRepository
 import com.nuvio.app.features.notifications.EpisodeReleaseNotificationsRepository
@@ -171,6 +172,9 @@ import com.nuvio.app.features.player.PlayerLaunch
 import com.nuvio.app.features.player.PlayerLaunchStore
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.SubtitleLanguageOption
+import com.nuvio.app.features.player.SubtitleRequestExtras
+import com.nuvio.app.features.player.sanitizePlaybackHeaders
+import com.nuvio.app.features.player.sanitizePlaybackResponseHeaders
 import com.nuvio.app.features.player.prepareExternalPlayerLaunch
 import com.nuvio.app.features.player.HostedPlayerRoutePlaceholder
 import com.nuvio.app.features.player.LockPlayerToLandscape
@@ -1668,6 +1672,40 @@ internal fun MainAppContent(
                 startFromBeginning = true,
             )
         }
+        val onLiveTvSportsStreamPlay: (LiveTvSportsStreamPlayback) -> Unit = play@{ playback ->
+            val event = playback.event
+            val stream = playback.stream
+            val sourceUrl = stream.playableDirectUrl ?: return@play
+            val playerLaunch = PlayerLaunch(
+                profileId = activePlaybackProfileId,
+                title = event.name,
+                sourceUrl = sourceUrl,
+                sourceHeaders = sanitizePlaybackHeaders(stream.behaviorHints.proxyHeaders?.request),
+                sourceResponseHeaders = sanitizePlaybackResponseHeaders(stream.behaviorHints.proxyHeaders?.response),
+                externalSubtitles = stream.externalSubtitles,
+                streamType = stream.streamType,
+                poster = event.poster,
+                background = event.poster,
+                streamTitle = stream.streamLabel,
+                streamSubtitle = stream.streamSubtitle,
+                bingeGroup = stream.behaviorHints.bingeGroup,
+                providerName = stream.addonName,
+                providerAddonId = stream.addonId,
+                contentType = event.type,
+                videoId = event.id,
+                parentMetaId = event.id,
+                parentMetaType = event.type,
+                subtitleExtras = SubtitleRequestExtras.from(stream.behaviorHints, sourceUrl),
+                sourceFilename = stream.behaviorHints.filename,
+                stream = stream,
+            )
+            if (playerSettingsUiState.externalPlayerEnabled && stream.behaviorHints.clearKeys == null) {
+                coroutineScope.launch { openExternalPlayback(playerLaunch) }
+            } else {
+                val launchId = PlayerLaunchStore.put(playerLaunch)
+                navController.navigate(PlayerRoute(launchId = launchId, title = playerLaunch.title))
+            }
+        }
         val onLiveTvVodClick: (LiveTvVodPlayback) -> Unit = { vod ->
             val launchId = PlayerLaunchStore.put(
                 PlayerLaunch(
@@ -1872,6 +1910,7 @@ internal fun MainAppContent(
                                 onLiveTvChannelClick = onLiveTvChannelClick,
                                 onLiveTvVodClick = onLiveTvVodClick,
                                 onLiveTvSportsStreamsClick = onLiveTvSportsStreamsClick,
+                                onLiveTvSportsStreamPlay = onLiveTvSportsStreamPlay,
                                 onSwitchProfile = onSwitchProfile,
                                 onEditProfile = pushEditProfile,
                                 onSettingsPageClick = if (useNativeNavigation && !isTabletLayout) {
