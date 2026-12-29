@@ -51,6 +51,7 @@ import nuvio.composeapp.generated.resources.live_tv_sports_hub_game_count
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_live_now
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_my_teams
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_replay
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_score_at
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_see_all
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_today
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_tomorrow
@@ -290,9 +291,15 @@ internal fun SportsLiveStatus(event: LiveTvSportsEvent, hideScores: Boolean, mod
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(SportsLiveColor))
+        val outdatedAt = event.outdatedAtMillis?.takeIf { !hideScores }
+        val dotColor = if (event.outdatedAtMillis == null) SportsLiveColor else MaterialTheme.nuvio.colors.textMuted
+        Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
         Text(
-            text = event.statusDetail.takeIf { it.isNotBlank() && !hideScores } ?: stringResource(Res.string.live_tv_sports_live_badge),
+            text = if (outdatedAt != null) {
+                stringResource(Res.string.live_tv_sports_hub_score_at, formatSportsStart(outdatedAt, outdatedAt))
+            } else {
+                event.statusDetail.takeIf { it.isNotBlank() && !hideScores } ?: stringResource(Res.string.live_tv_sports_live_badge)
+            },
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.nuvio.colors.textPrimary,
             fontWeight = FontWeight.SemiBold,

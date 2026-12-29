@@ -1,5 +1,6 @@
 package com.nuvio.app.features.livetv
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -168,6 +169,7 @@ internal const val LiveTvSportsPriorityLeagues = 20
 
 enum class LiveTvSportsState { Upcoming, Live, Finished }
 
+@Serializable
 data class LiveTvSportsCompetitor(
     val name: String,
     val shortName: String,
@@ -189,6 +191,7 @@ data class LiveTvSportsEvent(
     val competitors: List<LiveTvSportsCompetitor>,
     val broadcasts: List<String>,
     val competition: String? = null,
+    val outdatedAtMillis: Long? = null,
 ) {
     val key: String
         get() = "${league.id}:$id"
@@ -203,18 +206,6 @@ data class LiveTvSportsUiState(
 )
 
 private const val MINUTE_MILLIS = 60_000L
-
-internal fun liveTvSportsMaxAgeMillis(
-    league: LiveTvSportsLeague,
-    events: List<LiveTvSportsEvent>,
-    failed: Boolean,
-): Long = when {
-    failed -> 5 * MINUTE_MILLIS
-    events.any { it.state == LiveTvSportsState.Live } ->
-        if (league.feed == LiveTvSportsFeed.Tennis || league.category == LiveTvSportsCategory.Golf) 5 * MINUTE_MILLIS else MINUTE_MILLIS
-    events.isNotEmpty() -> 5 * MINUTE_MILLIS
-    else -> 60 * MINUTE_MILLIS
-}
 
 internal fun parseEspnCalendar(root: JsonObject): Set<String>? {
     val league = root.arr("leagues").objects().firstOrNull() ?: return null
@@ -484,6 +475,7 @@ internal fun parseEspnDate(value: String): Long? {
     return ((days * 24 + hour) * 60 + minute) * 60_000L + second * 1000L
 }
 
+@Serializable
 internal data class MotoGpEvent(val id: String, val name: String, val firstDay: String, val lastDay: String, val zoneId: String)
 
 internal fun parseMotoGpSeasonId(root: JsonElement): String? =

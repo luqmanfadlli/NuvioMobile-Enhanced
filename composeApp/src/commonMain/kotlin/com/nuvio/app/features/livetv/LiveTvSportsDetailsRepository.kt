@@ -1,13 +1,11 @@
 package com.nuvio.app.features.livetv
 
 import com.nuvio.app.core.logging.InAppLogger
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlin.time.Clock
 
@@ -21,7 +19,6 @@ object LiveTvSportsDetailsRepository {
     private const val MAX_AGE_MILLIS = 15L * 60L * 1000L
     private const val MAX_KEPT = 16
 
-    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val headers = mapOf("Accept" to "application/json")
     private val gate = Mutex()
     private val locks = mutableMapOf<String, Mutex>()
@@ -62,11 +59,10 @@ object LiveTvSportsDetailsRepository {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            InAppLogger.warn(LOG_TAG, "$label failed: ${error.message ?: error::class.simpleName}")
+            if (!error.isSportsLimit) InAppLogger.warn(LOG_TAG, "$label failed: ${error.message ?: error::class.simpleName}")
             if (previous != null) Result.success(previous.value) else Result.failure(error)
         }
     }
 
-    private suspend fun fetch(url: String): JsonObject =
-        json.parseToJsonElement(httpGetTextWithHeaders(url, headers)) as? JsonObject ?: error("unexpected response")
+    private suspend fun fetch(url: String): JsonObject = LiveTvSportsEspn.get(url, headers)
 }

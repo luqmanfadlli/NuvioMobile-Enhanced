@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,19 +29,13 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_paused
+import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
 import kotlin.time.Instant
 
 object LiveTvSportsRepository {
-    private class MotoGpCalendar(val seasonId: String, val events: List<MotoGpEvent>, val fetchedAtMillis: Long)
-
-    private class LeagueFeed(
-        val events: List<LiveTvSportsEvent>,
-        val fetchedAtMillis: Long,
-        val error: Throwable? = null,
-        val calendar: Set<String>? = null,
-    )
-
     private class FetchedFeed(val events: List<LiveTvSportsEvent>, val calendar: Set<String>? = null)
 
     private const val ESPN_BASE = "https://site.api.espn.com/apis/site/v2/sports"
@@ -49,11 +44,19 @@ object LiveTvSportsRepository {
     private const val LOG_TAG = "LiveTvSports"
     private const val HOUR_MILLIS = 60L * 60L * 1000L
     private const val MOTO_GP_CALENDAR_MAX_AGE_MILLIS = 12 * HOUR_MILLIS
-    private const val DAY_MAX_AGE_MILLIS = 2 * HOUR_MILLIS
-    private const val SCHEDULE_MAX_AGE_MILLIS = HOUR_MILLIS
+    private const val PAST_DAY_MAX_AGE_MILLIS = 12 * HOUR_MILLIS
+    private const val COMING_DAY_MAX_AGE_MILLIS = 3 * HOUR_MILLIS
+    private const val SCHEDULE_MAX_AGE_MILLIS = 3 * HOUR_MILLIS
+    private const val CALENDAR_MAX_AGE_MILLIS = 72 * HOUR_MILLIS
+    private const val RETRY_MILLIS = 10L * 60L * 1000L
+    private const val MANUAL_REFRESH_GAP_MILLIS = 30_000L
+    private const val MANUAL_REFRESH_FEEDBACK_MILLIS = 400L
+    private const val SAVE_DELAY_MILLIS = 3_000L
+    private const val SAVE_GAP_MILLIS = 3L * 60L * 1000L
     private const val MAX_KEPT_DAYS = 3
     private const val MAX_KEPT_TEAM_LISTS = 12
 
+    private val refusedStatuses = setOf(403, 429, 503)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val requestPermits = Semaphore(6)
     private val publishLock = Mutex()
@@ -64,119 +67,226 @@ object LiveTvSportsRepository {
     )
     private val _uiState = MutableStateFlow(LiveTvSportsUiState())
     val uiState: StateFlow<LiveTvSportsUiState> = _uiState.asStateFlow()
-    private val feeds = mutableMapOf<String, LeagueFeed>()
-    private val days = LinkedHashMap<Long, LeagueFeed>()
-    private val schedules = mutableMapOf<String, LeagueFeed>()
+    private val feeds = mutableMapOf<String, LiveTvSportsLoaded>()
+    private val days = LinkedHashMap<Long, LiveTvSportsLoaded>()
+    private val schedules = mutableMapOf<String, LiveTvSportsLoaded>()
     private val teamLists = LinkedHashMap<String, List<LiveTvSportsTeam>>()
-    private var motoGpCalendar: MotoGpCalendar? = null
+    private var motoGpCalendar: LiveTvSportsMotoGpCalendar? = null
     private var shownDay = 0
     private var followedTeams: List<LiveTvSportsTeam> = emptyList()
     private var job: Job? = null
     private var dayJob: Job? = null
     private var scheduleJob: Job? = null
+    private var saveJob: Job? = null
+    private var savedAtMillis = 0L
+    private val restoreLock = Mutex()
+    private var isRestored = false
 
     fun refreshIfStale() {
         if (job?.isActive == true) return
-        val now = nowMillis()
-        val due = liveTvSportsLeagues.filter { league ->
-            val feed = feeds[league.id] ?: return@filter true
-            now - feed.fetchedAtMillis >= liveTvSportsMaxAgeMillis(league, feed.events, feed.error != null)
+        job = scope.launch {
+            restore()
+            val due = dueLeagues()
+            when {
+                due.isNotEmpty() -> {
+                    val today = liveTvSportsToday()
+                    load(due, isVisible = feeds.values.none { it.day == today })
+                }
+                !_uiState.value.hasLoaded || _uiState.value.isLoading -> publish(isLast = true)
+            }
         }
-        if (due.isNotEmpty()) load(due, isVisible = feeds.isEmpty())
     }
 
     fun refresh() {
-        days.clear()
-        schedules.clear()
-        load(liveTvSportsLeagues, isVisible = true)
+        days.keys.toList().forEach { day -> days[day] = days.getValue(day).expired() }
+        schedules.keys.toList().forEach { team -> schedules[team] = schedules.getValue(team).expired() }
+        job?.cancel()
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+        job = scope.launch {
+            restore()
+            val now = nowMillis()
+            val today = liveTvSportsToday()
+            val leagues = liveTvSportsLeagues.filter { league ->
+                val feed = feeds[league.id] ?: return@filter true
+                val gap = if (feed.events.isEmpty() && feed.failures == 0) HOUR_MILLIS else MANUAL_REFRESH_GAP_MILLIS
+                feed.day != today || now - feed.fetchedAtMillis >= gap
+            }
+            if (leagues.isEmpty()) {
+                delay(MANUAL_REFRESH_FEEDBACK_MILLIS)
+                publish(isLast = true)
+            } else {
+                load(leagues, isVisible = true)
+            }
+        }
         showDay(shownDay)
         loadSchedules(followedTeams)
     }
 
-    private fun load(leagues: List<LiveTvSportsLeague>, isVisible: Boolean) {
-        job?.cancel()
-        _uiState.update { it.copy(isLoading = isVisible, errorMessage = null) }
-        job = scope.launch {
-            val today = liveTvSportsToday()
-            val dates = espnDays(today - 1, today + 1)
-            val priorityIds = liveTvSportsLeagues.take(LiveTvSportsPriorityLeagues).mapTo(mutableSetOf()) { it.id }
-            val batches = leagues.partition { it.id in priorityIds }.toList().filter { it.isNotEmpty() }
-            batches.forEachIndexed { index, batch ->
-                val results = withContext(Dispatchers.Default) {
-                    batch.map { league -> async { league to fetch(league, dates, today - 1, today + 1) } }.awaitAll()
-                }
-                val fetchedAt = nowMillis()
-                results.forEach { (league, result) ->
-                    val previous = feeds[league.id]
-                    val fetched = result.getOrNull()
-                    feeds[league.id] = LeagueFeed(
-                        events = fetched?.events ?: previous?.events.orEmpty(),
-                        fetchedAtMillis = fetchedAt,
-                        error = result.exceptionOrNull(),
-                        calendar = fetched?.calendar ?: previous?.calendar,
-                    )
-                }
-                publish(isLast = index == batches.lastIndex)
+    private fun dueLeagues(): List<LiveTvSportsLeague> {
+        val now = nowMillis()
+        val today = liveTvSportsToday()
+        val dates = espnDays(today - 1, today + 1)
+        val isPaused = LiveTvSportsEspn.isPaused()
+        return liveTvSportsLeagues.filter { league ->
+            if (isPaused && league.feed != LiveTvSportsFeed.MotoGp) return@filter false
+            val feed = feeds[league.id] ?: return@filter true
+            if (feed.day != today && feed.failures == 0) {
+                now - feed.fetchedAtMillis >= CALENDAR_MAX_AGE_MILLIS ||
+                    feed.events.any { it.state == LiveTvSportsState.Live } ||
+                    !calendarHasNoGames(feed.calendar, dates)
+            } else {
+                now >= liveTvSportsNextCheckMillis(league, feed.events, feed.fetchedAtMillis, feed.failures)
             }
         }
+    }
+
+    private suspend fun load(leagues: List<LiveTvSportsLeague>, isVisible: Boolean) {
+        _uiState.update { it.copy(isLoading = isVisible, errorMessage = null) }
+        if (feeds.isNotEmpty()) publish()
+        val today = liveTvSportsToday()
+        val dates = espnDays(today - 1, today + 1)
+        val priorityIds = liveTvSportsLeagues.take(LiveTvSportsPriorityLeagues).mapTo(mutableSetOf()) { it.id }
+        val batches = leagues.partition { it.id in priorityIds }.toList().filter { it.isNotEmpty() }
+        batches.forEachIndexed { index, batch ->
+            val results = withContext(Dispatchers.Default) {
+                batch.map { league -> async { league to fetch(league, dates, today - 1, today + 1) } }.awaitAll()
+            }
+            val fetchedAt = nowMillis()
+            results.forEach { (league, result) ->
+                val previous = feeds[league.id]
+                val fetched = result.getOrNull()
+                val error = result.exceptionOrNull()
+                if (error?.isSportsLimit == true) return@forEach
+                feeds[league.id] = LiveTvSportsLoaded(
+                    events = fetched?.events ?: previous?.events.orEmpty(),
+                    fetchedAtMillis = fetchedAt,
+                    eventsAtMillis = if (fetched != null) fetchedAt else previous?.eventsAtMillis ?: 0L,
+                    day = today,
+                    failures = when (error) {
+                        null -> 0
+                        is LiveTvSportsHttpException -> (previous?.failures ?: 0) + 1
+                        else -> 1
+                    },
+                    error = error?.let { it.message ?: it::class.simpleName },
+                    calendar = fetched?.calendar ?: previous?.calendar,
+                )
+            }
+            publish(isLast = index == batches.lastIndex)
+        }
+        scheduleSave()
     }
 
     fun showDay(offset: Int) {
         shownDay = offset
         dayJob?.cancel()
-        _uiState.update { it.copy(isLoadingDay = false) }
-        if (offset in -1..1) return
         val epochDay = liveTvSportsToday() + offset
-        val kept = days.remove(epochDay)
-        if (kept != null) {
-            days[epochDay] = kept
-            if (nowMillis() - kept.fetchedAtMillis < DAY_MAX_AGE_MILLIS) {
-                scope.launch { publish() }
-                return
-            }
-        }
-        _uiState.update { it.copy(isLoadingDay = true) }
+        val isNearby = offset in -1..1
+        _uiState.update { it.copy(isLoadingDay = !isNearby && !isDayFresh(epochDay)) }
+        if (isNearby) return
         dayJob = scope.launch {
+            restore()
+            val kept = days.remove(epochDay)?.also { days[epochDay] = it }
+            if (kept != null) publish()
+            if (isDayFresh(epochDay)) {
+                _uiState.update { it.copy(isLoadingDay = false) }
+                return@launch
+            }
             job?.join()
             val dates = espnDays(epochDay, epochDay)
             val leagues = liveTvSportsLeagues.filterNot { calendarHasNoGames(feeds[it.id]?.calendar, dates) }
             val priorityIds = liveTvSportsLeagues.take(LiveTvSportsPriorityLeagues).mapTo(mutableSetOf()) { it.id }
-            val events = mutableListOf<LiveTvSportsEvent>()
-            leagues.partition { it.id in priorityIds }.toList().filter { it.isNotEmpty() }.forEach { batch ->
-                events += withContext(Dispatchers.Default) {
-                    batch.map { league -> async { fetch(league, dates, epochDay, epochDay).getOrNull()?.events.orEmpty() } }
-                        .awaitAll()
-                        .flatten()
+            val events = kept?.events.orEmpty().groupBy { it.league.id }.toMutableMap()
+            var hasFailures = false
+            val batches = leagues.partition { it.id in priorityIds }.toList().filter { it.isNotEmpty() }
+            batches.forEachIndexed { index, batch ->
+                val results = withContext(Dispatchers.Default) {
+                    batch.map { league -> async { league.id to fetch(league, dates, epochDay, epochDay).getOrNull() } }.awaitAll()
+                }
+                results.forEach { (leagueId, fetched) ->
+                    if (fetched != null) events[leagueId] = fetched.events else hasFailures = true
+                }
+                val now = nowMillis()
+                val fetchedAt = when {
+                    index != batches.lastIndex -> 0L
+                    hasFailures -> now - dayMaxAgeMillis(epochDay) + RETRY_MILLIS
+                    else -> now
                 }
                 days.remove(epochDay)
-                days[epochDay] = LeagueFeed(events.toList(), nowMillis())
+                days[epochDay] = LiveTvSportsLoaded(events.values.flatten(), fetchedAt, eventsAtMillis = now)
                 while (days.size > MAX_KEPT_DAYS) days.remove(days.keys.first())
                 publish()
             }
-            _uiState.update { it.copy(isLoadingDay = false) }
+            val pausedMessage = if (hasFailures && LiveTvSportsEspn.isPaused()) getString(Res.string.live_tv_sports_hub_paused) else null
+            _uiState.update { it.copy(isLoadingDay = false, errorMessage = pausedMessage ?: it.errorMessage) }
+            scheduleSave()
         }
     }
 
+    private fun dayMaxAgeMillis(epochDay: Long): Long =
+        if (epochDay < liveTvSportsToday()) PAST_DAY_MAX_AGE_MILLIS else COMING_DAY_MAX_AGE_MILLIS
+
+    private fun isDayFresh(epochDay: Long): Boolean =
+        days[epochDay]?.let { nowMillis() - it.fetchedAtMillis < dayMaxAgeMillis(epochDay) } == true
+
     fun loadSchedules(teams: List<LiveTvSportsTeam>) {
         followedTeams = teams
-        val keys = teams.mapTo(mutableSetOf()) { it.key }
-        val removed = schedules.keys.filter { it !in keys }
-        removed.forEach(schedules::remove)
-        val now = nowMillis()
-        val due = teams.filter { team ->
-            schedules[team.key]?.let { now - it.fetchedAtMillis >= SCHEDULE_MAX_AGE_MILLIS } != false
-        }
-        if (due.isEmpty() && removed.isEmpty()) return
         scheduleJob?.cancel()
         scheduleJob = scope.launch {
+            restore()
+            publish()
+            val now = nowMillis()
+            val due = teams.filter { team ->
+                schedules[team.key]?.let { now - it.fetchedAtMillis >= SCHEDULE_MAX_AGE_MILLIS } != false
+            }
+            if (due.isEmpty()) return@launch
             val results = withContext(Dispatchers.Default) {
                 due.map { team -> async { team.key to requestPermits.withPermit { fetchSchedule(team) } } }.awaitAll()
             }
             val fetchedAt = nowMillis()
             results.forEach { (key, events) ->
-                schedules[key] = LeagueFeed(events ?: schedules[key]?.events.orEmpty(), fetchedAt)
+                val previous = schedules[key]
+                schedules[key] = if (events != null) {
+                    LiveTvSportsLoaded(events, fetchedAt)
+                } else {
+                    LiveTvSportsLoaded(
+                        events = previous?.events.orEmpty(),
+                        fetchedAtMillis = fetchedAt - SCHEDULE_MAX_AGE_MILLIS + RETRY_MILLIS,
+                        eventsAtMillis = previous?.eventsAtMillis ?: 0L,
+                    )
+                }
             }
             publish()
+            scheduleSave()
+        }
+    }
+
+    private suspend fun restore() = restoreLock.withLock {
+        if (isRestored) return@withLock
+        val saved = withContext(Dispatchers.Default) { LiveTvSportsCache.read(nowMillis()) }
+        isRestored = true
+        if (saved == null) return@withLock
+        LiveTvSportsEspn.restore(saved.pause)
+        feeds.putAll(saved.feeds)
+        days.putAll(saved.days)
+        schedules.putAll(saved.schedules)
+        motoGpCalendar = saved.motoGpCalendar
+        publish()
+    }
+
+    private fun scheduleSave() {
+        if (saveJob?.isActive == true) return
+        saveJob = scope.launch {
+            delay(maxOf(SAVE_DELAY_MILLIS, savedAtMillis + SAVE_GAP_MILLIS - nowMillis()))
+            savedAtMillis = nowMillis()
+            val followedKeys = followedTeams.mapTo(mutableSetOf()) { it.key }
+            val snapshot = LiveTvSportsSnapshot(
+                feeds = feeds.toMap(),
+                days = days.toMap(),
+                schedules = schedules.filterKeys { it in followedKeys },
+                motoGpCalendar = motoGpCalendar,
+                pause = LiveTvSportsEspn.pause,
+            )
+            withContext(Dispatchers.Default) { LiveTvSportsCache.write(snapshot) }
         }
     }
 
@@ -194,19 +304,26 @@ object LiveTvSportsRepository {
 
     private suspend fun publish(isLast: Boolean = false) = publishLock.withLock {
         val loaded = liveTvSportsLeagues.mapNotNull { league -> feeds[league.id]?.let { league to it } }
-        val sources = loaded.map { it.second.events } + days.values.map { it.events } + schedules.values.map { it.events }
-        val events = withContext(Dispatchers.Default) { sources.flatten().distinctBy { it.key } }
+        val followedKeys = followedTeams.mapTo(mutableSetOf()) { it.key }
+        val sources = loaded.map { it.second } + days.values + schedules.filterKeys { it in followedKeys }.values
+        val now = nowMillis()
+        val events = withContext(Dispatchers.Default) { sources.flatMap { it.shownEvents(now) }.distinctBy { it.key } }
         val failures = loaded.mapNotNull { (league, feed) ->
-            feed.error?.let { "${league.label}: ${it.message ?: it::class.simpleName}" }
+            feed.error?.let { "${league.label}: $it" }
         }
         if (isLast) {
             InAppLogger.info(LOG_TAG, "refresh: ${events.size} events, ${loaded.size} leagues, ${failures.size} failed")
+        }
+        val errorMessage = when {
+            !isLast || events.isNotEmpty() -> null
+            LiveTvSportsEspn.isPaused() -> getString(Res.string.live_tv_sports_hub_paused)
+            else -> failures.takeIf { it.isNotEmpty() }?.take(3)?.joinToString("\n")
         }
         _uiState.update { state ->
             state.copy(
                 isLoading = state.isLoading && !isLast,
                 hasLoaded = state.hasLoaded || isLast || events.isNotEmpty(),
-                errorMessage = failures.takeIf { isLast && events.isEmpty() && it.isNotEmpty() }?.take(3)?.joinToString("\n"),
+                errorMessage = if (isLast) errorMessage else state.errorMessage,
                 events = events,
             )
         }
@@ -229,7 +346,7 @@ object LiveTvSportsRepository {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            InAppLogger.warn(LOG_TAG, "${league.id} failed: ${error.message ?: error::class.simpleName}")
+            if (!error.isSportsLimit) InAppLogger.warn(LOG_TAG, "${league.id} failed: ${error.message ?: error::class.simpleName}")
             Result.failure(error)
         }
     }
@@ -244,7 +361,9 @@ object LiveTvSportsRepository {
             Result.failure(error)
         }
 
-        attempt("${dates.first()}-${dates.last()}").onSuccess { return it }
+        val whole = attempt("${dates.first()}-${dates.last()}")
+        val status = (whole.exceptionOrNull() as? LiveTvSportsHttpException)?.status
+        if (status == null || status in refusedStatuses || dates.size == 1) return whole.getOrThrow()
         val first = attempt(dates.first()).getOrThrow()
         val others = dates.drop(1).flatMap { attempt(it).getOrNull()?.events.orEmpty() }
         return FetchedFeed(first.events + others, first.calendar)
@@ -263,7 +382,7 @@ object LiveTvSportsRepository {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
-                InAppLogger.warn(LOG_TAG, "schedule of ${team.name} failed: ${error.message ?: error::class.simpleName}")
+                if (!error.isSportsLimit) InAppLogger.warn(LOG_TAG, "schedule of ${team.name} failed: ${error.message ?: error::class.simpleName}")
                 null
             }
         }
@@ -277,6 +396,7 @@ object LiveTvSportsRepository {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
+            if (error.isSportsLimit) throw error
             InAppLogger.warn(LOG_TAG, "cricket scorepanel failed: ${error.message ?: error::class.simpleName}")
             parseEspnScoreboard(
                 fetchObject("https://site.api.espn.com/apis/personalized/v2/scoreboard/header?sport=cricket&region=in"),
@@ -292,7 +412,7 @@ object LiveTvSportsRepository {
             ?: run {
                 val seasonId = parseMotoGpSeasonId(fetchElement("$MOTO_GP_BASE/seasons")) ?: error("no current season")
                 val events = parseMotoGpEvents(fetchElement("$MOTO_GP_BASE/events?seasonUuid=$seasonId"))
-                MotoGpCalendar(seasonId, events, now).also { motoGpCalendar = it }
+                LiveTvSportsMotoGpCalendar(seasonId, events, now).also { motoGpCalendar = it }
             }
         val from = LocalDate.fromEpochDays(firstDay).toString()
         val until = LocalDate.fromEpochDays(lastDay).toString()
@@ -313,8 +433,7 @@ object LiveTvSportsRepository {
 
     private suspend fun fetchElement(url: String): JsonElement = json.parseToJsonElement(httpGetTextWithHeaders(url, headers))
 
-    private suspend fun fetchObject(url: String): JsonObject =
-        fetchElement(url) as? JsonObject ?: error("unexpected response")
+    private suspend fun fetchObject(url: String): JsonObject = LiveTvSportsEspn.get(url, headers)
 }
 
 private fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()

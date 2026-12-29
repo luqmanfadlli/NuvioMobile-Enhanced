@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_sports_hub_score_at">Score at %1$s</string>
+    <string name="live_tv_sports_hub_paused">ESPN is limiting requests for now. Scores will update again automatically.</string>
+</resources>
