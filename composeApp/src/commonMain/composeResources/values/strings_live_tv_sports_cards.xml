@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_sports_hub_live_now">Live now</string>
+    <string name="live_tv_sports_hub_see_all">See all %1$d</string>
+    <string name="live_tv_sports_hub_can_watch">Can watch</string>
+    <string name="live_tv_sports_hub_replay">Replay</string>
+    <string name="live_tv_sports_hub_play_best">Play best source</string>
+    <string name="live_tv_sports_hub_addons">Addons</string>
+    <plurals name="live_tv_sports_hub_game_count">
+        <item quantity="one">%1$d game</item>
+        <item quantity="other">%1$d games</item>
+    </plurals>
+    <plurals name="live_tv_sports_hub_source_count">
+        <item quantity="one">%1$d source</item>
+        <item quantity="other">%1$d sources</item>
+    </plurals>
+</resources>

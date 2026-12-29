@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -17,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material3.Icon
@@ -37,7 +39,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import kotlinx.coroutines.delay
 import nuvio.composeapp.generated.resources.Res
@@ -73,12 +74,12 @@ import nuvio.composeapp.generated.resources.live_tv_sports_hub_watch
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_yellow_card
 import org.jetbrains.compose.resources.stringResource
 
-internal enum class LiveTvSportsSheetTab { Watch, Stats, Table }
+internal enum class LiveTvSportsSheetTab { Stats, Table, Watch }
 
 internal fun LiveTvSportsLeague.sheetTabs(): List<LiveTvSportsSheetTab> = buildList {
-    add(LiveTvSportsSheetTab.Watch)
     if (hasDetails) add(LiveTvSportsSheetTab.Stats)
     if (hasTable) add(LiveTvSportsSheetTab.Table)
+    add(LiveTvSportsSheetTab.Watch)
 }
 
 private const val LIVE_REFRESH_MILLIS = 60_000L
@@ -92,22 +93,109 @@ internal fun SportsSheetTabs(
     selected: LiveTvSportsSheetTab,
     onSelect: (LiveTvSportsSheetTab) -> Unit,
 ) {
+    val tokens = MaterialTheme.nuvio
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(26.dp))
+            .background(tokens.colors.surface)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         tabs.forEach { tab ->
-            LiveTvPanelFilterChip(
-                label = stringResource(
-                    when (tab) {
-                        LiveTvSportsSheetTab.Watch -> Res.string.live_tv_sports_hub_watch
-                        LiveTvSportsSheetTab.Stats -> Res.string.live_tv_sports_hub_stats
-                        LiveTvSportsSheetTab.Table -> Res.string.live_tv_sports_hub_table
-                    },
-                ),
-                selected = tab == selected,
-                onClick = { onSelect(tab) },
-            )
+            val isSelected = tab == selected
+            val isWatchCall = tab == LiveTvSportsSheetTab.Watch && !isSelected
+            val color = when {
+                isWatchCall -> tokens.colors.onAccent
+                isSelected -> tokens.colors.textPrimary
+                else -> tokens.colors.textSecondary
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        when {
+                            isWatchCall -> tokens.colors.accent
+                            isSelected -> tokens.colors.overlaySelected
+                            else -> Color.Transparent
+                        },
+                    )
+                    .clickable { onSelect(tab) }
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            ) {
+                if (isWatchCall) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        tint = color,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        when (tab) {
+                            LiveTvSportsSheetTab.Watch -> Res.string.live_tv_sports_hub_watch
+                            LiveTvSportsSheetTab.Stats -> Res.string.live_tv_sports_hub_stats
+                            LiveTvSportsSheetTab.Table -> Res.string.live_tv_sports_hub_table
+                        },
+                    ),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = color,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SportsPeriodTable(event: LiveTvSportsEvent, periods: LiveTvSportsPeriods) {
+    val tokens = MaterialTheme.nuvio
+    val width = if (periods.away.size > 5) 20.dp else 32.dp
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(tokens.shapes.compactCard)
+            .background(tokens.colors.surface)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row {
+            Box(Modifier.weight(1f))
+            periods.away.indices.forEach { index ->
+                SportsTableCell((index + 1).toString(), width, tokens.colors.textMuted, FontWeight.Medium)
+            }
+            SportsTableCell("T", 38.dp, tokens.colors.textMuted, FontWeight.Medium)
+        }
+        event.competitors.forEach { competitor ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = competitor.shortName.ifBlank { competitor.name },
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.colors.textPrimary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                (if (competitor.isHome) periods.home else periods.away).forEach { score ->
+                    SportsTableCell(score, width, tokens.colors.textSecondary, FontWeight.Normal)
+                }
+                SportsTableCell(
+                    text = if (competitor.isHome) periods.homeTotal else periods.awayTotal,
+                    width = 38.dp,
+                    color = tokens.colors.textPrimary,
+                    weight = FontWeight.Bold,
+                )
+            }
         }
     }
 }
@@ -153,6 +241,7 @@ internal fun SportsStatsTab(event: LiveTvSportsEvent, hideScores: Boolean) {
 @Composable
 private fun SportsDetailsContent(event: LiveTvSportsEvent, details: LiveTvSportsDetails) {
     val tokens = MaterialTheme.nuvio
+    if (details.periods != null) SportsPeriodTable(event, details.periods)
     if (details.moments.isNotEmpty()) {
         SportsSheetSection(stringResource(Res.string.live_tv_sports_hub_timeline))
         details.moments.forEach { moment -> SportsMomentRow(event, moment) }

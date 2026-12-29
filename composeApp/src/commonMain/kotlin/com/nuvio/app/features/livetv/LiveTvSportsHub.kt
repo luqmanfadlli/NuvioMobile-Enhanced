@@ -1,18 +1,13 @@
 package com.nuvio.app.features.livetv
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,23 +15,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
-import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -46,7 +34,6 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -67,22 +54,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.nuvio.app.core.ui.NuvioInputField
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
-import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
-import com.nuvio.app.features.calendar.rememberDateText
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_retry
-import nuvio.composeapp.generated.resources.live_tv_sports_broadcast
 import nuvio.composeapp.generated.resources.live_tv_sports_category_australian_football
 import nuvio.composeapp.generated.resources.live_tv_sports_category_baseball
 import nuvio.composeapp.generated.resources.live_tv_sports_category_basketball
@@ -99,47 +81,23 @@ import nuvio.composeapp.generated.resources.live_tv_sports_category_tennis
 import nuvio.composeapp.generated.resources.live_tv_sports_category_volleyball
 import nuvio.composeapp.generated.resources.live_tv_sports_empty_title
 import nuvio.composeapp.generated.resources.live_tv_sports_filter_live
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_channel_count
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_can_watch
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_empty_message
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_follow
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_following
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_games
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_highlights
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_my_teams
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_no_replays
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_no_streams
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_open_details
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_show_all_streams
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_video_clip
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_video_recap
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_video_condensed
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_video_full
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_replay_failed
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_catchup
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_no_teams_message
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_no_teams_title
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_pick_teams
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_reason_broadcaster
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_reason_guide
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_reason_name
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_replays
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_search_teams
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_table
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_teams_empty
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_teams_failed
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_today
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_tomorrow
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_unfollow
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_where_to_watch
-import nuvio.composeapp.generated.resources.live_tv_sports_hub_yesterday
-import nuvio.composeapp.generated.resources.live_tv_sports_live_badge
 import nuvio.composeapp.generated.resources.live_tv_sports_load_failed
-import nuvio.composeapp.generated.resources.live_tv_sports_no_channels
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.time.Instant
 
 @Stable
 internal class LiveTvSportsHub(
@@ -166,6 +124,15 @@ internal class LiveTvSportsHub(
 
     fun toggleTable(leagueId: String) {
         fullTables = if (leagueId in fullTables) fullTables - leagueId else fullTables + leagueId
+    }
+
+    fun hasSources(event: LiveTvSportsEvent): Boolean =
+        !channelMatches[event.key].isNullOrEmpty() || !addonMatches[event.key].isNullOrEmpty()
+
+    fun shownGroups(): List<LiveTvSportsGroup> {
+        val groups = page?.groups.orEmpty()
+        if (filter != LIVE_TV_SPORTS_FILTER_WATCH) return groups
+        return groups.map { it.copy(events = it.events.filter(::hasSources)) }.filter { it.events.isNotEmpty() }
     }
 
     fun isExpanded(group: LiveTvSportsGroup): Boolean = group.expandedByDefault != ("$filter/${group.key}" in toggledGroups)
@@ -243,6 +210,7 @@ internal fun rememberLiveTvSportsHub(
     LaunchedEffect(hub.page, hub.filter) {
         val page = hub.page ?: return@LaunchedEffect
         val isValid = hub.filter == LIVE_TV_SPORTS_FILTER_ALL || hub.filter == LIVE_TV_SPORTS_FILTER_MINE ||
+            hub.filter == LIVE_TV_SPORTS_FILTER_WATCH ||
             (hub.filter == LIVE_TV_SPORTS_FILTER_LIVE && page.liveCount > 0) ||
             page.categories.any { it.first.filterKey == hub.filter }
         if (!isValid && state.hasLoaded && !state.isLoading && !state.isLoadingDay) hub.filter = LIVE_TV_SPORTS_FILTER_ALL
@@ -255,6 +223,9 @@ private const val HALF_DAY_MILLIS = 12L * 60L * 60L * 1000L
 @Composable
 internal fun LiveTvSportsControls(hub: LiveTvSportsHub, allLabel: String) {
     val page = hub.page ?: LiveTvSportsPage()
+    if (hub.filter != LIVE_TV_SPORTS_FILTER_MINE && hub.filter != LIVE_TV_SPORTS_FILTER_LIVE) {
+        SportsDayStrip(selected = hub.day, onSelect = { hub.day = it })
+    }
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
@@ -264,7 +235,6 @@ internal fun LiveTvSportsControls(hub: LiveTvSportsHub, allLabel: String) {
                 label = allLabel,
                 selected = hub.filter == LIVE_TV_SPORTS_FILTER_ALL,
                 onClick = { hub.filter = LIVE_TV_SPORTS_FILTER_ALL },
-                count = page.total,
             )
         }
         item(key = "mine") {
@@ -274,7 +244,14 @@ internal fun LiveTvSportsControls(hub: LiveTvSportsHub, allLabel: String) {
                 onClick = { hub.filter = LIVE_TV_SPORTS_FILTER_MINE },
             )
         }
-        if (page.liveCount > 0) {
+        item(key = "watch") {
+            LiveTvPanelFilterChip(
+                label = stringResource(Res.string.live_tv_sports_hub_can_watch),
+                selected = hub.filter == LIVE_TV_SPORTS_FILTER_WATCH,
+                onClick = { hub.filter = LIVE_TV_SPORTS_FILTER_WATCH },
+            )
+        }
+        if (page.liveCount > 0 && (hub.day != 0 || hub.filter != LIVE_TV_SPORTS_FILTER_ALL)) {
             item(key = "live") {
                 LiveTvPanelFilterChip(
                     label = stringResource(Res.string.live_tv_sports_filter_live),
@@ -284,12 +261,11 @@ internal fun LiveTvSportsControls(hub: LiveTvSportsHub, allLabel: String) {
                 )
             }
         }
-        items(page.categories, key = { it.first.name }) { (category, count) ->
+        items(page.categories, key = { it.first.name }) { (category, _) ->
             LiveTvPanelFilterChip(
                 label = stringResource(category.labelRes),
                 selected = hub.filter == category.filterKey,
                 onClick = { hub.filter = category.filterKey },
-                count = count,
             )
         }
     }
@@ -310,29 +286,6 @@ internal fun LiveTvSportsControls(hub: LiveTvSportsHub, allLabel: String) {
             )
         }
     }
-    if (hub.filter != LIVE_TV_SPORTS_FILTER_MINE && hub.filter != LIVE_TV_SPORTS_FILTER_LIVE) {
-        LazyRow(
-            state = rememberLazyListState(initialFirstVisibleItemIndex = (hub.day + LIVE_TV_SPORTS_DAYS_BACK - 1).coerceAtLeast(0)),
-            modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-        ) {
-            items((-LIVE_TV_SPORTS_DAYS_BACK..LIVE_TV_SPORTS_DAYS_AHEAD).toList(), key = { it }) { offset ->
-                LiveTvPanelFilterChip(
-                    label = sportsDayLabel(offset),
-                    selected = hub.day == offset,
-                    onClick = { hub.day = offset },
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun sportsDayLabel(offset: Int): String = when (offset) {
-    -1 -> stringResource(Res.string.live_tv_sports_hub_yesterday)
-    0 -> stringResource(Res.string.live_tv_sports_hub_today)
-    1 -> stringResource(Res.string.live_tv_sports_hub_tomorrow)
-    else -> rememberDateText(liveTvSportsToday() + offset, "EEEMMMd")
 }
 
 internal fun LazyListScope.liveTvSportsHubContent(
@@ -341,6 +294,7 @@ internal fun LazyListScope.liveTvSportsHubContent(
     nowMillis: Long,
 ) {
     val page = hub.page
+    val groups = hub.shownGroups()
     val isMine = hub.filter == LIVE_TV_SPORTS_FILTER_MINE
     when {
         isMine && hub.follows.teams.isEmpty() -> item(key = "sports-no-teams") {
@@ -354,10 +308,10 @@ internal fun LazyListScope.liveTvSportsHubContent(
 
         hub.isShowingTables -> liveTvSportsFollowedTables(hub)
 
-        page == null || (page.groups.isEmpty() && (state.isLoading || state.isLoadingDay || !state.hasLoaded)) ->
+        page == null || (groups.isEmpty() && (state.isLoading || state.isLoadingDay || !state.hasLoaded)) ->
             item(key = "sports-loading") { SportsLoading() }
 
-        page.groups.isEmpty() && state.errorMessage != null -> item(key = "sports-error") {
+        groups.isEmpty() && state.errorMessage != null -> item(key = "sports-error") {
             HomeEmptyStateCard(
                 title = stringResource(Res.string.live_tv_sports_load_failed),
                 message = state.errorMessage,
@@ -366,34 +320,48 @@ internal fun LazyListScope.liveTvSportsHubContent(
             )
         }
 
-        page.groups.isEmpty() -> item(key = "sports-empty") {
+        groups.isEmpty() -> item(key = "sports-empty") {
             HomeEmptyStateCard(
                 title = stringResource(Res.string.live_tv_sports_empty_title),
                 message = stringResource(Res.string.live_tv_sports_hub_empty_message),
             )
         }
 
-        else -> page.groups.forEach { group ->
-            val isExpanded = hub.isExpanded(group)
-            item(key = "sports-group:${group.key}", contentType = "sports-group") {
-                SportsGroupHeader(group = group, isExpanded = isExpanded, onClick = { hub.toggle(group) })
-            }
-            if (isExpanded) {
-                items(
-                    items = group.events,
-                    key = { "sports:${group.key}:${it.key}" },
-                    contentType = { "sports-event" },
-                ) { event ->
-                    SportsEventCard(
-                        event = event,
-                        channelCount = hub.channelMatches[event.key]?.size ?: 0,
-                        addons = hub.addonMatches[event.key].orEmpty(),
-                        followedKeys = hub.follows.teamKeys,
-                        showLeague = group.title !is LiveTvSportsGroupTitle.League,
+        else -> {
+            if (page.liveRow.isNotEmpty() && hub.filter == LIVE_TV_SPORTS_FILTER_ALL) {
+                item(key = "sports-live", contentType = "sports-live") {
+                    SportsLiveRow(
+                        events = page.liveRow,
+                        total = page.liveCount,
                         hideScores = hub.follows.hideScores,
-                        nowMillis = nowMillis,
-                        onClick = { hub.openEventKey = event.key },
+                        onEventClick = { hub.openEventKey = it.key },
+                        onSeeAll = { hub.filter = LIVE_TV_SPORTS_FILTER_LIVE },
                     )
+                }
+            }
+            groups.forEach { group ->
+                val isExpanded = hub.isExpanded(group)
+                item(key = "sports-group:${group.key}", contentType = "sports-group") {
+                    SportsGroupHeader(group = group, isExpanded = isExpanded, onClick = { hub.toggle(group) })
+                }
+                if (isExpanded) {
+                    val lastKey = group.events.last().key
+                    items(
+                        items = group.events,
+                        key = { "sports:${group.key}:${it.key}" },
+                        contentType = { "sports-event" },
+                    ) { event ->
+                        SportsEventRow(
+                            event = event,
+                            hasSources = hub.hasSources(event),
+                            followedKeys = hub.follows.teamKeys,
+                            showLeague = group.title !is LiveTvSportsGroupTitle.League,
+                            hideScores = hub.follows.hideScores,
+                            isLast = event.key == lastKey,
+                            nowMillis = nowMillis,
+                            onClick = { hub.openEventKey = event.key },
+                        )
+                    }
                 }
             }
         }
@@ -411,31 +379,7 @@ internal fun SportsLoading() {
 }
 
 @Composable
-private fun SportsGroupHeader(group: LiveTvSportsGroup, isExpanded: Boolean, onClick: () -> Unit) {
-    val title = when (val title = group.title) {
-        LiveTvSportsGroupTitle.MyTeams -> stringResource(Res.string.live_tv_sports_hub_my_teams)
-        is LiveTvSportsGroupTitle.League -> title.league.label
-        is LiveTvSportsGroupTitle.Day -> sportsDayLabel(title.offset)
-    }
-    val league = (group.title as? LiveTvSportsGroupTitle.League)?.league
-    LiveTvGroupHeader(
-        title = title,
-        count = group.events.size,
-        isExpanded = isExpanded,
-        onClick = onClick,
-        badge = if (group.liveCount > 0) "${stringResource(Res.string.live_tv_sports_live_badge)} ${group.liveCount}" else null,
-        trailing = league?.let {
-            {
-                IconButton(onClick = { LiveTvSportsFollows.toggleLeague(it.id) }) {
-                    FollowIcon(isFollowed = group.isFollowed)
-                }
-            }
-        },
-    )
-}
-
-@Composable
-private fun FollowIcon(isFollowed: Boolean) {
+internal fun FollowIcon(isFollowed: Boolean) {
     val tokens = MaterialTheme.nuvio
     Icon(
         imageVector = if (isFollowed) Icons.Rounded.Star else Icons.Rounded.StarBorder,
@@ -507,191 +451,6 @@ private fun SportsLiveBadge(text: String) {
 }
 
 @Composable
-private fun SportsEventCard(
-    event: LiveTvSportsEvent,
-    channelCount: Int,
-    addons: List<LiveTvSportsAddonEvent>,
-    followedKeys: Set<String>,
-    showLeague: Boolean,
-    hideScores: Boolean,
-    nowMillis: Long,
-    onClick: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(tokens.shapes.compactCard)
-            .background(tokens.colors.surface)
-            .clickable(onClick = onClick)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (showLeague) sportsLeagueLine(event) else event.competition.orEmpty(),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelMedium,
-                color = tokens.colors.textMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            SportsStatus(event = event, hideScores = hideScores, nowMillis = nowMillis)
-        }
-        if (event.competitors.size >= 2) {
-            event.competitors.forEach { competitor ->
-                SportsCompetitorRow(
-                    event = event,
-                    competitor = competitor,
-                    isFollowed = event.teamKey(competitor)?.let { it in followedKeys } == true,
-                    hideScores = hideScores,
-                )
-            }
-        } else {
-            Text(
-                text = event.name,
-                style = MaterialTheme.typography.titleSmall,
-                color = tokens.colors.textPrimary,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        SportsSourceLine(event = event, channelCount = channelCount, addons = addons)
-    }
-}
-
-private fun sportsLeagueLine(event: LiveTvSportsEvent): String =
-    listOfNotNull(event.league.label, event.competition).joinToString(" · ")
-
-@Composable
-private fun SportsSourceLine(event: LiveTvSportsEvent, channelCount: Int, addons: List<LiveTvSportsAddonEvent>) {
-    val tokens = MaterialTheme.nuvio
-    val hasSources = channelCount > 0 || addons.isNotEmpty()
-    val text = when {
-        hasSources -> buildList {
-            if (channelCount > 0) {
-                add(pluralStringResource(Res.plurals.live_tv_sports_hub_channel_count, channelCount, channelCount))
-            }
-            addAll(addons.map { it.addonName }.distinct().take(3))
-        }.joinToString(" · ")
-        event.state == LiveTvSportsState.Finished -> stringResource(Res.string.live_tv_sports_hub_replays)
-        event.broadcasts.isNotEmpty() -> stringResource(Res.string.live_tv_sports_broadcast, event.broadcasts.take(3).joinToString(", "))
-        else -> return
-    }
-    val isPlayable = hasSources || event.state == LiveTvSportsState.Finished
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        if (isPlayable) {
-            Icon(
-                imageVector = if (hasSources) Icons.Rounded.PlayArrow else Icons.Rounded.Replay,
-                contentDescription = null,
-                tint = tokens.colors.accent,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = if (isPlayable) tokens.colors.accent else tokens.colors.textMuted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
-private fun SportsStatus(event: LiveTvSportsEvent, hideScores: Boolean, nowMillis: Long) {
-    val tokens = MaterialTheme.nuvio
-    when (event.state) {
-        LiveTvSportsState.Live -> Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            SportsLiveBadge(stringResource(Res.string.live_tv_sports_live_badge))
-            if (event.statusDetail.isNotBlank() && !hideScores) {
-                Text(
-                    text = event.statusDetail,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = tokens.colors.textSecondary,
-                    maxLines = 1,
-                )
-            }
-        }
-
-        LiveTvSportsState.Upcoming -> Text(
-            text = formatSportsStart(event.startMillis, nowMillis),
-            style = MaterialTheme.typography.labelMedium,
-            color = tokens.colors.accent,
-            fontWeight = FontWeight.SemiBold,
-        )
-
-        LiveTvSportsState.Finished -> Text(
-            text = event.statusDetail.takeIf { it.isNotBlank() && !hideScores } ?: formatSportsStart(event.startMillis, nowMillis),
-            style = MaterialTheme.typography.labelMedium,
-            color = tokens.colors.textMuted,
-            maxLines = 1,
-        )
-    }
-}
-
-private fun formatSportsStart(startMillis: Long, nowMillis: Long): String {
-    val zone = TimeZone.currentSystemDefault()
-    val start = Instant.fromEpochMilliseconds(startMillis).toLocalDateTime(zone)
-    val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(zone).date
-    val time = formatLiveTvEpgTime(startMillis)
-    if (start.date == today) return time
-    val (_, month, day) = start.date.toString().split('-')
-    return "$day/$month $time"
-}
-
-@Composable
-private fun SportsCompetitorRow(
-    event: LiveTvSportsEvent,
-    competitor: LiveTvSportsCompetitor,
-    isFollowed: Boolean,
-    hideScores: Boolean,
-    onFollowClick: (() -> Unit)? = null,
-) {
-    val tokens = MaterialTheme.nuvio
-    val isLoser = !hideScores && event.state == LiveTvSportsState.Finished &&
-        !competitor.isWinner && event.competitors.any { it.isWinner }
-    val textColor = if (isLoser) tokens.colors.textMuted else tokens.colors.textPrimary
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        SportsLogo(url = competitor.logoUrl, size = 26.dp)
-        Text(
-            text = competitor.name,
-            style = MaterialTheme.typography.titleSmall,
-            color = textColor,
-            fontWeight = if (competitor.isWinner && !hideScores) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        when {
-            onFollowClick != null -> IconButton(onClick = onFollowClick) { FollowIcon(isFollowed) }
-            isFollowed -> Icon(
-                imageVector = Icons.Rounded.Star,
-                contentDescription = null,
-                tint = tokens.colors.warning,
-                modifier = Modifier.size(14.dp),
-            )
-        }
-        if (event.state != LiveTvSportsState.Upcoming && !hideScores && !competitor.score.isNullOrBlank()) {
-            Text(
-                text = competitor.score,
-                style = MaterialTheme.typography.titleMedium,
-                color = textColor,
-                fontWeight = FontWeight.Bold,
-            )
-        }
-    }
-}
-
-@Composable
 internal fun SportsLogo(url: String?, size: Dp, fallback: ImageVector = Icons.Rounded.EmojiEvents) {
     Box(modifier = Modifier.size(size), contentAlignment = Alignment.Center) {
         if (!url.isNullOrBlank()) {
@@ -710,293 +469,6 @@ internal fun SportsLogo(url: String?, size: Dp, fallback: ImageVector = Icons.Ro
             )
         }
     }
-}
-
-@Composable
-internal fun LiveTvSportsSheets(
-    hub: LiveTvSportsHub,
-    events: List<LiveTvSportsEvent>,
-    nowMillis: Long,
-    onChannelClick: (LiveTvChannel) -> Unit,
-    onAddonEventClick: (LiveTvSportsAddonEvent) -> Unit,
-    onStreamsClick: (LiveTvSportsAddonEvent) -> Unit,
-    onStreamPlay: (LiveTvSportsStreamPlayback) -> Unit,
-    onVodClick: (LiveTvVodPlayback) -> Unit,
-) {
-    val event = remember(events, hub.openEventKey) { hub.openEventKey?.let { key -> events.firstOrNull { it.key == key } } }
-    if (event != null) {
-        SportsEventSheet(
-            event = event,
-            channels = hub.channelMatches[event.key].orEmpty(),
-            addonEvents = hub.addonMatches[event.key].orEmpty(),
-            follows = hub.follows,
-            nowMillis = nowMillis,
-            onChannelClick = onChannelClick,
-            onAddonEventClick = onAddonEventClick,
-            onStreamsClick = onStreamsClick,
-            onStreamPlay = onStreamPlay,
-            onVodClick = onVodClick,
-            onDismiss = { hub.openEventKey = null },
-        )
-    }
-    if (hub.isPickingTeams) {
-        SportsTeamPickerSheet(follows = hub.follows, onDismiss = { hub.isPickingTeams = false })
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SportsEventSheet(
-    event: LiveTvSportsEvent,
-    channels: List<LiveTvSportsChannelMatch>,
-    addonEvents: List<LiveTvSportsAddonEvent>,
-    follows: LiveTvSportsFollowState,
-    nowMillis: Long,
-    onChannelClick: (LiveTvChannel) -> Unit,
-    onAddonEventClick: (LiveTvSportsAddonEvent) -> Unit,
-    onStreamsClick: (LiveTvSportsAddonEvent) -> Unit,
-    onStreamPlay: (LiveTvSportsStreamPlayback) -> Unit,
-    onVodClick: (LiveTvVodPlayback) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val tokens = MaterialTheme.nuvio
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val coroutineScope = rememberCoroutineScope()
-    val isFinished = event.state == LiveTvSportsState.Finished
-    val replays by produceState<LiveTvSportsReplays?>(null, event.key, isFinished) {
-        value = if (isFinished) LiveTvSportsAddonRepository.findReplays(event) else null
-    }
-    val videos by produceState<List<LiveTvSportsVideo>?>(null, event.key, isFinished) {
-        value = if (isFinished) LiveTvSportsVideoRepository.find(event) else null
-    }
-    var openingId by remember { mutableStateOf<String?>(null) }
-    var tab by remember(event.key) { mutableStateOf(LiveTvSportsSheetTab.Watch) }
-    val tabs = remember(event.league) { event.league.sheetTabs() }
-    fun dismissThen(action: () -> Unit) {
-        coroutineScope.launch {
-            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-            action()
-        }
-    }
-
-    fun <T : Any> open(id: String, load: suspend () -> T?, play: (T) -> Unit) {
-        if (openingId != null) return
-        openingId = id
-        coroutineScope.launch {
-            val playback = load()
-            openingId = null
-            if (playback == null) {
-                NuvioToastController.show(getString(Res.string.live_tv_sports_hub_replay_failed))
-            } else {
-                dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                play(playback)
-            }
-        }
-    }
-
-    val addonStreams = remember(event.key) { mutableStateMapOf<String, LiveTvSportsStreams>() }
-    val addonItems = (addonEvents + replays?.events.orEmpty()).distinctBy { it.streamKey }
-    LaunchedEffect(event.key, addonItems.map { it.streamKey }) {
-        addonItems.filter { it.streamKey !in addonStreams }.forEach { item ->
-            launch { addonStreams[item.streamKey] = LiveTvSportsStreamRepository.streams(item) }
-        }
-    }
-    val addonActions = SportsAddonActions(
-        openingId = openingId,
-        onPlay = { item, listed, index ->
-            val stream = listed.streams[index]
-            if (stream.playsFromSportsHub) {
-                open(
-                    id = "${item.streamKey}#$index",
-                    load = { LiveTvSportsStreamRepository.playable(item, listed, stream) },
-                    play = { playable ->
-                        if (playable.playableDirectUrl != null) {
-                            onStreamPlay(LiveTvSportsStreamPlayback(item, playable))
-                        } else {
-                            onStreamsClick(item)
-                        }
-                    },
-                )
-            } else {
-                dismissThen { onStreamsClick(item) }
-            }
-        },
-        onDetails = { item -> dismissThen { onAddonEventClick(item) } },
-    )
-
-    NuvioModalBottomSheet(onDismissRequest = { dismissThen {} }, sheetState = sheetState) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = sportsLeagueLine(event),
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = tokens.colors.textMuted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                SportsStatus(event = event, hideScores = follows.hideScores, nowMillis = nowMillis)
-            }
-            if (event.competitors.size >= 2) {
-                event.competitors.forEach { competitor ->
-                    val team = event.followableTeam(competitor)
-                    SportsCompetitorRow(
-                        event = event,
-                        competitor = competitor,
-                        isFollowed = event.teamKey(competitor)?.let { it in follows.teamKeys } == true,
-                        hideScores = follows.hideScores,
-                        onFollowClick = team?.let { { LiveTvSportsFollows.toggleTeam(it) } },
-                    )
-                }
-            } else {
-                Text(
-                    text = event.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = tokens.colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            if (event.broadcasts.isNotEmpty()) {
-                Text(
-                    text = stringResource(Res.string.live_tv_sports_broadcast, event.broadcasts.joinToString(", ")),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textMuted,
-                )
-            }
-        }
-        if (tabs.size > 1) {
-            SportsSheetTabs(tabs = tabs, selected = tab, onSelect = { tab = it })
-        }
-        if (tab == LiveTvSportsSheetTab.Stats) SportsStatsTab(event = event, hideScores = follows.hideScores)
-        if (tab == LiveTvSportsSheetTab.Table) {
-            SportsTableTab(event = event, followedKeys = follows.teamKeys, hideScores = follows.hideScores)
-        }
-        if (tab == LiveTvSportsSheetTab.Watch) {
-            val liveChannels = if (isFinished) emptyList() else channels
-            if (addonEvents.isNotEmpty() || !isFinished) {
-                SportsSheetSection(stringResource(Res.string.live_tv_sports_hub_where_to_watch))
-                SportsAddonStreams(items = addonEvents, streams = addonStreams, actions = addonActions)
-                liveChannels.forEach { match ->
-                    SportsSourceRow(
-                        title = match.channel.name,
-                        subtitle = listOfNotNull(sportsMatchReason(match), match.channel.playlistName).joinToString(" · "),
-                        logoUrl = match.channel.logoUrl,
-                        fallback = Icons.Rounded.Tv,
-                        onClick = { dismissThen { onChannelClick(match.channel) } },
-                    )
-                }
-                if (addonEvents.isEmpty() && liveChannels.isEmpty()) {
-                    SportsSheetNote(stringResource(Res.string.live_tv_sports_no_channels))
-                }
-            }
-            if (isFinished) {
-                SportsSheetSection(stringResource(Res.string.live_tv_sports_hub_replays))
-                SportsReplays(
-                    replays = replays?.events?.filterNot { replay -> addonEvents.any { it.streamKey == replay.streamKey } },
-                    streams = addonStreams,
-                    addonActions = addonActions,
-                    channels = channels,
-                    videos = videos,
-                    openingId = openingId,
-                    onChannelClick = { match -> open(match.channel.id, { catchupPlayback(event, match) }, onVodClick) },
-                    onVideoClick = { video -> open(video.id, { videoPlayback(video) }, onVodClick) },
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-    }
-}
-
-private suspend fun videoPlayback(video: LiveTvSportsVideo): LiveTvVodPlayback? =
-    LiveTvSportsVideoRepository.playableUrl(video)?.let { url ->
-        LiveTvVodPlayback(
-            id = "sports-video:${video.id}",
-            title = video.title,
-            streamUrl = url,
-            headers = emptyMap(),
-            streamType = null,
-            posterUrl = null,
-        )
-    }
-
-@Composable
-private fun SportsReplays(
-    replays: List<LiveTvSportsAddonEvent>?,
-    streams: Map<String, LiveTvSportsStreams>,
-    addonActions: SportsAddonActions,
-    channels: List<LiveTvSportsChannelMatch>,
-    videos: List<LiveTvSportsVideo>?,
-    openingId: String?,
-    onChannelClick: (LiveTvSportsChannelMatch) -> Unit,
-    onVideoClick: (LiveTvSportsVideo) -> Unit,
-) {
-    val (highlights, fullReplays) = replays.orEmpty().partition { it.isHighlights }
-    val (fullVideos, shortVideos) = videos.orEmpty().partition { it.kind == LiveTvSportsVideoKind.Full }
-    SportsAddonStreams(items = fullReplays, streams = streams, actions = addonActions)
-    channels.forEach { match ->
-        SportsSourceRow(
-            title = match.channel.name,
-            subtitle = listOfNotNull(
-                stringResource(Res.string.live_tv_sports_hub_catchup),
-                sportsMatchReason(match),
-                match.channel.playlistName,
-            ).joinToString(" · "),
-            logoUrl = match.channel.logoUrl,
-            fallback = Icons.Rounded.Tv,
-            isOpening = openingId == match.channel.id,
-            onClick = { onChannelClick(match) },
-        )
-    }
-    fullVideos.forEach { video -> SportsVideoRow(video, openingId == video.id) { onVideoClick(video) } }
-    SportsAddonStreams(items = highlights, streams = streams, actions = addonActions)
-    shortVideos.forEach { video -> SportsVideoRow(video, openingId == video.id) { onVideoClick(video) } }
-    when {
-        replays == null || videos == null -> SportsLoading()
-        replays.isEmpty() && channels.isEmpty() && videos.isEmpty() ->
-            SportsSheetNote(stringResource(Res.string.live_tv_sports_hub_no_replays))
-    }
-}
-
-@Composable
-private fun SportsVideoRow(video: LiveTvSportsVideo, isOpening: Boolean, onClick: () -> Unit) {
-    val kind = stringResource(
-        when (video.kind) {
-            LiveTvSportsVideoKind.Full -> Res.string.live_tv_sports_hub_video_full
-            LiveTvSportsVideoKind.Condensed -> Res.string.live_tv_sports_hub_video_condensed
-            LiveTvSportsVideoKind.Recap -> Res.string.live_tv_sports_hub_video_recap
-            LiveTvSportsVideoKind.Highlights -> Res.string.live_tv_sports_hub_highlights
-            LiveTvSportsVideoKind.Clip -> Res.string.live_tv_sports_hub_video_clip
-        },
-    )
-    SportsSourceRow(
-        title = video.title,
-        subtitle = listOfNotNull(
-            if (video.youTubeId != null) "YouTube" else null,
-            video.provider,
-            kind,
-            video.duration,
-        ).distinct().joinToString(" · "),
-        logoUrl = null,
-        fallback = Icons.Rounded.SmartDisplay,
-        isOpening = isOpening,
-        onClick = onClick,
-    )
-}
-
-private fun LiveTvSportsEvent.followableTeam(competitor: LiveTvSportsCompetitor): LiveTvSportsTeam? {
-    val teamId = competitor.teamId ?: return null
-    if (liveTvSportsLeague(league.id)?.hasTeams != true) return null
-    return LiveTvSportsTeam(teamId, league.id, competitor.name, competitor.logoUrl)
-}
-
-@Composable
-private fun sportsMatchReason(match: LiveTvSportsChannelMatch): String = when (match.reason) {
-    LiveTvSportsMatchReason.Guide -> stringResource(Res.string.live_tv_sports_hub_reason_guide, match.program?.title.orEmpty())
-    LiveTvSportsMatchReason.ChannelName -> stringResource(Res.string.live_tv_sports_hub_reason_name)
-    LiveTvSportsMatchReason.Broadcaster -> stringResource(Res.string.live_tv_sports_hub_reason_broadcaster)
 }
 
 @Composable
@@ -1020,183 +492,11 @@ internal fun SportsSheetNote(text: String) {
     )
 }
 
-private class SportsAddonActions(
-    val openingId: String?,
-    val onPlay: (item: LiveTvSportsAddonEvent, listed: LiveTvSportsStreams, index: Int) -> Unit,
-    val onDetails: (LiveTvSportsAddonEvent) -> Unit,
-)
-
-private const val STREAMS_SHOWN_PER_ADDON = 8
-
-@Composable
-private fun SportsAddonStreams(
-    items: List<LiveTvSportsAddonEvent>,
-    streams: Map<String, LiveTvSportsStreams>,
-    actions: SportsAddonActions,
-) {
-    items.groupBy { it.manifestUrl.ifBlank { it.addonName } }.forEach { (addonKey, addonItems) ->
-        key(addonKey) { SportsAddonGroup(items = addonItems, streams = streams, actions = actions) }
-    }
-}
-
-@Composable
-private fun SportsAddonGroup(
-    items: List<LiveTvSportsAddonEvent>,
-    streams: Map<String, LiveTvSportsStreams>,
-    actions: SportsAddonActions,
-) {
-    val tokens = MaterialTheme.nuvio
-    var showAll by remember { mutableStateOf(false) }
-    val isLoading = items.any { it.streamKey !in streams }
-    val rows = items.flatMap { item ->
-        val listed = streams[item.streamKey] ?: return@flatMap emptyList()
-        listed.streams.indices.map { index -> Triple(item, listed, index) }
-    }
-    val addon = items.first()
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
-    ) {
-        Text(
-            text = if (addon.isHighlights) {
-                "${addon.addonName} · ${stringResource(Res.string.live_tv_sports_hub_highlights)}"
-            } else {
-                addon.addonName
-            },
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.titleSmall,
-            color = tokens.colors.textPrimary,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (isLoading) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                color = tokens.colors.accent,
-                strokeWidth = 2.dp,
-            )
-        }
-    }
-    val shown = if (showAll) rows else rows.take(STREAMS_SHOWN_PER_ADDON)
-    shown.forEach { (item, listed, index) ->
-        val stream = listed.streams[index]
-        val label = remember(stream) { sportsStreamLabel(stream.name, stream.description, item.name) }
-        SportsSourceRow(
-            title = label.title,
-            subtitle = label.details ?: item.name.takeIf { it != label.title }.orEmpty(),
-            logoUrl = stream.addonLogo,
-            fallback = Icons.Rounded.Extension,
-            isOpening = actions.openingId == "${item.streamKey}#$index",
-            onClick = { actions.onPlay(item, listed, index) },
-            onLongClick = if (item.opensDetails) {
-                { actions.onDetails(item) }
-            } else {
-                null
-            },
-            maxLines = 2,
-            badge = label.quality,
-        )
-    }
-    if (rows.size > shown.size) {
-        Text(
-            text = stringResource(Res.string.live_tv_sports_hub_show_all_streams, rows.size),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { showAll = true }
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            style = MaterialTheme.typography.labelLarge,
-            color = tokens.colors.accent,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-    if (rows.isEmpty() && !isLoading) {
-        val withDetails = items.filter { it.opensDetails }
-        if (withDetails.isEmpty()) SportsSheetNote(stringResource(Res.string.live_tv_sports_hub_no_streams))
-        withDetails.forEach { item ->
-            SportsSourceRow(
-                title = item.name,
-                subtitle = stringResource(Res.string.live_tv_sports_hub_open_details),
-                logoUrl = null,
-                fallback = Icons.Rounded.Extension,
-                onClick = { actions.onDetails(item) },
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun SportsSourceRow(
-    title: String,
-    subtitle: String,
-    logoUrl: String?,
-    fallback: ImageVector,
-    onClick: () -> Unit,
-    isOpening: Boolean = false,
-    onLongClick: (() -> Unit)? = null,
-    maxLines: Int = 1,
-    badge: String? = null,
-) {
-    val tokens = MaterialTheme.nuvio
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        SportsLogo(url = logoUrl, size = 36.dp, fallback = fallback)
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = tokens.colors.textPrimary,
-                maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle.isNotBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textMuted,
-                    maxLines = maxLines,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (badge != null) {
-            Text(
-                text = badge,
-                style = MaterialTheme.typography.labelMedium,
-                color = tokens.colors.accent,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-            )
-        }
-        if (isOpening) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(20.dp),
-                color = tokens.colors.accent,
-                strokeWidth = 2.dp,
-            )
-        } else {
-            Icon(
-                imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = null,
-                tint = tokens.colors.accent,
-            )
-        }
-    }
-}
-
 private val teamPickerLeagues = liveTvSportsLeagues.filter { it.hasTeams }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SportsTeamPickerSheet(follows: LiveTvSportsFollowState, onDismiss: () -> Unit) {
+internal fun SportsTeamPickerSheet(follows: LiveTvSportsFollowState, onDismiss: () -> Unit) {
     val tokens = MaterialTheme.nuvio
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
