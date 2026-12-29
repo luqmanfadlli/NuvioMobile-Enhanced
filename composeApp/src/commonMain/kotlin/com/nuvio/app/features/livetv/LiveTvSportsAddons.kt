@@ -65,6 +65,7 @@ data class LiveTvSportsAddonEvent(
     val isDayOnly: Boolean = false,
     val isHighlights: Boolean = false,
     val opensDetails: Boolean = true,
+    val manifestUrl: String = "",
 )
 
 data class LiveTvSportsAddonSource(
@@ -205,7 +206,7 @@ object LiveTvSportsAddonRepository {
             val events = state.sources.filter { it.enabled }
                 .flatMap { it.catalogs }
                 .flatMap { loaded[it.key]?.events.orEmpty() }
-                .distinctBy { "${it.type}:${it.id}" }
+                .distinctBy { "${it.manifestUrl}:${it.type}:${it.id}" }
             if (events == state.events) state else state.copy(events = events)
         }
     }
@@ -240,7 +241,7 @@ object LiveTvSportsAddonRepository {
         }
         val result = LiveTvSportsReplays(
             hasCatalogs = catalogs.isNotEmpty(),
-            events = found.distinctBy { "${it.addonName}:${it.id}" }.sortedBy { it.isHighlights },
+            events = found.distinctBy { "${it.manifestUrl}:${it.type}:${it.id}" }.sortedBy { it.isHighlights },
             fetchedAtMs = now,
         )
         if (replays.size >= MaxCachedReplays) replays.clear()
@@ -362,6 +363,7 @@ internal fun parseSportsAddonCatalog(
             timeMillis = time?.millis,
             isDayOnly = time?.isDayOnly == true,
             opensDetails = catalog.opensDetails,
+            manifestUrl = catalog.manifestUrl,
             isHighlights = catalog.isHighlights || name.contains("highlight", ignoreCase = true),
         )
     }

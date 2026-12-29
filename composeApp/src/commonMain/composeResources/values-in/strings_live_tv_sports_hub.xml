@@ -25,11 +25,14 @@
     <string name="live_tv_sports_hub_teams_failed">Gagal memuat tim. Coba lagi nanti.</string>
     <string name="live_tv_sports_hub_teams_empty">Tim tidak ditemukan.</string>
     <string name="live_tv_sports_hub_catchup">Catch-up</string>
-    <string name="live_tv_sports_hub_replay_failed">Tayangan ulang ini gagal dibuka.</string>
+    <string name="live_tv_sports_hub_replay_failed">Video ini gagal dibuka.</string>
     <string name="live_tv_sports_hub_video_full">Tayangan penuh</string>
     <string name="live_tv_sports_hub_video_condensed">Versi ringkas</string>
     <string name="live_tv_sports_hub_video_recap">Rangkuman</string>
     <string name="live_tv_sports_hub_video_clip">Klip</string>
+    <string name="live_tv_sports_hub_no_streams">Belum ada stream saat ini.</string>
+    <string name="live_tv_sports_hub_open_details">Buka detail</string>
+    <string name="live_tv_sports_hub_show_all_streams">Tampilkan semua %1$d stream</string>
     <plurals name="live_tv_sports_hub_channel_count">
         <item quantity="other">%1$d channel</item>
     </plurals>

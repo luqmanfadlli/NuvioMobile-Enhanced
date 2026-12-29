@@ -25,11 +25,14 @@
     <string name="live_tv_sports_hub_teams_failed">Couldn't load teams. Try again later.</string>
     <string name="live_tv_sports_hub_teams_empty">No teams found.</string>
     <string name="live_tv_sports_hub_catchup">Catch-up</string>
-    <string name="live_tv_sports_hub_replay_failed">Couldn't open this replay.</string>
+    <string name="live_tv_sports_hub_replay_failed">Couldn't open this video.</string>
     <string name="live_tv_sports_hub_video_full">Full replay</string>
     <string name="live_tv_sports_hub_video_condensed">Condensed</string>
     <string name="live_tv_sports_hub_video_recap">Recap</string>
     <string name="live_tv_sports_hub_video_clip">Clip</string>
+    <string name="live_tv_sports_hub_no_streams">No streams right now.</string>
+    <string name="live_tv_sports_hub_open_details">Open details</string>
+    <string name="live_tv_sports_hub_show_all_streams">Show all %1$d streams</string>
     <plurals name="live_tv_sports_hub_channel_count">
         <item quantity="one">%1$d channel</item>
         <item quantity="other">%1$d channels</item>

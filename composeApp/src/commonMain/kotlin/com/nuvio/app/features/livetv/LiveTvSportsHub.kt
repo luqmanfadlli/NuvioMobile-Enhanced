@@ -1,7 +1,9 @@
 package com.nuvio.app.features.livetv
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +45,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -102,6 +106,9 @@ import nuvio.composeapp.generated.resources.live_tv_sports_hub_following
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_highlights
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_my_teams
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_no_replays
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_no_streams
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_open_details
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_show_all_streams
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_video_clip
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_video_recap
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_video_condensed
@@ -667,6 +674,8 @@ internal fun LiveTvSportsSheets(
     nowMillis: Long,
     onChannelClick: (LiveTvChannel) -> Unit,
     onAddonEventClick: (LiveTvSportsAddonEvent) -> Unit,
+    onStreamsClick: (LiveTvSportsAddonEvent) -> Unit,
+    onStreamPlay: (LiveTvSportsStreamPlayback) -> Unit,
     onVodClick: (LiveTvVodPlayback) -> Unit,
 ) {
     val event = remember(events, hub.openEventKey) { hub.openEventKey?.let { key -> events.firstOrNull { it.key == key } } }
@@ -679,6 +688,8 @@ internal fun LiveTvSportsSheets(
             nowMillis = nowMillis,
             onChannelClick = onChannelClick,
             onAddonEventClick = onAddonEventClick,
+            onStreamsClick = onStreamsClick,
+            onStreamPlay = onStreamPlay,
             onVodClick = onVodClick,
             onDismiss = { hub.openEventKey = null },
         )
@@ -698,6 +709,8 @@ private fun SportsEventSheet(
     nowMillis: Long,
     onChannelClick: (LiveTvChannel) -> Unit,
     onAddonEventClick: (LiveTvSportsAddonEvent) -> Unit,
+    onStreamsClick: (LiveTvSportsAddonEvent) -> Unit,
+    onStreamPlay: (LiveTvSportsStreamPlayback) -> Unit,
     onVodClick: (LiveTvVodPlayback) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -719,7 +732,7 @@ private fun SportsEventSheet(
         }
     }
 
-    fun openReplay(id: String, load: suspend () -> LiveTvVodPlayback?) {
+    fun <T : Any> open(id: String, load: suspend () -> T?, play: (T) -> Unit) {
         if (openingId != null) return
         openingId = id
         coroutineScope.launch {
@@ -729,10 +742,40 @@ private fun SportsEventSheet(
                 NuvioToastController.show(getString(Res.string.live_tv_sports_hub_replay_failed))
             } else {
                 dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
-                onVodClick(playback)
+                play(playback)
             }
         }
     }
+
+    val addonStreams = remember(event.key) { mutableStateMapOf<String, LiveTvSportsStreams>() }
+    val addonItems = (addonEvents + replays?.events.orEmpty()).distinctBy { it.streamKey }
+    LaunchedEffect(event.key, addonItems.map { it.streamKey }) {
+        addonItems.filter { it.streamKey !in addonStreams }.forEach { item ->
+            launch { addonStreams[item.streamKey] = LiveTvSportsStreamRepository.streams(item) }
+        }
+    }
+    val addonActions = SportsAddonActions(
+        openingId = openingId,
+        onPlay = { item, listed, index ->
+            val stream = listed.streams[index]
+            if (stream.playsFromSportsHub) {
+                open(
+                    id = "${item.streamKey}#$index",
+                    load = { LiveTvSportsStreamRepository.playable(item, listed, stream) },
+                    play = { playable ->
+                        if (playable.playableDirectUrl != null) {
+                            onStreamPlay(LiveTvSportsStreamPlayback(item, playable))
+                        } else {
+                            onStreamsClick(item)
+                        }
+                    },
+                )
+            } else {
+                dismissThen { onStreamsClick(item) }
+            }
+        },
+        onDetails = { item -> dismissThen { onAddonEventClick(item) } },
+    )
 
     NuvioModalBottomSheet(onDismissRequest = { dismissThen {} }, sheetState = sheetState) {
         Column(
@@ -780,9 +823,7 @@ private fun SportsEventSheet(
         val liveChannels = if (isFinished) emptyList() else channels
         if (addonEvents.isNotEmpty() || !isFinished) {
             SportsSheetSection(stringResource(Res.string.live_tv_sports_hub_where_to_watch))
-            addonEvents.forEach { item ->
-                SportsAddonRow(item = item, onClick = { dismissThen { onAddonEventClick(item) } })
-            }
+            SportsAddonStreams(items = addonEvents, streams = addonStreams, actions = addonActions)
             liveChannels.forEach { match ->
                 SportsSourceRow(
                     title = match.channel.name,
@@ -799,13 +840,14 @@ private fun SportsEventSheet(
         if (isFinished) {
             SportsSheetSection(stringResource(Res.string.live_tv_sports_hub_replays))
             SportsReplays(
-                replays = replays,
+                replays = replays?.events?.filterNot { replay -> addonEvents.any { it.streamKey == replay.streamKey } },
+                streams = addonStreams,
+                addonActions = addonActions,
                 channels = channels,
                 videos = videos,
                 openingId = openingId,
-                onAddonEventClick = { item -> dismissThen { onAddonEventClick(item) } },
-                onChannelClick = { match -> openReplay(match.channel.id) { catchupPlayback(event, match) } },
-                onVideoClick = { video -> openReplay(video.id) { videoPlayback(video) } },
+                onChannelClick = { match -> open(match.channel.id, { catchupPlayback(event, match) }, onVodClick) },
+                onVideoClick = { video -> open(video.id, { videoPlayback(video) }, onVodClick) },
             )
         }
         Spacer(modifier = Modifier.height(20.dp))
@@ -826,17 +868,18 @@ private suspend fun videoPlayback(video: LiveTvSportsVideo): LiveTvVodPlayback? 
 
 @Composable
 private fun SportsReplays(
-    replays: LiveTvSportsReplays?,
+    replays: List<LiveTvSportsAddonEvent>?,
+    streams: Map<String, LiveTvSportsStreams>,
+    addonActions: SportsAddonActions,
     channels: List<LiveTvSportsChannelMatch>,
     videos: List<LiveTvSportsVideo>?,
     openingId: String?,
-    onAddonEventClick: (LiveTvSportsAddonEvent) -> Unit,
     onChannelClick: (LiveTvSportsChannelMatch) -> Unit,
     onVideoClick: (LiveTvSportsVideo) -> Unit,
 ) {
-    val (highlights, fullReplays) = replays?.events.orEmpty().partition { it.isHighlights }
+    val (highlights, fullReplays) = replays.orEmpty().partition { it.isHighlights }
     val (fullVideos, shortVideos) = videos.orEmpty().partition { it.kind == LiveTvSportsVideoKind.Full }
-    fullReplays.forEach { item -> SportsAddonRow(item = item, onClick = { onAddonEventClick(item) }) }
+    SportsAddonStreams(items = fullReplays, streams = streams, actions = addonActions)
     channels.forEach { match ->
         SportsSourceRow(
             title = match.channel.name,
@@ -852,11 +895,11 @@ private fun SportsReplays(
         )
     }
     fullVideos.forEach { video -> SportsVideoRow(video, openingId == video.id) { onVideoClick(video) } }
-    highlights.forEach { item -> SportsAddonRow(item = item, onClick = { onAddonEventClick(item) }) }
+    SportsAddonStreams(items = highlights, streams = streams, actions = addonActions)
     shortVideos.forEach { video -> SportsVideoRow(video, openingId == video.id) { onVideoClick(video) } }
     when {
         replays == null || videos == null -> SportsLoading()
-        replays.events.isEmpty() && channels.isEmpty() && videos.isEmpty() ->
+        replays.isEmpty() && channels.isEmpty() && videos.isEmpty() ->
             SportsSheetNote(stringResource(Res.string.live_tv_sports_hub_no_replays))
     }
 }
@@ -921,21 +964,113 @@ private fun SportsSheetNote(text: String) {
     )
 }
 
+private class SportsAddonActions(
+    val openingId: String?,
+    val onPlay: (item: LiveTvSportsAddonEvent, listed: LiveTvSportsStreams, index: Int) -> Unit,
+    val onDetails: (LiveTvSportsAddonEvent) -> Unit,
+)
+
+private const val STREAMS_SHOWN_PER_ADDON = 8
+
 @Composable
-private fun SportsAddonRow(item: LiveTvSportsAddonEvent, onClick: () -> Unit) {
-    SportsSourceRow(
-        title = item.name,
-        subtitle = if (item.isHighlights) {
-            "${item.addonName} · ${stringResource(Res.string.live_tv_sports_hub_highlights)}"
-        } else {
-            item.addonName
-        },
-        logoUrl = null,
-        fallback = Icons.Rounded.Extension,
-        onClick = onClick,
-    )
+private fun SportsAddonStreams(
+    items: List<LiveTvSportsAddonEvent>,
+    streams: Map<String, LiveTvSportsStreams>,
+    actions: SportsAddonActions,
+) {
+    items.groupBy { it.manifestUrl.ifBlank { it.addonName } }.forEach { (addonKey, addonItems) ->
+        key(addonKey) { SportsAddonGroup(items = addonItems, streams = streams, actions = actions) }
+    }
 }
 
+@Composable
+private fun SportsAddonGroup(
+    items: List<LiveTvSportsAddonEvent>,
+    streams: Map<String, LiveTvSportsStreams>,
+    actions: SportsAddonActions,
+) {
+    val tokens = MaterialTheme.nuvio
+    var showAll by remember { mutableStateOf(false) }
+    val isLoading = items.any { it.streamKey !in streams }
+    val rows = items.flatMap { item ->
+        val listed = streams[item.streamKey] ?: return@flatMap emptyList()
+        listed.streams.indices.map { index -> Triple(item, listed, index) }
+    }
+    val addon = items.first()
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
+    ) {
+        Text(
+            text = if (addon.isHighlights) {
+                "${addon.addonName} · ${stringResource(Res.string.live_tv_sports_hub_highlights)}"
+            } else {
+                addon.addonName
+            },
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall,
+            color = tokens.colors.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                color = tokens.colors.accent,
+                strokeWidth = 2.dp,
+            )
+        }
+    }
+    val shown = if (showAll) rows else rows.take(STREAMS_SHOWN_PER_ADDON)
+    shown.forEach { (item, listed, index) ->
+        val stream = listed.streams[index]
+        val label = remember(stream) { sportsStreamLabel(stream.name, stream.description, item.name) }
+        SportsSourceRow(
+            title = label.title,
+            subtitle = label.details ?: item.name.takeIf { it != label.title }.orEmpty(),
+            logoUrl = stream.addonLogo,
+            fallback = Icons.Rounded.Extension,
+            isOpening = actions.openingId == "${item.streamKey}#$index",
+            onClick = { actions.onPlay(item, listed, index) },
+            onLongClick = if (item.opensDetails) {
+                { actions.onDetails(item) }
+            } else {
+                null
+            },
+            maxLines = 2,
+            badge = label.quality,
+        )
+    }
+    if (rows.size > shown.size) {
+        Text(
+            text = stringResource(Res.string.live_tv_sports_hub_show_all_streams, rows.size),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { showAll = true }
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = tokens.colors.accent,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+    if (rows.isEmpty() && !isLoading) {
+        val withDetails = items.filter { it.opensDetails }
+        if (withDetails.isEmpty()) SportsSheetNote(stringResource(Res.string.live_tv_sports_hub_no_streams))
+        withDetails.forEach { item ->
+            SportsSourceRow(
+                title = item.name,
+                subtitle = stringResource(Res.string.live_tv_sports_hub_open_details),
+                logoUrl = null,
+                fallback = Icons.Rounded.Extension,
+                onClick = { actions.onDetails(item) },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SportsSourceRow(
     title: String,
@@ -944,12 +1079,15 @@ private fun SportsSourceRow(
     fallback: ImageVector,
     onClick: () -> Unit,
     isOpening: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    maxLines: Int = 1,
+    badge: String? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 20.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -960,15 +1098,26 @@ private fun SportsSourceRow(
                 text = title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = tokens.colors.textPrimary,
-                maxLines = 1,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textMuted,
+                    maxLines = maxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (badge != null) {
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.colors.textMuted,
+                text = badge,
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.colors.accent,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         if (isOpening) {
