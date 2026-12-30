@@ -37,10 +37,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.format.formatDateSkeleton
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.calendar.rememberDateText
 import kotlin.time.Instant
@@ -473,14 +475,17 @@ private fun SportsRowStatus(event: LiveTvSportsEvent, hasSources: Boolean, hideS
 internal fun sportsLeagueLine(event: LiveTvSportsEvent): String =
     listOfNotNull(event.league.label, event.competition).joinToString(" · ")
 
-internal fun formatSportsStart(startMillis: Long, nowMillis: Long): String {
+internal fun formatSportsStart(
+    startMillis: Long,
+    nowMillis: Long,
+    localeTag: String = Locale.current.toLanguageTag(),
+): String {
     val zone = TimeZone.currentSystemDefault()
     val start = Instant.fromEpochMilliseconds(startMillis).toLocalDateTime(zone)
     val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(zone).date
     val time = formatLiveTvEpgTime(startMillis)
     if (start.date == today) return time
-    val (_, month, day) = start.date.toString().split('-')
-    return "$day/$month $time"
+    return "${formatDateSkeleton(start.date.toString(), localeTag, "Md")} $time"
 }
 
 @Composable
