@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.live_tv_section_channels
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_highlights
 import org.jetbrains.compose.resources.getString
 
 /**
@@ -128,7 +129,11 @@ object PlayerStreamsRepository {
         sourceBadges?.cancel()
         sourceBadges = null
         sourceJob = scope.launch(Dispatchers.Main.immediate) {
-            session.load(forceRefresh, getString(Res.string.live_tv_section_channels)) { groups, isLoading ->
+            session.load(
+                forceRefresh = forceRefresh,
+                channelsName = getString(Res.string.live_tv_section_channels),
+                videosName = getString(Res.string.live_tv_sports_hub_highlights),
+            ) { groups, isLoading ->
                 _sourceState.update { current ->
                     StreamsUiState(
                         groups = groups,

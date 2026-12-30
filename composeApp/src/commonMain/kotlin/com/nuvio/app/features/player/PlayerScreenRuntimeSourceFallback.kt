@@ -30,7 +30,7 @@ private val log = Logger.withTag("PlayerSourceFallback")
 internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: String, videoId: String) {
     saveDirectStreamForReuse(stream, url, videoId, activeSeasonNumber, activeEpisodeNumber)
     if (activeSourceUrl == autoSelectedSourceUrl) autoSelectedSourceUrl = url
-    continueFrom(sourceSwitchPositionMs())
+    continueFrom(sourceSwitchPositionMs(stream))
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.

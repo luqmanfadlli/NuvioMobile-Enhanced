@@ -14,8 +14,18 @@ internal val PlayerScreenRuntime.sportsSession: LiveTvSportsSession?
         .takeIf { parentMetaType == "live" }
         ?.takeIf { !isLiveTvPlayback || activeVideoId == parentMetaId || activeVideoId in it.channelIds }
 
-internal fun PlayerScreenRuntime.sourceSwitchPositionMs(): Long? =
-    if (sportsSession?.isReplay == false) 0L else reachedPositionMs()
+internal val PlayerScreenRuntime.sourcesVideoId: String?
+    get() = activeVideoId ?: parentMetaId.takeIf { sportsSession?.hasSources == true }
+
+internal fun PlayerScreenRuntime.sourceSwitchPositionMs(stream: StreamItem): Long? {
+    val reachedMs = reachedPositionMs()
+    val session = sportsSession ?: return reachedMs
+    return session.positionAfterSwitch(
+        fromHighlights = session.isHighlights(activeSourceUrl, activeProviderAddonId, activeStreamTitle, activeStreamSubtitle),
+        toHighlights = session.isHighlights(stream.playableDirectUrl.orEmpty(), stream.addonId, stream.streamLabel, stream.streamSubtitle),
+        reachedMs = reachedMs,
+    )
+}
 
 internal val PlayerScreenRuntime.isLiveSource: Boolean
     get() = isLiveTvPlayback || sportsSession?.channel(activeVideoId) != null

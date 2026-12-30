@@ -68,7 +68,7 @@ internal fun PlayerScreenRuntime.trySportsFallbackAfterError(message: String?): 
 
 private fun PlayerScreenRuntime.startSportsFallback(message: String?): Boolean {
     val session = sportsSession ?: return false
-    if (activeVideoId == null || isPartyControlLocked || isNetworkOffline()) return false
+    if (isPartyControlLocked || isNetworkOffline()) return false
     val failedUrl = activeSourceUrl
     val current = session.source(failedUrl, activeProviderAddonId, activeVideoId, activeStreamTitle, activeStreamSubtitle)
     if (current?.isHighlights == true) return false

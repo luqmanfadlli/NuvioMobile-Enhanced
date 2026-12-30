@@ -781,7 +781,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             } else {
                 null
             },
-            onSourcesClick = if ((!isLiveTvPlayback || sportsSession?.hasSources == true) && activeVideoId != null) {
+            onSourcesClick = if ((!isLiveTvPlayback || sportsSession?.hasSources == true) && sourcesVideoId != null) {
                 {
                     openSourcesPanel()
                 }
@@ -1279,7 +1279,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
             switchToSource(stream)
         },
         onReloadSources = {
-            val vid = activeVideoId
+            val vid = sourcesVideoId
             if (vid != null) {
                 PlayerStreamsRepository.loadSources(
                     type = contentType ?: parentMetaType,

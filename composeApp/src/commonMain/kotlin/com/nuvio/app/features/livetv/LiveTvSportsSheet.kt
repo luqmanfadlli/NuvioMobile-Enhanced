@@ -184,7 +184,7 @@ private fun SportsEventSheet(
     }
     fun rememberMatch(playbackId: String) = LiveTvSportsSessions.remember(
         playbackId,
-        LiveTvSportsSession(event, addonItems, addonStreams.toMap(), channels),
+        LiveTvSportsSession(event, addonItems, addonStreams.toMap(), channels, videos),
     )
     val playVod: (LiveTvVodPlayback) -> Unit = { playback ->
         rememberMatch(playback.id)

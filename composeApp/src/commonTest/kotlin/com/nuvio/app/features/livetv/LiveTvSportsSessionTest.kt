@@ -1,6 +1,8 @@
 package com.nuvio.app.features.livetv
 
+import com.nuvio.app.features.streams.AddonStreamGroup
 import com.nuvio.app.features.streams.StreamItem
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -92,5 +94,37 @@ class LiveTvSportsSessionTest {
         val stream = match("espn").toStreamItem("Channels")
         assertEquals("https://tv/espn", stream.url)
         assertEquals(mapOf("User-Agent" to "x"), stream.behaviorHints.proxyHeaders?.request)
+    }
+
+    private fun replaySession() = LiveTvSportsSession(
+        event = LiveTvSportsEvent(
+            "1", liveTvSportsLeagues.first(), "A vs B", 0L, LiveTvSportsState.Finished, "FT", emptyList(), emptyList(),
+        ),
+        items = emptyList(),
+        streams = emptyMap(),
+        matches = emptyList(),
+        videos = listOf(
+            LiveTvSportsVideo("youtube:1", "A vs B highlights", "League", LiveTvSportsVideoKind.Highlights, "9:58", youTubeId = "abc"),
+            LiveTvSportsVideo("espn:2", "A beats B", "ESPN", LiveTvSportsVideoKind.Clip, url = "https://espn/2.m3u8"),
+        ),
+    )
+
+    @Test
+    fun videosOfAReplayAreListed() = runTest {
+        var groups = emptyList<AddonStreamGroup>()
+        replaySession().load(forceRefresh = false, channelsName = "Channels", videosName = "Highlights") { found, _ -> groups = found }
+        assertEquals(listOf("Highlights"), groups.map { it.addonName })
+        assertEquals(listOf("abc", null), groups.single().streams.map { it.ytId })
+        assertEquals(listOf(null, "https://espn/2.m3u8"), groups.single().streams.map { it.url })
+        assertEquals("YouTube · League · 9:58", groups.single().streams.first().description)
+    }
+
+    @Test
+    fun theReplayGoesOnWhereItWasLeftForHighlights() {
+        val session = replaySession()
+        assertTrue(session.isHighlights("https://yt/1", "live-tv", "A vs B highlights", null))
+        assertEquals(0L, session.positionAfterSwitch(fromHighlights = false, toHighlights = true, reachedMs = 90_000L))
+        assertEquals(0L, session.positionAfterSwitch(fromHighlights = true, toHighlights = true, reachedMs = 5_000L))
+        assertEquals(90_000L, session.positionAfterSwitch(fromHighlights = true, toHighlights = false, reachedMs = 5_000L))
     }
 }

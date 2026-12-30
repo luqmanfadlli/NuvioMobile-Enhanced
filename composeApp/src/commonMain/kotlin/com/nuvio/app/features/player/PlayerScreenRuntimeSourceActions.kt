@@ -506,7 +506,7 @@ internal fun PlayerScreenRuntime.switchToSource(
         )
         return
     }
-    val reachedPositionMs = sourceSwitchPositionMs()
+    val reachedPositionMs = sourceSwitchPositionMs(stream)
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
@@ -770,7 +770,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
 }
 
 internal fun PlayerScreenRuntime.openSourcesPanel() {
-    val vid = activeVideoId ?: return
+    val vid = sourcesVideoId ?: return
     InAppLogger.info(
         "Player/Source",
         "open sources panel videoId=$vid type=${contentType ?: parentMetaType} s=${activeSeasonNumber ?: -1} e=${activeEpisodeNumber ?: -1}",
