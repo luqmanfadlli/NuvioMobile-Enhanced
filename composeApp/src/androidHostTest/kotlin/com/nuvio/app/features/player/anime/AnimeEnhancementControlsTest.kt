@@ -50,10 +50,20 @@ class AnimeEnhancementControlsTest {
     fun badgeShowsUpscaleAndSharpen() {
         compose.setContent {
             NuvioTheme {
-                AnimeEnhancementBadge(status = AnimeEnhancementStatus(true, true, 1920, 1080, 2560, 1440))
+                AnimeEnhancementBadge(
+                    status = AnimeEnhancementStatus(
+                        lineSharpen = true,
+                        upscale = true,
+                        sourceWidth = 1920,
+                        sourceHeight = 1080,
+                        outputWidth = 2560,
+                        outputHeight = 1440,
+                        modeLabel = "A+A",
+                    ),
+                )
             }
         }
-        compose.onNodeWithText("Anime4K · 1080p → 1440p · Sharpen").assertIsDisplayed()
+        compose.onNodeWithText("A+A • 1080p > 1440p • Sharpen").assertIsDisplayed()
     }
 
     @Test
@@ -91,9 +101,12 @@ class AnimeEnhancementControlsTest {
         compose.waitForIdle()
         switches[0].assertIsOn()
         assertTrue(PlayerSettingsRepository.uiState.value.androidAnimeUpscaleEnabled)
-        compose.onNodeWithText("Active: 720p → 1440p").assertIsDisplayed()
+        compose.onNodeWithText("Active: 720p > 1440p").assertIsDisplayed()
         switches[1].performClick()
         compose.waitForIdle()
         assertTrue(PlayerSettingsRepository.uiState.value.androidAnimeLineSharpenEnabled)
+        compose.onNodeWithText("A+A").assertIsDisplayed()
+        compose.onNodeWithText("B+B").assertIsDisplayed()
+        compose.onNodeWithText("C+A").assertIsDisplayed()
     }
 }

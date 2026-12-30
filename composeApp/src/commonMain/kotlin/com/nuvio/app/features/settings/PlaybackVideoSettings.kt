@@ -3,6 +3,7 @@ package com.nuvio.app.features.settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import com.nuvio.app.core.ui.DialogButton
 import com.nuvio.app.core.ui.DialogButtons
 import com.nuvio.app.core.ui.DialogOption
@@ -137,6 +138,15 @@ internal fun PlaybackVideoSettings(
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
                     )
+                    if (settings.androidAnimeLineSharpenEnabled) {
+                        SettingsGroupDivider(isTablet = isTablet)
+                        com.nuvio.app.features.player.AnimeModeAndTierSelector(
+                            selectedMode = settings.androidAnimeMode,
+                            selectedTier = settings.androidAnimeSharpenMode,
+                            enabled = decoderEnabled,
+                            modifier = Modifier.padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 12.dp),
+                        )
+                    }
                 }
             }
         } else {
