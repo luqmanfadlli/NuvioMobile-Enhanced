@@ -290,10 +290,12 @@ internal class LiveTvSportsAddonMatcher(addonEvents: List<LiveTvSportsAddonEvent
         if (event.competitors.size < 2) return emptyList()
         if (event.state != LiveTvSportsState.Live && abs(event.startMillis - nowMillis) > LISTING_WINDOW) return emptyList()
         val sides = event.competitors.map { it.matchKeys }
+        val lastDay = if (event.canLastDays) maxOf(event.startMillis, nowMillis) else event.startMillis
+        val listedTimes = event.startMillis - TIME_TOLERANCE..lastDay + TIME_TOLERANCE
         return candidates
             .filter { candidate ->
                 val time = candidate.event.timeMillis
-                (time == null || abs(time - event.startMillis) <= TIME_TOLERANCE) && sameTeams(sides, candidate.sides)
+                (time == null || time in listedTimes) && sameTeams(sides, candidate.sides)
             }
             .map { it.event }
             .distinctBy { "${it.addonName}:${it.id}" }
@@ -306,6 +308,9 @@ internal class LiveTvSportsAddonMatcher(addonEvents: List<LiveTvSportsAddonEvent
         const val MAX_ENTRIES = 12
     }
 }
+
+private val LiveTvSportsEvent.canLastDays: Boolean
+    get() = league.category == LiveTvSportsCategory.Cricket && state == LiveTvSportsState.Live
 
 private fun sameTeams(event: List<List<String>>, other: List<List<String>>): Boolean =
     (sameTeam(event[0], other[0]) && sameTeam(event[1], other[1])) ||
