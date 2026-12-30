@@ -50,6 +50,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.live_tv_section_channels
+import org.jetbrains.compose.resources.getString
 
 /**
  * Dedicated stream fetcher for use inside the player (sources & episodes panels).
@@ -125,7 +128,7 @@ object PlayerStreamsRepository {
         sourceBadges?.cancel()
         sourceBadges = null
         sourceJob = scope.launch(Dispatchers.Main.immediate) {
-            session.load(forceRefresh) { groups, isLoading ->
+            session.load(forceRefresh, getString(Res.string.live_tv_section_channels)) { groups, isLoading ->
                 _sourceState.update { current ->
                     StreamsUiState(
                         groups = groups,

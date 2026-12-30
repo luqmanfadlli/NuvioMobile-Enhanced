@@ -186,7 +186,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
         val shouldInspectHls = activeTorrentInfoHash == null &&
             activeSourceAudioUrl == null &&
             activeSourceUrl.contains(".m3u8", ignoreCase = true)
-        val waitForQuality = shouldInspectHls && !isLiveTvPlayback
+        val waitForQuality = shouldInspectHls && !isLiveSource
         activePlaybackSourceUrl = if (waitForQuality) null else activeSourceUrl
         playerQualityState = PlayerQualitySelectionState(
             isLoading = waitForQuality,
@@ -228,7 +228,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 return@LaunchedEffect
             }
 
-            if (isLiveTvPlayback) {
+            if (isLiveSource) {
                 playerQualityState = resolved.copy(recommendedVariantId = null)
                 if (selectedPlayerQualityId == null) activePlaybackSourceUrl = resolvingSourceUrl
             } else {
@@ -375,7 +375,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                     playbackEngine = playbackEngineOverride ?: resolvedAutoEngine,
                     animeContent = animeContentState.value,
                     discPlaybackEnabled = !isLiveTvPlayback && !parentMetaType.equals("live", ignoreCase = true),
-                    liveStream = isLiveTvPlayback,
+                    liveStream = isLiveSource,
                     controlsVisible = playerSettingsUiState.liftSubtitlesWithControls &&
                         controlsVisible && !playerControlsLocked && !isInPip && fold == null,
                     onInitialPositionHandled = { key, handled ->
@@ -775,7 +775,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             } else {
                 null
             },
-            onSourcesClick = if ((!isLiveTvPlayback || sportsSession?.hasAddonSources == true) && activeVideoId != null) {
+            onSourcesClick = if ((!isLiveTvPlayback || sportsSession?.hasSources == true) && activeVideoId != null) {
                 {
                     openSourcesPanel()
                 }

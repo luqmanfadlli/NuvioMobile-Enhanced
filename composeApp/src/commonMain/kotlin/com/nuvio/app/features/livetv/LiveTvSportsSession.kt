@@ -1,9 +1,13 @@
 package com.nuvio.app.features.livetv
 
 import com.nuvio.app.features.streams.AddonStreamGroup
+import com.nuvio.app.features.streams.StreamBehaviorHints
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamProxyHeaders
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+
+private const val CHANNEL_ADDON_ID = "live-tv"
 
 internal fun sportsSourceGroups(
     items: List<LiveTvSportsAddonEvent>,
@@ -28,27 +32,66 @@ internal fun sportsSourceGroups(
     .sortedBy { (isHighlights, _) -> isHighlights }
     .map { (_, group) -> group }
 
+internal fun LiveTvSportsChannelMatch.toStreamItem(addonName: String): StreamItem = StreamItem(
+    name = channel.name,
+    description = channel.group,
+    url = channel.streamUrl,
+    addonName = addonName,
+    addonId = CHANNEL_ADDON_ID,
+    addonLogo = channel.logoUrl,
+    streamType = channel.streamType,
+    behaviorHints = StreamBehaviorHints(
+        proxyHeaders = channel.headers.takeIf { it.isNotEmpty() }?.let { StreamProxyHeaders(request = it) },
+    ),
+)
+
 class LiveTvSportsSession internal constructor(
     val event: LiveTvSportsEvent,
     private val items: List<LiveTvSportsAddonEvent>,
     streams: Map<String, LiveTvSportsStreams>,
-    val channelIds: Set<String>,
+    matches: List<LiveTvSportsChannelMatch>,
 ) {
     private val listed = streams.toMutableMap()
+
+    val isReplay: Boolean = event.state == LiveTvSportsState.Finished
+
+    private val channels = if (isReplay) emptyList() else matches.distinctBy { it.channel.id }
+
+    val channelIds: Set<String> = matches.mapTo(mutableSetOf()) { it.channel.id }
 
     val hasMatchDetails: Boolean
         get() = event.league.hasDetails || event.league.hasTable
 
-    val hasAddonSources: Boolean
-        get() = items.isNotEmpty()
+    val hasSources: Boolean
+        get() = items.isNotEmpty() || channels.size > 1
 
     fun currentEvent(): LiveTvSportsEvent =
         LiveTvSportsRepository.uiState.value.events.firstOrNull { it.key == event.key } ?: event
 
-    internal suspend fun load(forceRefresh: Boolean, onChange: (List<AddonStreamGroup>, Boolean) -> Unit) = coroutineScope {
+    internal fun channel(id: String?): LiveTvChannel? = channels.firstOrNull { it.channel.id == id }?.channel
+
+    internal fun channel(stream: StreamItem): LiveTvChannel? = stream
+        .takeIf { it.addonId == CHANNEL_ADDON_ID }
+        ?.let { picked ->
+            channels.firstOrNull { it.channel.streamUrl == picked.url && it.channel.name == picked.name }?.channel
+        }
+
+    internal suspend fun load(
+        forceRefresh: Boolean,
+        channelsName: String,
+        onChange: (List<AddonStreamGroup>, Boolean) -> Unit,
+    ) = coroutineScope {
+        val channelGroup = AddonStreamGroup(
+            addonName = channelsName,
+            addonId = CHANNEL_ADDON_ID,
+            streams = channels.map { it.toStreamItem(channelsName) },
+        ).takeIf { channels.isNotEmpty() }
         val pending = items.filter { forceRefresh || it.streamKey !in listed }
         val loading = pending.mapTo(mutableSetOf()) { it.streamKey }
-        fun publish() = onChange(sportsSourceGroups(items, listed - loading, loading), loading.isNotEmpty())
+        fun publish() = onChange(
+            sportsSourceGroups(items, listed - loading, loading) + listOfNotNull(channelGroup),
+            loading.isNotEmpty(),
+        )
         publish()
         pending.forEach { item ->
             launch {

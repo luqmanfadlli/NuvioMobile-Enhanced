@@ -396,6 +396,7 @@ private fun PlayerScreenRuntime.switchToPreparedLiveChannel(channel: LiveTvChann
         activeStreamSubtitle = channel.group
         activeLogo = channel.logoUrl
         activeVideoId = channel.id
+        showSourcesPanel = false
         showLiveChannelsPanel = false
         controlsVisible = true
         return
@@ -413,6 +414,12 @@ private fun PlayerScreenRuntime.switchToPreparedLiveChannel(channel: LiveTvChann
     activeStreamSubtitle = channel.group
     activeProviderName = "Live TV"
     activeProviderAddonId = null
+    activeStream = null
+    activeSourceIdentityKey = null
+    activeSourceFilename = null
+    externalSubtitles = emptyList()
+    currentStreamFilename = null
+    currentStreamInfoHash = null
     activeLogo = channel.logoUrl
     currentStreamBingeGroup = null
     activeSeasonNumber = null
@@ -450,6 +457,10 @@ internal fun PlayerScreenRuntime.switchToSource(
     stream: StreamItem,
     saveForReuse: Boolean = true,
 ) {
+    sportsSession?.channel(stream)?.let { channel ->
+        switchToLiveChannel(channel)
+        return
+    }
     if (renewSportsLinkForPlayer(stream) { switchToSource(it, saveForReuse = false) }) return
     // An engine link ends with its session, so it is never kept for reuse.
     val shownSources = PlayerStreamsRepository.sourceState.value.allStreams
@@ -499,6 +510,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
     UsenetPlayback.release(activeSourceUrl)
+    leaveSportsChannel()
     val currentVideoId = activeVideoId
     if (saveForReuse && currentVideoId != null) {
         saveDirectStreamForReuse(stream, url, currentVideoId, activeSeasonNumber, activeEpisodeNumber)

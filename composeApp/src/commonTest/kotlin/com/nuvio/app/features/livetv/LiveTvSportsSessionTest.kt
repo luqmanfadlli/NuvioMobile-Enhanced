@@ -49,4 +49,14 @@ class LiveTvSportsSessionTest {
         assertEquals(listOf("HD", "SD"), groups.first().streams.map { it.name })
         assertTrue(groups.map { it.addonId }.distinct().size == 2)
     }
+
+    private fun match(id: String, reason: LiveTvSportsMatchReason = LiveTvSportsMatchReason.Guide) =
+        LiveTvSportsChannelMatch(LiveTvChannel(id = id, name = id, streamUrl = "https://tv/$id", headers = mapOf("User-Agent" to "x")), reason)
+
+    @Test
+    fun aChannelKeepsItsHeadersAsStream() {
+        val stream = match("espn").toStreamItem("Channels")
+        assertEquals("https://tv/espn", stream.url)
+        assertEquals(mapOf("User-Agent" to "x"), stream.behaviorHints.proxyHeaders?.request)
+    }
 }

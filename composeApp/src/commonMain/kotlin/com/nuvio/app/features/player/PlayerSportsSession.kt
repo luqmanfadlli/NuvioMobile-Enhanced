@@ -3,7 +3,6 @@ package com.nuvio.app.features.player
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.livetv.LiveTvSportsSession
 import com.nuvio.app.features.livetv.LiveTvSportsSessions
-import com.nuvio.app.features.livetv.LiveTvSportsState
 import com.nuvio.app.features.streams.StreamItem
 import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
@@ -16,7 +15,14 @@ internal val PlayerScreenRuntime.sportsSession: LiveTvSportsSession?
         ?.takeIf { !isLiveTvPlayback || activeVideoId == parentMetaId || activeVideoId in it.channelIds }
 
 internal fun PlayerScreenRuntime.sourceSwitchPositionMs(): Long? =
-    if (sportsSession?.currentEvent()?.state == LiveTvSportsState.Live) 0L else reachedPositionMs()
+    if (sportsSession?.isReplay == false) 0L else reachedPositionMs()
+
+internal val PlayerScreenRuntime.isLiveSource: Boolean
+    get() = isLiveTvPlayback || sportsSession?.channel(activeVideoId) != null
+
+internal fun PlayerScreenRuntime.leaveSportsChannel() {
+    if (!isLiveTvPlayback && sportsSession?.channel(activeVideoId) != null) activeVideoId = parentMetaId
+}
 
 internal fun PlayerScreenRuntime.renewSportsLinkForPlayer(stream: StreamItem, onRenewed: (StreamItem) -> Unit): Boolean {
     val session = sportsSession?.takeIf { it.needsNewLink(stream) } ?: return false
