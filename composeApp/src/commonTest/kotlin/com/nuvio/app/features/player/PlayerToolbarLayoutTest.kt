@@ -7,6 +7,18 @@ import kotlin.test.assertTrue
 
 class PlayerToolbarLayoutTest {
     @Test
+    fun liveChannelsButtonIsAddedToSavedLayouts() {
+        val saved = PlayerToolbarLayout.decode("speed:h,subtitles:v,audio:o;v2;align=center")
+        assertTrue(PlayerToolbarButton.LIVE_CHANNELS in saved.visibleButtons)
+        assertTrue(PlayerToolbarButton.SPEED in saved.hiddenButtons)
+        assertTrue(PlayerToolbarButton.AUDIO in saved.overflowButtons)
+        assertEquals(PlayerControlBarAlignment.CENTER, saved.alignment)
+
+        val hidden = saved.withPlacement(PlayerToolbarButton.LIVE_CHANNELS, PlayerToolbarPlacement.HIDDEN)
+        assertTrue(PlayerToolbarButton.LIVE_CHANNELS in PlayerToolbarLayout.decode(hidden.encode()).hiddenButtons)
+    }
+
+    @Test
     fun toolbarLayoutRoundTripsThreeStatePlacementAlignmentAndOrder() {
         assertTrue(PlayerToolbarLayout.Default.showOverflowArrow)
         assertTrue(PlayerToolbarButton.EPISODES in PlayerToolbarLayout.Default.overflowButtons)

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.Flag
@@ -189,6 +190,7 @@ internal fun PlayerControlActions(
     onEpisodesClick: (() -> Unit)?,
     onChaptersClick: (() -> Unit)? = null,
     onNextEpisodeClick: (() -> Unit)?,
+    onLiveChannelsClick: (() -> Unit)? = null,
     onSpeedClick: () -> Unit,
     speedPickerVisible: Boolean = false,
     onSpeedSelected: (Float) -> Unit = {},
@@ -212,6 +214,12 @@ internal fun PlayerControlActions(
             this[PlayerToolbarButton.NEXT_EPISODE] = PlayerControlAction(
                 stringResource(Res.string.player_next_episode), it,
                 icon = Icons.Rounded.SkipNext, iconSize = 40.dp,
+            )
+        }
+        onLiveChannelsClick?.let {
+            this[PlayerToolbarButton.LIVE_CHANNELS] = PlayerControlAction(
+                stringResource(Res.string.compose_player_channels), it,
+                icon = Icons.Rounded.Tv,
             )
         }
         this[PlayerToolbarButton.SPEED] = PlayerControlAction(
