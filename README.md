@@ -25,6 +25,34 @@
 
 ---
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="25%"><img src="assets/screenshots/home.webp" alt="Home screen with a featured movie" /><br /><sub><b>Home</b></sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/discover.webp" alt="Discover grid of public domain movies" /><br /><sub><b>Discover</b></sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/streams.webp" alt="Stream list with the best match first" /><br /><sub><b>Smart Streams</b></sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/appearance.webp" alt="Appearance settings with Glass UI on" /><br /><sub><b>Glass UI</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="25%"><img src="assets/screenshots/sportshub.webp" alt="SportsHub with live scores and results" /><br /><sub><b>SportsHub</b></sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/match-details.webp" alt="Match details with team stats" /><br /><sub><b>Match details</b></sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/live-tv.webp" alt="Live TV channel list" /><br /><sub><b>Live TV</b></sub></td>
+    <td align="center" width="25%"><img src="assets/screenshots/profile-insight.webp" alt="Profile Insight with watch time and Taste DNA" /><br /><sub><b>Profile Insight</b></sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="assets/screenshots/player.webp" alt="Video player in landscape" /><br /><sub><b>Player</b></sub></td>
+    <td align="center" width="50%"><img src="assets/screenshots/player-buttons.webp" alt="Panel to arrange the player buttons" /><br /><sub><b>Player buttons</b></sub></td>
+  </tr>
+</table>
+
+<p align="center">…and much more. See <a href="#what-enhanced-adds">everything Enhanced adds</a>.</p>
+
+---
+
 ## Install
 
 ### iOS — AltStore / SideStore
