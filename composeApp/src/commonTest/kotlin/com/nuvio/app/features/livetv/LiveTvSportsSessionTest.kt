@@ -1,0 +1,52 @@
+package com.nuvio.app.features.livetv
+
+import com.nuvio.app.features.streams.StreamItem
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class LiveTvSportsSessionTest {
+    private fun item(addon: String, id: String, name: String = "A vs B", isHighlights: Boolean = false) = LiveTvSportsAddonEvent(
+        addonName = addon,
+        type = "sport",
+        id = id,
+        name = name,
+        poster = null,
+        landscape = false,
+        teams = emptyList(),
+        isHighlights = isHighlights,
+        manifestUrl = "https://$addon/manifest.json",
+    )
+
+    private fun streams(addon: String, vararg names: String) = LiveTvSportsStreams(
+        names.map { StreamItem(name = it, url = "https://$addon/$it", addonName = addon, addonId = addon) },
+        fetchedAtMillis = 0L,
+    )
+
+    @Test
+    fun everyAnsweredAddonIsListed() {
+        val items = listOf(item("one", "1"), item("two", "2"), item("three", "3"), item("four", "4"))
+        val groups = sportsSourceGroups(
+            items,
+            mapOf(items[0].streamKey to streams("one", "HD", "SD"), items[1].streamKey to streams("two", "4K"), items[2].streamKey to streams("three")),
+            loading = setOf(items[3].streamKey),
+        )
+        assertEquals(listOf("one", "two", "four"), groups.map { it.addonName })
+        assertEquals(listOf(2, 1, 0), groups.map { it.streams.size })
+        assertEquals(listOf(false, false, true), groups.map { it.isLoading })
+    }
+
+    @Test
+    fun differentReplaysOfOneAddonStayApartAndHighlightsComeLast() {
+        val short = item("one", "1", "A vs B highlights", isHighlights = true)
+        val full = item("one", "2", "A vs B full")
+        val copy = item("one", "3", "A vs B full")
+        val groups = sportsSourceGroups(
+            listOf(short, full, copy),
+            mapOf(short.streamKey to streams("one", "S"), full.streamKey to streams("one", "HD"), copy.streamKey to streams("one", "SD")),
+        )
+        assertEquals(listOf("one · A vs B full", "one · A vs B highlights"), groups.map { it.addonName })
+        assertEquals(listOf("HD", "SD"), groups.first().streams.map { it.name })
+        assertTrue(groups.map { it.addonId }.distinct().size == 2)
+    }
+}

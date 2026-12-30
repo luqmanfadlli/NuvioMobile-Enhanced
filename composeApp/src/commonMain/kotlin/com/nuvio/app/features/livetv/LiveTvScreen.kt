@@ -334,6 +334,10 @@ fun LiveTvScreen(
         LiveTvRepository.markChannelWatched(channel)
         onChannelClick(channel)
     }
+    val playListedChannel: (LiveTvChannel) -> Unit = { channel ->
+        LiveTvSportsSessions.forget(channel.id)
+        playChannel(channel)
+    }
 
     // Guide ------------------------------------------------------------------------------------
     val guideChannels = remember(visibleChannels, uiState.epgPrograms, guideWindowStart, uiState.favoriteChannelIds) {
@@ -700,9 +704,9 @@ fun LiveTvScreen(
                         scrollState = guideScrollState,
                         windowStart = guideWindowStart,
                         nowMillis = epgNowMillis,
-                        onChannelClick = playChannel,
+                        onChannelClick = playListedChannel,
                         onProgramClick = { channel, program ->
-                            if (program.isAiringAt(epgNowMillis)) playChannel(channel) else guideChannelId = channel.id
+                            if (program.isAiringAt(epgNowMillis)) playListedChannel(channel) else guideChannelId = channel.id
                         },
                     )
 
@@ -889,7 +893,7 @@ fun LiveTvScreen(
                 nowMillis = epgNowMillis,
                 onPlayClick = {
                     guideChannelId = null
-                    playAfterSheet { playChannel(guideChannel) }
+                    playAfterSheet { playListedChannel(guideChannel) }
                 },
                 onDismiss = { guideChannelId = null },
             )

@@ -27,7 +27,10 @@ import com.nuvio.app.features.streams.StreamLoadCompletion
 import com.nuvio.app.features.streams.StreamSearchSessions
 import com.nuvio.app.features.streams.StreamSearchTargets
 import com.nuvio.app.features.streams.withoutPendingGroups
+import com.nuvio.app.features.streams.StreamsEmptyStateReason
 import com.nuvio.app.features.streams.StreamsUiState
+import com.nuvio.app.features.livetv.LiveTvSportsSession
+import com.nuvio.app.features.livetv.LiveTvSportsSessions
 import com.nuvio.app.features.streams.sortedForGroupedDisplay
 import com.nuvio.app.features.streams.streamAddonInstanceId
 import com.nuvio.app.features.streams.supportsStream
@@ -93,6 +96,10 @@ object PlayerStreamsRepository {
         forceRefresh: Boolean = false,
         parentMetaId: String? = null,
     ) {
+        LiveTvSportsSessions.find(parentMetaId)?.let { session ->
+            loadSportsSources(session, forceRefresh)
+            return
+        }
         fetchStreams(
             type = type,
             videoId = videoId,
@@ -108,6 +115,28 @@ object PlayerStreamsRepository {
             badgesHolder = { sourceBadges },
             setBadges = { sourceBadges = it },
         )
+    }
+
+    private fun loadSportsSources(session: LiveTvSportsSession, forceRefresh: Boolean) {
+        val requestKey = "sports::${session.event.key}"
+        if (!forceRefresh && sourceRequestKey == requestKey && sourceJob?.isActive == true) return
+        sourceRequestKey = requestKey
+        sourceJob?.cancel()
+        sourceBadges?.cancel()
+        sourceBadges = null
+        sourceJob = scope.launch(Dispatchers.Main.immediate) {
+            session.load(forceRefresh) { groups, isLoading ->
+                _sourceState.update { current ->
+                    StreamsUiState(
+                        groups = groups,
+                        activeAddonIds = groups.mapTo(mutableSetOf()) { it.addonId },
+                        selectedFilter = current.selectedFilter?.takeIf { filter -> groups.any { it.addonId == filter } },
+                        isAnyLoading = isLoading,
+                        emptyStateReason = StreamsEmptyStateReason.NoStreamsFound.takeIf { !isLoading && groups.isEmpty() },
+                    )
+                }
+            }
+        }
     }
 
     fun loadEpisodeStreams(

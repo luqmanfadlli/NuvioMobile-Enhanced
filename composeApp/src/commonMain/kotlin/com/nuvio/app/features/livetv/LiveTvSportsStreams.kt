@@ -176,7 +176,7 @@ object LiveTvSportsStreamRepository {
         return YouTubeStreamResolver.Default.resolve(current)
     }
 
-    private fun isFresh(streams: LiveTvSportsStreams): Boolean = nowMillis() - streams.fetchedAtMillis < FRESH_MILLIS
+    internal fun isFresh(streams: LiveTvSportsStreams): Boolean = nowMillis() - streams.fetchedAtMillis < FRESH_MILLIS
 
     private suspend fun fetch(event: LiveTvSportsAddonEvent, forceRefresh: Boolean): List<StreamItem>? {
         val addon = AddonRepository.uiState.value.addons.firstOrNull { it.manifestUrl == event.manifestUrl } ?: return null

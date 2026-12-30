@@ -182,6 +182,14 @@ private fun SportsEventSheet(
             launch { addonStreams[item.streamKey] = LiveTvSportsStreamRepository.streams(item) }
         }
     }
+    fun rememberMatch(playbackId: String) = LiveTvSportsSessions.remember(
+        playbackId,
+        LiveTvSportsSession(event, addonItems, addonStreams.toMap(), channels.mapTo(mutableSetOf()) { it.channel.id }),
+    )
+    val playVod: (LiveTvVodPlayback) -> Unit = { playback ->
+        rememberMatch(playback.id)
+        onVodClick(playback)
+    }
     val actions = SportsWatchActions(
         openingId = openingId,
         onPlay = { choice ->
@@ -190,6 +198,7 @@ private fun SportsEventSheet(
                     id = choice.id,
                     load = { LiveTvSportsStreamRepository.playable(choice.item, choice.listed, choice.stream) },
                     play = { playable ->
+                        rememberMatch(choice.item.id)
                         if (playable.playableDirectUrl != null) {
                             onStreamPlay(LiveTvSportsStreamPlayback(choice.item, playable))
                         } else {
@@ -198,18 +207,24 @@ private fun SportsEventSheet(
                     },
                 )
             } else {
-                dismissThen { onStreamsClick(choice.item) }
+                dismissThen {
+                    rememberMatch(choice.item.id)
+                    onStreamsClick(choice.item)
+                }
             }
         },
         onDetails = { item -> dismissThen { onAddonEventClick(item) } },
         onChannel = { match ->
             if (isFinished) {
-                open(match.channel.id, { catchupPlayback(event, match) }, onVodClick)
+                open(match.channel.id, { catchupPlayback(event, match) }, playVod)
             } else {
-                dismissThen { onChannelClick(match.channel) }
+                dismissThen {
+                    rememberMatch(match.channel.id)
+                    onChannelClick(match.channel)
+                }
             }
         },
-        onVideo = { video -> open(video.id, { videoPlayback(video) }, onVodClick) },
+        onVideo = { video -> open(video.id, { videoPlayback(video) }, playVod) },
     )
 
     NuvioModalBottomSheet(onDismissRequest = { dismissThen {} }, sheetState = sheetState) {
@@ -248,7 +263,7 @@ private fun SportsEventSheet(
 }
 
 @Composable
-private fun SportsSheetHeader(
+internal fun SportsSheetHeader(
     event: LiveTvSportsEvent,
     follows: LiveTvSportsFollowState,
     nowMillis: Long,

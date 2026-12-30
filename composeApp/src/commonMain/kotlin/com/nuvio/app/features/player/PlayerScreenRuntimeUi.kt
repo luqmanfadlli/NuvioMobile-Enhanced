@@ -775,7 +775,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
             } else {
                 null
             },
-            onSourcesClick = if (!isLiveTvPlayback && activeVideoId != null) {
+            onSourcesClick = if ((!isLiveTvPlayback || sportsSession?.hasAddonSources == true) && activeVideoId != null) {
                 {
                     openSourcesPanel()
                 }
