@@ -33,37 +33,33 @@ struct DownloadsLiveActivityWidget: Widget {
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(progressLabel(context.state.progressPercent))
-                        .font(.title3.monospacedDigit().weight(.semibold))
+                        .font(.headline.monospacedDigit().weight(.semibold))
                         .foregroundStyle(.white)
+                        .lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 4) {
                         Text(context.attributes.title)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
-                            .minimumScaleFactor(0.86)
                             .truncationMode(.tail)
-                        Text(context.attributes.subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.82))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.9)
-                            .truncationMode(.tail)
+                        HStack(spacing: 6) {
+                            Text(context.attributes.subtitle)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                            Spacer(minLength: 6)
+                            Text(context.state.transferredText)
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .layoutPriority(1)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.white.opacity(0.82))
                         ProgressView(value: normalizedProgress(context.state.progressPercent))
                             .progressViewStyle(.linear)
                             .tint(appBlue)
-                        HStack {
-                            Text(context.state.transferredText)
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.white.opacity(0.86))
-                            Spacer(minLength: 6)
-                            Label(statusLabel(context.state.status), systemImage: "arrow.down")
-                                .font(.caption)
-                                .foregroundStyle(.white.opacity(0.86))
-                        }
                     }
-                    .padding(.top, 4)
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 8)
                 }
             } compactLeading: {
                 AccentGlyphView()

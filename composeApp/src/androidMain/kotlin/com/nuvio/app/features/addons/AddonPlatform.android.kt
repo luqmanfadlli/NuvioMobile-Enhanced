@@ -2,6 +2,7 @@ package com.nuvio.app.features.addons
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nuvio.app.core.build.appUserAgent
 import com.nuvio.app.core.diagnostics.SentryNetworkBreadcrumbInterceptor
 import com.nuvio.app.core.network.API_RESPONSE_MAX_BYTES
 import com.nuvio.app.core.network.IPv4FirstDns
@@ -39,6 +40,7 @@ actual object AddonStorage {
     private const val preferencesName = "nuvio_addons"
     private const val addonUrlsKey = "installed_manifest_urls"
     private const val addonEnabledStatesKey = "installed_manifest_enabled_states"
+    private const val pendingEditsKey = "pending_addon_edits"
 
     private var preferences: SharedPreferences? = null
 
@@ -78,6 +80,13 @@ actual object AddonStorage {
             ?.edit()
             ?.putString("${addonEnabledStatesKey}_$profileId", payload)
             ?.apply()
+    }
+
+    actual fun loadPendingEdits(profileId: Int): String? =
+        preferences?.getString("${pendingEditsKey}_$profileId", null)
+
+    actual fun savePendingEdits(profileId: Int, payload: String?) {
+        preferences?.edit()?.putString("${pendingEditsKey}_$profileId", payload)?.apply()
     }
 }
 
@@ -122,6 +131,18 @@ private fun buildAddonHttpClient(cache: Cache? = null): OkHttpClient =
         .writeTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
+        .addInterceptor { chain ->
+            val request = chain.request()
+            if (request.header("User-Agent") == null) {
+                chain.proceed(
+                    request.newBuilder()
+                        .header("User-Agent", appUserAgent)
+                        .build(),
+                )
+            } else {
+                chain.proceed(request)
+            }
+        }
         .addInterceptor(NetworkErrorInterceptor())
         .addInterceptor(SentryNetworkBreadcrumbInterceptor())
         .proxy(Proxy.NO_PROXY)

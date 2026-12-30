@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="episode_navigator_search_hint">搜尋標題、劇情或集數</string>
+    <string name="episode_navigator_clear_search">清除搜尋</string>
+    <string name="episode_navigator_go_to">前往</string>
+    <string name="episode_navigator_sort">排序</string>
+    <string name="episode_navigator_count">第 %1$d 集，共 %2$d 集</string>
+    <string name="episode_navigator_no_match">沒有劇集符合「%1$s」</string>
+    <string name="episode_navigator_go_to_title">跳至劇集</string>
+    <string name="episode_navigator_episode_number">集數</string>
+    <string name="episode_navigator_go">前往</string>
+    <string name="episode_navigator_go_to_help">輸入數字，或從下方選擇。底線 = 已觀看，外框 = 下一集。</string>
+    <string name="episode_navigator_out_of_range">%1$s 的集數為 %2$d–%3$d</string>
+    <string name="episode_navigator_sort_title">排序劇集</string>
+    <string name="episode_navigator_sort_first_to_last">劇集：從第一集到最後一集</string>
+    <string name="episode_navigator_sort_last_to_first">劇集：從最後一集到第一集</string>
+    <string name="episode_navigator_sort_highest_rated">評分最高</string>
+    <string name="episode_navigator_sort_newest_aired">最新播出</string>
+    <string name="episode_navigator_sort_unwatched_first">未觀看優先</string>
+</resources>

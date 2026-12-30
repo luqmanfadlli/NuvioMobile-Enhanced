@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_stream_ended_early">Playback stopped and could not continue from where you left off. Your progress was kept. Try again or pick a different source.</string>
+</resources>

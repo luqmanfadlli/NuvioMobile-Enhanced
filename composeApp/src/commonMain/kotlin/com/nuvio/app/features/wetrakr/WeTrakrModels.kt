@@ -124,6 +124,7 @@ data class WeTrakrSyncSnapshot(
     val dismissed: Map<String, Long> = emptyMap(),
     val activitiesFingerprint: String? = null,
     val checkedAtEpochMs: Long? = null,
+    val entriesRevision: Int = 0,
 )
 
 data class WeTrakrSyncState(
@@ -276,6 +277,32 @@ internal fun JsonObject.weTrakrLong(key: String): Long? = weTrakrString(key)?.le
 internal fun JsonObject.weTrakrInt(key: String): Int? = weTrakrLong(key)?.toInt()
 
 internal fun JsonObject.weTrakrDouble(key: String): Double? = weTrakrString(key)?.toDoubleOrNull()
+
+internal fun parseWeTrakrListEntry(row: JsonObject, status: String, type: String): WeTrakrListEntry? {
+    val media = parseWeTrakrMedia(row, type)
+        ?: parseWeTrakrMedia(row[type], type)
+        ?: return null
+    if (!media.ids.hasAny) return null
+    return WeTrakrListEntry(
+        media = media.copy(type = type),
+        status = status,
+        addedAtEpochMs = row.weTrakrEpochMs("tracked_at", "added_at", "listed_at", "updated_at")
+            ?: row.weTrakrTrackedAtEpochMs(status)
+            ?: 0L,
+        watchedAtEpochMs = row.weTrakrEpochMs("watched_at", "last_watched_at") ?: 0L,
+        watchedCount = row.weTrakrInt("watched_count") ?: row.weTrakrInt("plays") ?: 0,
+    )
+}
+
+private fun JsonObject.weTrakrTrackedAtEpochMs(status: String): Long? {
+    val tracking = this["interactions"].weTrakrObject()
+        ?.get("user").weTrakrObject()
+        ?.get("tracking").weTrakrObject()
+        ?: return null
+    val last = tracking["last"].weTrakrObject() ?: tracking
+    if (last.weTrakrString("status")?.equals(status, ignoreCase = true) == false) return null
+    return last.weTrakrEpochMs("tracked_at")
+}
 
 internal fun JsonObject.weTrakrEpochMs(vararg keys: String): Long? = keys.firstNotNullOfOrNull { key ->
     val raw = weTrakrString(key) ?: return@firstNotNullOfOrNull null

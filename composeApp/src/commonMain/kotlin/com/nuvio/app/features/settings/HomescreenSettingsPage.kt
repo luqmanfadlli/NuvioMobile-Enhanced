@@ -86,6 +86,8 @@ import nuvio.composeapp.generated.resources.settings_homescreen_show_hero
 import nuvio.composeapp.generated.resources.settings_homescreen_show_hero_description
 import nuvio.composeapp.generated.resources.settings_homescreen_summary
 import nuvio.composeapp.generated.resources.settings_homescreen_summary_hint
+import nuvio.composeapp.generated.resources.settings_homescreen_follow_addons_order
+import nuvio.composeapp.generated.resources.settings_homescreen_follow_addons_order_description
 import androidx.compose.runtime.saveable.rememberSaveable
 import nuvio.composeapp.generated.resources.settings_homescreen_no_visible_rows_message
 import nuvio.composeapp.generated.resources.settings_homescreen_no_visible_rows_title
@@ -108,23 +110,10 @@ internal fun LazyListScope.homescreenSettingsContent(
     showCatalogType: Boolean,
     hideUnreleasedContent: Boolean,
     items: List<HomeCatalogSettingsItem>,
-    isCatalogLoading: Boolean,
-    catalogErrorMessage: String?,
 ) {
     val selectedHeroSourceCount = items.count { it.heroSourceEnabled }
-    val enabledCatalogCount = items.count { it.enabled }
-    val visibleItems = items.filter { it.enabled }
-    val hiddenItems = items.filterNot { it.enabled }
     val showHeroTrailerPlaybackSetting = AppFeaturePolicy.heroTrailerPlaybackSupported &&
         AppFeaturePolicy.trailerPlaybackMode == TrailerPlaybackMode.IN_APP
-    item {
-        HomescreenSummaryCard(
-            isTablet = isTablet,
-            enabledCatalogCount = enabledCatalogCount,
-            totalCatalogCount = items.size,
-            selectedHeroSourceCount = selectedHeroSourceCount,
-        )
-    }
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_homescreen_section_hero),
@@ -222,6 +211,25 @@ internal fun LazyListScope.homescreenSettingsContent(
             }
         }
     }
+}
+
+internal fun LazyListScope.catalogsSettingsContent(
+    isTablet: Boolean,
+    followAddonsOrder: Boolean,
+    items: List<HomeCatalogSettingsItem>,
+    isCatalogLoading: Boolean,
+    catalogErrorMessage: String?,
+) {
+    val visibleItems = items.filter { it.enabled }
+    val hiddenItems = items.filterNot { it.enabled }
+    item {
+        HomescreenSummaryCard(
+            isTablet = isTablet,
+            enabledCatalogCount = visibleItems.size,
+            totalCatalogCount = items.size,
+            selectedHeroSourceCount = items.count { it.heroSourceEnabled },
+        )
+    }
     item {
         if (isCatalogLoading && items.isEmpty()) {
             Box(
@@ -265,6 +273,15 @@ internal fun LazyListScope.homescreenSettingsContent(
                         )
                     },
                 ) {
+                    SettingsGroup(isTablet = isTablet) {
+                        SettingsSwitchRow(
+                            title = stringResource(Res.string.settings_homescreen_follow_addons_order),
+                            description = stringResource(Res.string.settings_homescreen_follow_addons_order_description),
+                            checked = followAddonsOrder,
+                            isTablet = isTablet,
+                            onCheckedChange = HomeCatalogSettingsRepository::setFollowAddonsOrder,
+                        )
+                    }
                     val hapticFeedback = LocalHapticFeedback.current
                     val pinToMoveToast = stringResource(Res.string.settings_homescreen_pin_to_move_toast)
                     HomescreenCatalogList(

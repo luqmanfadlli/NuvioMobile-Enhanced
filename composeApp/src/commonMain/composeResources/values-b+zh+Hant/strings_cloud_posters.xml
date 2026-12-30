@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cloud_stream_source">雲端</string>
+    <string name="cloud_library_view_list">以清單顯示</string>
+    <string name="cloud_library_view_posters">以海報顯示</string>
+    <string name="cloud_fix_match_title">修正匹配</string>
+    <string name="cloud_fix_match_movie">電影</string>
+    <string name="cloud_fix_match_series">影集</string>
+    <string name="cloud_fix_match_search">搜尋作品</string>
+    <string name="cloud_fix_match_no_results">找不到作品。</string>
+    <string name="cloud_fix_match_auto">自動匹配</string>
+    <string name="cloud_fix_match_unmatch">移除匹配</string>
+</resources>

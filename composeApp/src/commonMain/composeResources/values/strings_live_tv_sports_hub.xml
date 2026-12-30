@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_section_sports_hub">SportsHub</string>
+    <string name="live_tv_sports_hub_my_teams">My teams</string>
+    <string name="live_tv_sports_hub_today">Today</string>
+    <string name="live_tv_sports_hub_tomorrow">Tomorrow</string>
+    <string name="live_tv_sports_hub_yesterday">Yesterday</string>
+    <string name="live_tv_sports_hub_pick_teams">Choose teams</string>
+    <string name="live_tv_sports_hub_following">Following</string>
+    <string name="live_tv_sports_hub_follow">Follow</string>
+    <string name="live_tv_sports_hub_unfollow">Unfollow</string>
+    <string name="live_tv_sports_hub_show_scores">Show scores</string>
+    <string name="live_tv_sports_hub_hide_scores">Hide scores</string>
+    <string name="live_tv_sports_hub_no_teams_title">No teams yet</string>
+    <string name="live_tv_sports_hub_no_teams_message">Follow your favorite teams to see their schedule and results here.</string>
+    <string name="live_tv_sports_hub_empty_message">There are no games here. Try another day or sport.</string>
+    <string name="live_tv_sports_hub_where_to_watch">Where to watch</string>
+    <string name="live_tv_sports_hub_replays">Replays</string>
+    <string name="live_tv_sports_hub_highlights">Highlights</string>
+    <string name="live_tv_sports_hub_no_replays">No replay found for this game yet.</string>
+    <string name="live_tv_sports_hub_reason_guide">TV guide: %1$s</string>
+    <string name="live_tv_sports_hub_reason_name">Channel name</string>
+    <string name="live_tv_sports_hub_reason_broadcaster">Listed broadcaster</string>
+    <string name="live_tv_sports_hub_search_teams">Search teams</string>
+    <string name="live_tv_sports_hub_teams_failed">Couldn't load teams. Try again later.</string>
+    <string name="live_tv_sports_hub_teams_empty">No teams found.</string>
+    <string name="live_tv_sports_hub_catchup">Catch-up</string>
+    <string name="live_tv_sports_hub_replay_failed">Couldn't open this video.</string>
+    <string name="live_tv_sports_hub_video_full">Full replay</string>
+    <string name="live_tv_sports_hub_video_condensed">Condensed</string>
+    <string name="live_tv_sports_hub_video_recap">Recap</string>
+    <string name="live_tv_sports_hub_video_clip">Clip</string>
+    <string name="live_tv_sports_hub_no_streams">No streams right now.</string>
+    <string name="live_tv_sports_hub_open_details">Open details</string>
+    <string name="live_tv_sports_hub_show_all_streams">Show all %1$d streams</string>
+    <plurals name="live_tv_sports_hub_channel_count">
+        <item quantity="one">%1$d channel</item>
+        <item quantity="other">%1$d channels</item>
+    </plurals>
+    <string name="live_tv_sports_hub_add_playlist">Add playlist</string>
+    <string name="live_tv_sports_hub_navigation_title">Show SportsHub in navigation</string>
+    <string name="live_tv_sports_hub_navigation_description">Display the SportsHub tab in the app navigation bar. It becomes Live TV once you add a playlist or provider.</string>
+</resources>

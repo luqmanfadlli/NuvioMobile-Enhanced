@@ -12,6 +12,8 @@ import ComposeApp
 final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
 
     private var playerVC: MPVPlayerViewController?
+    private var animeShaderPaths: [String] = []
+    private var motionInterpolation = false
     private var hostVC: PlayerHostViewController?
     private var experimentalSinglePrimaryPictureInPictureEnabled = false
     private var keyboardShortcutsEnabled = true
@@ -29,18 +31,21 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
         let vc = MPVPlayerViewController()
         vc.setKeyboardShortcutsEnabled(keyboardShortcutsEnabled)
         vc.setKeyboardShortcutHandler(keyboardShortcutHandler)
+        vc.setAnimeShaderPaths(animeShaderPaths)
+        vc.setMotionInterpolation(motionInterpolation)
         self.playerVC = vc
         return vc
     }
 
     func loadFile(url: String) { ensurePlayerViewController().loadFile(url) }
     func setDemuxerLavfOptions(options: String) { ensurePlayerViewController().demuxerLavfOptions = options }
-    func loadFileWithAudio(videoUrl: String, audioUrl: String?, headersJson: String?, subtitlesJson: String?) {
+    func loadFileWithAudio(videoUrl: String, audioUrl: String?, headersJson: String?, subtitlesJson: String?, lavfOptions: String?) {
         ensurePlayerViewController().loadFile(
             videoUrl,
             audioUrl: audioUrl,
             requestHeaders: parseRequestHeaders(headersJson),
-            subtitles: parseSubtitles(subtitlesJson)
+            subtitles: parseSubtitles(subtitlesJson),
+            lavfOptions: lavfOptions ?? ""
         )
     }
 
@@ -139,6 +144,16 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
         ensurePlayerViewController().configureAudioOutput(audioOutput: audioOutput)
     }
     func isNightModeSupported() -> Bool { MPVPlayerViewController.nightModeSupported }
+    func setAnimeShaderPaths(paths: [String]) {
+        animeShaderPaths = paths
+        playerVC?.setAnimeShaderPaths(paths)
+    }
+
+    func setMotionInterpolation(enabled: Bool) {
+        motionInterpolation = enabled
+        playerVC?.setMotionInterpolation(enabled)
+    }
+
     func setNightMode(enabled: Bool, filter: String, label: String) {
         ensurePlayerViewController().setNightMode(enabled, filter: (filter: filter, label: label))
     }
@@ -325,7 +340,7 @@ private struct PendingLoadRequest {
     let audioUrl: String?
     let requestHeaders: [String: String]
     let subtitles: [PluginSubtitle]
-    let demuxerLavfOptions: String
+    let lavfOptions: String
     let queuedAtUptime: TimeInterval
 }
 
@@ -494,6 +509,9 @@ final class MPVPlayerViewController: UIViewController {
     private var lastAudioOutput: String?
     private var nightModeEnabled = false
     private var nightModeFilter: (filter: String, label: String)?
+    private var animeShaderPaths: [String] = []
+    private var motionInterpolation = false
+    private var videoSyncBeforeMotionInterpolation: String?
     private var isNightModeFilterAttached = false
     private var lastResizeMode: Int?
     private var lastVideoZoom: Double?
@@ -616,8 +634,10 @@ final class MPVPlayerViewController: UIViewController {
         view.layer.masksToBounds = true
 
         metalLayer.contentsGravity = .resize
+        if metalLayer.device == nil { metalLayer.device = MTLCreateSystemDefaultDevice() }
         metalLayer.contentsScale = renderScale()
-        metalLayer.framebufferOnly = true
+        metalLayer.pixelFormat = .rgba16Float
+        metalLayer.framebufferOnly = false
         metalLayer.backgroundColor = UIColor.black.cgColor
         metalLayer.wantsExtendedDynamicRangeContent = lastVideoOutputSettings?.extendedDynamicRange ?? true
         metalLayer.anchorPoint = CGPoint(x: 0, y: 0)
@@ -919,6 +939,15 @@ final class MPVPlayerViewController: UIViewController {
         setSetupOption("subs-match-os-language", "yes")
         setSetupOption("subs-fallback", "yes")
         setSetupOption("sub-ass-override", "no")
+        if !animeShaderPaths.isEmpty {
+            setSetupOption("glsl-shaders", animeShaderPaths.joined(separator: ":"))
+        }
+        if motionInterpolation {
+            videoSyncBeforeMotionInterpolation = "audio"
+            setSetupOption("interpolation", "yes")
+            setSetupOption("video-sync", "display-resample")
+            setSetupOption("tscale", "oversample")
+        }
         configureBundledSubtitleFont()
         setSetupOption("keep-open", "yes")
         setSetupOption("target-colorspace-hint", "yes")
@@ -1196,13 +1225,13 @@ final class MPVPlayerViewController: UIViewController {
 
     // MARK: - Playback API
 
-    func loadFile(_ urlString: String, audioUrl: String? = nil, requestHeaders: [String: String] = [:], subtitles: [PluginSubtitle] = []) {
+    func loadFile(_ urlString: String, audioUrl: String? = nil, requestHeaders: [String: String] = [:], subtitles: [PluginSubtitle] = [], lavfOptions: String = "") {
         let request = PendingLoadRequest(
             urlString: urlString,
             audioUrl: audioUrl,
             requestHeaders: requestHeaders,
             subtitles: subtitles,
-            demuxerLavfOptions: demuxerLavfOptions,
+            lavfOptions: lavfOptions,
             queuedAtUptime: ProcessInfo.processInfo.systemUptime
         )
 
@@ -1250,7 +1279,10 @@ final class MPVPlayerViewController: UIViewController {
         )
         activeRequestHeaders = sanitizedHeaders
         applyRequestHeaders(sanitizedHeaders)
-        setStringProperty("demuxer-lavf-o", request.demuxerLavfOptions)
+        setStringProperty(
+            "demuxer-lavf-o",
+            request.lavfOptions.isEmpty ? MPVPlayerViewController.baseDemuxerLavfOptions : request.lavfOptions
+        )
         isPlayerLoading = true
         isPlayerEnded = false
         playbackStateGeneration &+= 1
@@ -1258,6 +1290,7 @@ final class MPVPlayerViewController: UIViewController {
         isFileLoaded = false
         startupSubtitles = request.subtitles
         command("loadfile", args: [request.urlString, "replace"])
+        scheduleStartupWatchdog()
         if let audioUrl = request.audioUrl, !audioUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
                 self?.command("audio-add", args: [audioUrl, "select"], checkForErrors: false)
@@ -1679,6 +1712,7 @@ final class MPVPlayerViewController: UIViewController {
         playbackStateGeneration &+= 1
         invalidateMediaInfoCache()
         isFileLoaded = false
+        scheduleStartupWatchdog()
         let coreGeneration = mpvGeneration
         mpvQueue.async { [weak self] in
             guard let self, self.mpvGeneration == coreGeneration else { return }
@@ -1742,6 +1776,39 @@ final class MPVPlayerViewController: UIViewController {
         nightModeEnabled = enabled
         nightModeFilter = filter
         applyNightModeFilter()
+    }
+
+    func setAnimeShaderPaths(_ paths: [String]) {
+        animeShaderPaths = paths
+        applyAnimeShaders()
+    }
+
+    private func applyAnimeShaders() {
+        guard let mpv else { return }
+        checkError(mpv_set_property_string(mpv, "glsl-shaders", animeShaderPaths.joined(separator: ":")))
+    }
+
+    func setMotionInterpolation(_ enabled: Bool) {
+        motionInterpolation = enabled
+        applyMotionInterpolation()
+    }
+
+    private func applyMotionInterpolation() {
+        guard let mpv else { return }
+        if motionInterpolation {
+            if videoSyncBeforeMotionInterpolation == nil {
+                videoSyncBeforeMotionInterpolation = getString("video-sync") ?? "audio"
+            }
+            checkError(mpv_set_property_string(mpv, "interpolation", "yes"))
+            checkError(mpv_set_property_string(mpv, "video-sync", "display-resample"))
+            checkError(mpv_set_property_string(mpv, "tscale", "oversample"))
+        } else {
+            checkError(mpv_set_property_string(mpv, "interpolation", "no"))
+            if let previous = videoSyncBeforeMotionInterpolation {
+                checkError(mpv_set_property_string(mpv, "video-sync", previous))
+                videoSyncBeforeMotionInterpolation = nil
+            }
+        }
     }
 
     static let nightModeSupported: Bool = {
@@ -2766,6 +2833,44 @@ final class MPVPlayerViewController: UIViewController {
         }
     }
 
+    private var startupWatchdogGeneration = 0
+
+    private static let startupTimeout: TimeInterval = 30
+
+    private static let lowMemoryStartupTimeout: TimeInterval = 15
+
+    private static let startupLowMemoryBytes = 500 * 1024 * 1024
+
+    private func scheduleStartupWatchdog() {
+        guard !isEmbeddedPreviewMode else { return }
+        startupWatchdogGeneration &+= 1
+        let generation = startupWatchdogGeneration
+        for delay in [Self.lowMemoryStartupTimeout, Self.startupTimeout] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                self?.checkStartupWatchdog(generation: generation, timeout: delay)
+            }
+        }
+    }
+
+    private func checkStartupWatchdog(generation: Int, timeout: TimeInterval) {
+        guard generation == startupWatchdogGeneration, mpv != nil, !isPlayerDestroyed, !isPlayerEnded else { return }
+        if getInt("width") > 0 || getDouble("demuxer-cache-duration") >= 1 {
+            startupWatchdogGeneration &+= 1
+            return
+        }
+        let lowMemory = Int(os_proc_available_memory()) < Self.startupLowMemoryBytes
+        guard timeout >= Self.startupTimeout || lowMemory else { return }
+        startupWatchdogGeneration &+= 1
+        InAppLogBridge.shared.warn(
+            tag: "MPV/iOS",
+            message: "Stream produced no video after \(Int(timeout)) s (lowMemory=\(lowMemory)), stopping"
+        )
+        setPlaybackError("Stream did not start within \(Int(timeout)) seconds.")
+        isPlayerLoading = false
+        command("stop", checkForErrors: false)
+        updateState()
+    }
+
     private func setPlaybackError(_ fallback: String) {
         let trimmedFallback = fallback.trimmingCharacters(in: .whitespacesAndNewlines)
         errorStateLock.lock()
@@ -2961,7 +3066,20 @@ final class MPVPlayerViewController: UIViewController {
         setStringProperty("demuxer-max-bytes", "\(Self.lowMemoryDemuxerMaxBytes)")
         setStringProperty("demuxer-max-back-bytes", "0")
         PlaybackMemoryGuard.shared.onLowMemoryHighResolutionPlayback(availableMb: Int32(availableBytes / (1024 * 1024)))
+        guard availableBytes < Self.highResolutionCriticalAvailableBytes else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            guard let self, self.mpv != nil, !self.isPlayerDestroyed else { return }
+            let remaining = Int(os_proc_available_memory())
+            guard remaining < Self.highResolutionCriticalAvailableBytes else { return }
+            InAppLogBridge.shared.warn(
+                tag: "MPV/iOS",
+                message: "High-resolution playback with only \(remaining / (1024 * 1024)) MB available after relief"
+            )
+            PlaybackMemoryGuard.shared.onHighResolutionPlaybackCritical()
+        }
     }
+
+    private static let highResolutionCriticalAvailableBytes = 450 * 1024 * 1024
 
     private static let highResolutionPixelThreshold = 3200 * 1600
 

@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlaylistAddCheckCircle
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,6 +52,10 @@ fun EpisodeWatchedActionSheet(
     onPlayManually: (() -> Unit)? = null,
     userRating: Int? = null,
     onRate: (() -> Unit)? = null,
+    isEpisodeRewatched: Boolean = false,
+    hasActiveRewatch: Boolean = false,
+    onMarkRewatched: () -> Unit = {},
+    onUnmarkRewatched: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val coroutineScope = rememberCoroutineScope()
@@ -73,6 +78,22 @@ fun EpisodeWatchedActionSheet(
                 seasonLabel = seasonLabel,
             )
             NuvioBottomSheetDivider()
+            if (isEpisodeWatched && hasActiveRewatch) {
+                NuvioBottomSheetActionRow(
+                    icon = Icons.Default.Refresh,
+                    title = if (isEpisodeRewatched) {
+                        stringResource(Res.string.episode_mark_not_rewatched)
+                    } else {
+                        stringResource(Res.string.episode_mark_rewatched)
+                    },
+                    onClick = {
+                        if (isEpisodeRewatched) onUnmarkRewatched() else onMarkRewatched()
+                        coroutineScope.launch {
+                            dismissNuvioBottomSheet(sheetState = sheetState, onDismiss = onDismiss)
+                        }
+                    },
+                )
+            }
             NuvioBottomSheetActionRow(
                 icon = Icons.Default.CheckCircle,
                 title = if (isEpisodeWatched) {

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smart_downloads_title">智慧下載</string>
+    <string name="smart_downloads_description">自動管理你所觀看節目已下載的劇集。</string>
+    <string name="smart_downloads_auto_delete_title">自動刪除已觀看的劇集</string>
+    <string name="smart_downloads_auto_delete_description">在你看完並離開播放器後，刪除已下載的劇集。</string>
+    <string name="smart_downloads_auto_next_title">自動下載下一集</string>
+    <string name="smart_downloads_auto_next_description">觀看影集時，在 Wi-Fi 環境下自動將下一集加入佇列。</string>
+    <string name="smart_downloads_queued_toast">智慧下載：已將 S%1$dE%2$d 加入佇列</string>
+    <string name="smart_downloads_trigger_title">下載下一集的時機</string>
+    <string name="smart_downloads_trigger_option_start">開始時（5%）</string>
+    <string name="smart_downloads_trigger_option_percent">%1$d%%</string>
+    <string name="smart_downloads_failed_episode_toast">智慧下載：找不到 S%1$dE%2$d 可下載的來源</string>
+    <string name="smart_downloads_failed_toast">智慧下載：無法將下一集加入佇列</string>
+    <string name="smart_downloads_source_scope_title">智慧下載來源範圍</string>
+    <string name="settings_playback_preload_next_episode_smart_downloads">當智慧下載自動下載下一集時，此功能會關閉。</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="downloads_background_mode_title">在背景中繼續下載</string>
+    <string name="downloads_background_mode_description">Nuvio 開啟時，下載會以全速進行。當應用程式暫停時，它們會透過系統下載器繼續，而非暫停。若你將 Nuvio 滑掉，下載仍會停止。</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_anime_preset_title">動漫畫質提升</string>
+    <string name="player_anime_preset_off">關閉</string>
+    <string name="player_anime_preset_off_desc">不使用 Anime4K 處理</string>
+    <string name="player_anime_preset_fast">快速</string>
+    <string name="player_anime_preset_fast_desc">適用於任何裝置的輕量處理鏈</string>
+    <string name="player_anime_preset_soft">柔和清晰</string>
+    <string name="player_anime_preset_soft_desc">平滑線條與均衡細節。對 GPU 負擔較重；超過 1080p 時使用「快速」</string>
+    <string name="player_anime_preset_sharp">銳利細節</string>
+    <string name="player_anime_preset_sharp_desc">最大清晰度與精細線條。負擔最重，可能使裝置發熱；超過 1080p 時使用「快速」</string>
+    <string name="player_anime_scope_anime_only">僅動漫</string>
+    <string name="player_anime_scope_anime_only_desc">僅限動漫與卡通</string>
+    <string name="player_anime_scope_all_media">所有媒體</string>
+    <string name="player_anime_scope_all_media_desc">適用於所有內容</string>
+    <string name="player_anime_motion_title">動態平滑</string>
+    <string name="player_anime_motion_desc">插補影格以獲得更流暢的動態</string>
+    <string name="player_anime_motion_scope_anime_only_desc">僅限動漫與卡通 60 FPS</string>
+    <string name="player_anime_motion_scope_all_media_desc">所有內容 60 FPS</string>
+</resources>

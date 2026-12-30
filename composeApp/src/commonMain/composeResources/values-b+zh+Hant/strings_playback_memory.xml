@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="playback_low_memory_high_resolution">記憶體不足。4K 播放可能會意外停止。</string>
+    <string name="playback_low_memory_high_resolution_critical">記憶體極度不足。應用程式可能會在此次播放期間關閉。若發生，請選擇較低解析度的來源。</string>
+</resources>

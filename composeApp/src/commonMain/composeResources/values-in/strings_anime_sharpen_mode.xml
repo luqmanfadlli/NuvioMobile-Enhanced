@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_anime_sharpen_mode_title">Mode penajaman garis</string>
+    <string name="player_anime_sharpen_mode_desc">Pilih keseimbangan antara kualitas gambar dan kelancaran pemutaran.</string>
+    <string name="player_anime_sharpen_mode_performance">Performa</string>
+    <string name="player_anime_sharpen_mode_balanced">Seimbang</string>
+    <string name="player_anime_sharpen_mode_quality">Kualitas</string>
+</resources>

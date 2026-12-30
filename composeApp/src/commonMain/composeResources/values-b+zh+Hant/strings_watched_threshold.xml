@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_watched_threshold_section">觀看進度</string>
+    <string name="settings_watched_threshold_title">已觀看門檻</string>
+    <string name="settings_watched_threshold_description">電影與劇集達到 %1$d%% 即計為已觀看。低於此值時，「繼續觀看」會保留你的續看位置。</string>
+    <string name="settings_watched_threshold_option">%1$d%%</string>
+</resources>

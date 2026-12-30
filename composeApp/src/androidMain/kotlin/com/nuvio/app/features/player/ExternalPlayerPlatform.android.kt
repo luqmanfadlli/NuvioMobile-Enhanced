@@ -3,7 +3,9 @@ package com.nuvio.app.features.player
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
@@ -13,6 +15,8 @@ import java.io.File
 import java.net.URI
 
 private const val AndroidSystemPlayerId = "android_system"
+private const val AndroidPackagePlayerPrefix = "pkg:"
+private val VideoProbeUris = listOf("https://example.com/video.mp4", "content://media/external/video/media/1")
 
 internal actual object ExternalPlayerPlatform {
     private var appContext: Context? = null
@@ -23,13 +27,55 @@ internal actual object ExternalPlayerPlatform {
 
     actual fun defaultPlayerId(): String? = AndroidSystemPlayerId
 
-    actual fun availablePlayers(): List<ExternalPlayerApp> =
-        listOf(
-            ExternalPlayerApp(
-                AndroidSystemPlayerId,
-                runBlocking { getString(Res.string.external_player_android_system) },
-            ),
+    actual fun availablePlayers(): List<ExternalPlayerApp> {
+        val systemDefault = ExternalPlayerApp(
+            AndroidSystemPlayerId,
+            runBlocking { getString(Res.string.external_player_android_system) },
         )
+        val context = appContext ?: return listOf(systemDefault)
+        return listOf(systemDefault) + installedVideoPlayers(context)
+    }
+
+    private fun installedVideoPlayers(context: Context): List<ExternalPlayerApp> {
+        val packageManager = context.packageManager
+        val ownPackage = context.packageName
+        val found = linkedMapOf<String, String>()
+        VideoProbeUris.forEach { probe ->
+            val probeIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse(probe), "video/*")
+                addCategory(Intent.CATEGORY_DEFAULT)
+            }
+            val resolved = runCatching { packageManager.queryVideoActivities(probeIntent) }.getOrDefault(emptyList())
+            resolved.forEach { info ->
+                val packageName = info.activityInfo?.packageName ?: return@forEach
+                if (packageName == ownPackage || packageName in found) return@forEach
+                val label = runCatching { info.loadLabel(packageManager).toString() }.getOrNull()
+                    ?.takeIf(String::isNotBlank) ?: packageName
+                found[packageName] = label
+            }
+        }
+        return found.entries
+            .sortedBy { it.value.lowercase() }
+            .map { (packageName, label) -> ExternalPlayerApp("$AndroidPackagePlayerPrefix$packageName", label) }
+    }
+
+    private fun PackageManager.queryVideoActivities(intent: Intent) =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+        } else {
+            @Suppress("DEPRECATION")
+            queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        }
+
+    private fun Intent.targetPlayer(context: Context, playerId: String?): Intent {
+        val packageName = playerId?.removePrefix(AndroidPackagePlayerPrefix)
+            ?.takeIf { playerId.startsWith(AndroidPackagePlayerPrefix) && it.isNotBlank() }
+            ?: return this
+        val targeted = Intent(this).setPackage(packageName)
+        val canHandle = runCatching { context.packageManager.queryVideoActivities(targeted).isNotEmpty() }
+            .getOrDefault(false)
+        return if (canHandle) targeted else this
+    }
 
     actual fun open(
         request: ExternalPlayerPlaybackRequest,
@@ -38,8 +84,7 @@ internal actual object ExternalPlayerPlatform {
         val context = appContext ?: return ExternalPlayerOpenResult.Failed
         val uri = request.sourceUrl.toExternalPlaybackUri(context)
             ?: return ExternalPlayerOpenResult.Failed
-        val intent = buildExternalPlayerIntent(context, request, uri).apply {
-            // Required when launching from application context (fire-and-forget path)
+        val intent = buildExternalPlayerIntent(context, request, uri).targetPlayer(context, playerId).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
@@ -60,7 +105,7 @@ internal actual object ExternalPlayerPlatform {
         val context = appContext ?: return ExternalPlayerIntentResult.Failed
         val uri = request.sourceUrl.toExternalPlaybackUri(context)
             ?: return ExternalPlayerIntentResult.Failed
-        val intent = buildExternalPlayerIntent(context, request, uri)
+        val intent = buildExternalPlayerIntent(context, request, uri).targetPlayer(context, playerId)
         return ExternalPlayerIntentResult.Success(intent)
     }
 

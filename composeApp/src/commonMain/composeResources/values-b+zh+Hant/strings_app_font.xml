@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_appearance_custom_font">自訂字型</string>
+    <string name="settings_appearance_custom_font_default">預設字型</string>
+    <string name="settings_appearance_custom_font_add">新增字型</string>
+    <string name="settings_appearance_custom_font_remove">移除字型</string>
+    <string name="settings_appearance_custom_font_hint">選擇 .ttf 或 .otf 檔案，最大 10 MB。此字型會套用於整個應用程式，並保留在此裝置上。</string>
+    <string name="settings_appearance_custom_font_error">無法新增此字型。請選擇 10 MB 以下的有效 .ttf 或 .otf 檔案。</string>
+</resources>

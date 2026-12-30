@@ -44,11 +44,11 @@ internal val LegacyBottomButton.labelRes: StringResource
         LegacyBottomButton.SPEED -> Res.string.compose_player_speed
         LegacyBottomButton.SUBTITLES -> Res.string.compose_player_subtitles
         LegacyBottomButton.AUDIO -> Res.string.compose_player_audio
-        LegacyBottomButton.NIGHT_MODE -> Res.string.player_night_mode
         LegacyBottomButton.SOURCES -> Res.string.compose_player_sources
         LegacyBottomButton.CHAPTERS -> Res.string.player_chapters
         LegacyBottomButton.EPISODES -> Res.string.compose_player_episodes
         LegacyBottomButton.LIVE_CHANNELS -> Res.string.compose_player_channels
+        LegacyBottomButton.MATCH_DETAILS -> Res.string.player_match_details
         LegacyBottomButton.QUALITY -> Res.string.player_toolbar_button_quality
     }
 
@@ -61,6 +61,7 @@ internal val LegacyTopButton.labelRes: StringResource
         LegacyTopButton.CAST -> Res.string.player_cast
         LegacyTopButton.PICTURE_IN_PICTURE -> Res.string.compose_player_picture_in_picture
         LegacyTopButton.ORIENTATION -> Res.string.player_toolbar_button_orientation
+        LegacyTopButton.SLEEP_TIMER -> Res.string.player_sleep_timer
         LegacyTopButton.RATE -> Res.string.user_rating_action_rate
         LegacyTopButton.PLAYBACK_INFO -> Res.string.compose_player_playback_info
         LegacyTopButton.VIDEO_SETTINGS -> Res.string.player_action_video_settings
@@ -78,6 +79,7 @@ internal fun <B : Enum<B>> LegacyPlayerButtonsSettingsDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
         message = stringResource(Res.string.settings_playback_toolbar_note),
@@ -208,7 +210,13 @@ private fun LegacyButtonRowAction(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val tokens = MaterialTheme.nuvio
     IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(40.dp)) {
-        Icon(icon, contentDescription = description, modifier = Modifier.size(22.dp))
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = if (enabled) tokens.colors.textPrimary else tokens.colors.textSecondary.copy(alpha = 0.35f),
+            modifier = Modifier.size(22.dp),
+        )
     }
 }

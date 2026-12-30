@@ -532,6 +532,7 @@
 					AppIconRoseGold,
 					AppIconCopper,
 					AppIconGraphite,
+					AppIconGold,
 				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -562,6 +563,7 @@
 					LocalAuthentication,
 					"-framework",
 					CoreFoundation,
+					"-lresolv",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.nuvio.media;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -580,6 +582,7 @@
 					AppIconRoseGold,
 					AppIconCopper,
 					AppIconGraphite,
+					AppIconGold,
 				);
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -610,6 +613,7 @@
 					LocalAuthentication,
 					"-framework",
 					CoreFoundation,
+					"-lresolv",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.nuvio.app;
 				SWIFT_EMIT_LOC_STRINGS = YES;

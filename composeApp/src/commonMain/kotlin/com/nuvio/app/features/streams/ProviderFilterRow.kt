@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.features.usenet.BUILT_IN_USENET_GROUP_ID
 import com.nuvio.app.core.ui.NuvioBottomSheetActionRow
 import com.nuvio.app.core.ui.NuvioBottomSheetDivider
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
@@ -82,7 +83,7 @@ internal fun ProviderFilterRow(
     },
     filterChip: (@Composable (AddonStreamGroup?, Boolean, () -> Unit) -> Unit)? = null,
 ) {
-    val addonGroups = groups.filter { it.streams.isNotEmpty() || it.isLoading }
+    val addonGroups = groups.chipGroups().filter { it.streams.isNotEmpty() || it.isLoading }
     val pinnedSourceIds by rememberPinnedStreamSourceIds()
     var pinSheetTarget by remember { mutableStateOf<PinTarget?>(null) }
     val chip: @Composable (AddonStreamGroup?, Boolean, () -> Unit) -> Unit =
@@ -131,7 +132,7 @@ internal fun rememberPinnedStreamSourceIds(): State<List<String>> {
 }
 
 internal fun AddonStreamGroup.soleSourcePin(): PinTarget? {
-    if (addonId.startsWith("debrid:") || addonId == DOWNLOADED_ADDON_ID) return null
+    if (addonId.startsWith("debrid:") || addonId.startsWith("$BUILT_IN_USENET_GROUP_ID:") || addonId == DOWNLOADED_ADDON_ID) return null
     val playableStreams = streams.filterNot { it.isAddonDebridCandidate && it.isDirectDebridStream }
     val sourceNames = playableStreams
         .map { it.sourceName?.trim()?.takeIf(String::isNotEmpty) }

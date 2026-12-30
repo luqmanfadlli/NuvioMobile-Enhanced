@@ -29,14 +29,27 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.settings.AppBrandWordmark
+import com.nuvio.app.features.settings.AppIconRepository
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
 internal const val AppIntroMinDurationMs = 1300L
+internal const val AppLaunchIntroMaxDurationMs = 5000L
+internal val LaunchBackgroundColor = Color(0xFF0D0D0D)
 
 @Composable
-internal fun AppIntroContent(modifier: Modifier = Modifier) {
+internal fun AppIntroContent(
+    modifier: Modifier = Modifier,
+    playIntro: Boolean = false,
+    onIntroFinished: () -> Unit = {},
+) {
+    if (playIntro) {
+        LaunchIntroContent(modifier = modifier, onIntroFinished = onIntroFinished)
+        return
+    }
     val wordmarkAlpha = remember { Animatable(0f) }
     val wordmarkScale = remember { Animatable(0.55f) }
     val glowAlpha = remember { Animatable(0f) }
@@ -72,7 +85,7 @@ internal fun AppIntroContent(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.nuvio.colors.background),
+            .background(LaunchBackgroundColor),
         contentAlignment = Alignment.Center,
     ) {
         val accent = MaterialTheme.nuvio.colors.accent
@@ -104,5 +117,23 @@ internal fun AppIntroContent(modifier: Modifier = Modifier) {
                     scaleY = wordmarkScale.value
                 },
         )
+    }
+}
+
+@Composable
+private fun LaunchIntroContent(modifier: Modifier, onIntroFinished: () -> Unit) {
+    val iconState by remember {
+        AppIconRepository.ensureLoaded()
+        AppIconRepository.state
+    }.collectAsStateWithLifecycle()
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(LaunchBackgroundColor),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalLaunchIcon provides iconState.selected) {
+            LaunchAnimation(onFinished = onIntroFinished)
+        }
     }
 }

@@ -1,6 +1,7 @@
 package com.nuvio.app
 
 import com.nuvio.app.features.settings.PreloadAppBrandWordmark
+import com.nuvio.app.features.settings.ThemeSettingsRepository
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,9 +23,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.auth.AuthRepository
@@ -32,6 +36,8 @@ import com.nuvio.app.core.auth.DeviceSessionRegistration
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
+import com.nuvio.app.core.startup.StartupPreloader
+import com.nuvio.app.core.storage.RetiredDiscordLogin
 import com.nuvio.app.core.sync.SyncManager
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.NativeProfileSwitcherController
@@ -51,6 +57,7 @@ import com.nuvio.app.features.profiles.ProfileSelectionScreen
 import com.nuvio.app.features.profiles.profileAvatarImageUrl
 import com.nuvio.app.navigation.AppRoute
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class AppGateScreen {
@@ -121,11 +128,14 @@ internal fun AppGate(
     LaunchedEffect(Unit) {
         if (!ownsAppRuntime) return@LaunchedEffect
         InAppLogger.info("App", "Application started")
+        StartupPreloader.awaitIfStarted()
+        RetiredDiscordLogin.clear()
         AuthRepository.initialize()
     }
 
     LaunchedEffect(Unit) {
         if (!ownsAppRuntime) return@LaunchedEffect
+        StartupPreloader.awaitIfStarted()
         InAppLogger.info("App/Runtime", "Starting network/profile/avatar services")
         NetworkStatusRepository.ensureStarted()
         MemberAccessRepository.ensureStarted()
@@ -168,9 +178,29 @@ internal fun AppGate(
     val gateScope = rememberCoroutineScope()
     var gateScreen by rememberSaveable { mutableStateOf(AppGateScreen.Loading.name) }
     var introHoldElapsed by rememberSaveable { mutableStateOf(false) }
+    val playLaunchIntro = remember { !introHoldElapsed }
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(AppIntroMinDurationMs)
+        kotlinx.coroutines.delay(if (playLaunchIntro) AppLaunchIntroMaxDurationMs else AppIntroMinDurationMs)
         introHoldElapsed = true
+    }
+    var startupDataReady by remember { mutableStateOf(!StartupPreloader.isPending) }
+    LaunchedEffect(Unit) {
+        StartupPreloader.awaitIfStarted()
+        startupDataReady = true
+    }
+    var introDismissed by remember { mutableStateOf(!playLaunchIntro) }
+    LaunchedEffect(introHoldElapsed, gateScreen) {
+        if (introHoldElapsed && gateScreen != AppGateScreen.Loading.name && !introDismissed) {
+            introDismissed = true
+            InAppLogger.info("App/Startup", "launch animation finished")
+        }
+    }
+    val introOverlayState = remember { MutableTransitionState(!introDismissed) }
+    introOverlayState.targetState = !introDismissed
+    val introOverlayHidden = introOverlayState.isIdle && !introOverlayState.currentState
+    DisposableEffect(introOverlayHidden) {
+        LaunchIntroCover.setVisible(!introOverlayHidden)
+        onDispose { LaunchIntroCover.setVisible(false) }
     }
     var editingProfile by remember { mutableStateOf<NuvioProfile?>(null) }
     var profileEditReturnScreen by rememberSaveable { mutableStateOf(AppGateScreen.ProfileSelection.name) }
@@ -219,6 +249,7 @@ internal fun AppGate(
     }
 
     fun afterProfilePreload(profile: NuvioProfile, select: () -> Unit) {
+        ThemeSettingsRepository.applyProfileTheme(profile.profileIndex)
         gateScope.launch {
             ProfileRepository.preload(profile.profileIndex)
             if (transitioningProfile?.profileIndex != profile.profileIndex) return@launch
@@ -342,11 +373,12 @@ internal fun AppGate(
         renderMainContent,
         gateScreen,
         externalMainContentReady,
+        introDismissed,
         onMainContentVisibleChanged,
     ) {
         if (!renderMainContent) {
             onMainContentVisibleChanged?.invoke(
-                gateScreen == AppGateScreen.Main.name && externalMainContentReady,
+                gateScreen == AppGateScreen.Main.name && externalMainContentReady && introDismissed,
             )
         }
     }
@@ -405,6 +437,7 @@ internal fun AppGate(
             ) {
                 startupBiometricInProgress = true
                 try {
+                    snapshotFlow { introHoldElapsed }.first { it }
                     val biometricResult = try {
                         ProfileBiometricAuth.authenticate(1, rememberedLockedProfile.userId)
                     } catch (e: CancellationException) {
@@ -450,8 +483,8 @@ internal fun AppGate(
         }
     }
 
-    LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles, introHoldElapsed) {
-        if (!introHoldElapsed) return@LaunchedEffect
+    LaunchedEffect(authState, networkStatusUiState.condition, profileState.profiles, startupDataReady) {
+        if (!startupDataReady) return@LaunchedEffect
         val cachedProfiles = profileState.profiles
         val hasCachedProfileAccess =
             cachedProfiles.isNotEmpty() &&
@@ -466,7 +499,9 @@ internal fun AppGate(
         when (authState) {
             is AuthState.Loading -> {
                 if (hasCachedProfileAccess) {
-                    enterProfileGate(cachedProfiles, syncOnEnter = false)
+                    if (gateScreen == AppGateScreen.Loading.name) {
+                        enterProfileGate(cachedProfiles, syncOnEnter = false)
+                    }
                 } else {
                     gateScreen = AppGateScreen.Loading.name
                 }
@@ -528,8 +563,8 @@ internal fun AppGate(
         }
     }
 
-    val profileOverlayVisible =
-        gateScreen == AppGateScreen.ProfileSelection.name || profileSelectionLoading
+    val profileOverlayVisible = introDismissed &&
+        (gateScreen == AppGateScreen.ProfileSelection.name || profileSelectionLoading)
     val profileOverlayState = remember {
         MutableTransitionState(profileOverlayVisible)
     }
@@ -552,11 +587,13 @@ internal fun AppGate(
         profileOverlayState.isIdle,
         launchOverlayState.currentState,
         launchOverlayState.isIdle,
+        introOverlayHidden,
         onAppReady,
     ) {
         if (renderMainContent) return@LaunchedEffect
         val overlaysHidden =
-            profileOverlayState.isIdle &&
+            introOverlayHidden &&
+                profileOverlayState.isIdle &&
                 !profileOverlayState.currentState &&
                 launchOverlayState.isIdle &&
                 !launchOverlayState.currentState
@@ -570,7 +607,11 @@ internal fun AppGate(
 
     Box(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
-            targetState = gateScreen,
+            targetState = if (!introDismissed && gateScreen == AppGateScreen.Auth.name) {
+                AppGateScreen.Loading.name
+            } else {
+                gateScreen
+            },
             label = "app_gate",
             transitionSpec = {
                 (fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.94f))
@@ -579,7 +620,11 @@ internal fun AppGate(
         ) { currentGate ->
             when (currentGate) {
                 AppGateScreen.Loading.name -> {
-                    AppIntroContent(modifier = Modifier.fillMaxSize())
+                    if (introOverlayHidden) {
+                        AppIntroContent(modifier = Modifier.fillMaxSize())
+                    } else {
+                        Box(modifier = Modifier.fillMaxSize().background(LaunchBackgroundColor))
+                    }
                 }
                 AppGateScreen.Auth.name -> {
                     AuthScreen(
@@ -660,6 +705,29 @@ internal fun AppGate(
                     }
                 }
             }
+        }
+
+        androidx.compose.animation.AnimatedVisibility(
+            visibleState = introOverlayState,
+            enter = androidx.compose.animation.EnterTransition.None,
+            exit = fadeOut(tween(250)),
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(NuvioTokens.Z.dialog + 1f),
+        ) {
+            AppIntroContent(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent().changes.forEach { it.consume() }
+                            }
+                        }
+                    },
+                playIntro = true,
+                onIntroFinished = { introHoldElapsed = true },
+            )
         }
 
         androidx.compose.animation.AnimatedVisibility(

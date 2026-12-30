@@ -27,7 +27,9 @@ internal suspend fun fetchXtreamChannels(settings: LiveTvXtreamSettings): List<L
         val id = item.string("category_id") ?: item.string("id") ?: return@mapNotNull null
         id to (item.string("category_name") ?: item.string("name") ?: id)
     }.toMap()
-    val extension = xtreamLiveExtension(normalized)
+    val login = xtreamLogin(normalized)
+    val extension = login.liveExtension()
+    val timeZoneId = login.timeZoneId()
     return xtreamRequest(normalized, "get_live_streams").arrayOrEmpty().mapIndexedNotNull { index, element ->
         val item = element as? JsonObject ?: return@mapIndexedNotNull null
         val name = item.string("name") ?: return@mapIndexedNotNull null
@@ -46,6 +48,15 @@ internal suspend fun fetchXtreamChannels(settings: LiveTvXtreamSettings): List<L
             headers = streamRequestHeaders,
             streamType = extension,
             epgId = item.string("epg_channel_id"),
+            catchup = if (item.string("tv_archive") == "1") {
+                LiveTvCatchup(
+                    type = "xtream",
+                    days = item.string("tv_archive_duration")?.toIntOrNull()?.takeIf { it > 0 } ?: 1,
+                    timeZoneId = timeZoneId,
+                )
+            } else {
+                null
+            },
         )
     }.distinctBy { it.streamUrl }
 }
@@ -55,19 +66,31 @@ internal suspend fun fetchXtreamChannels(settings: LiveTvXtreamSettings): List<L
  * a format the account is not allowed as an error or an endless wait, whatever the stream's own
  * `container_extension` says.
  */
-private suspend fun xtreamLiveExtension(settings: LiveTvXtreamSettings): String {
-    val formats = try {
-        val url = "${settings.serverUrl}/player_api.php?username=${settings.username.encodeURLParameter()}&password=${settings.password.encodeURLParameter()}"
-        val login = portalJson.parseToJsonElement(httpGetTextWithHeaders(url, playlistRequestHeaders)) as? JsonObject
-        ((login?.get("user_info") as? JsonObject)?.get("allowed_output_formats") as? JsonArray)
-            ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase() }
-            .orEmpty()
-    } catch (cancel: CancellationException) {
-        throw cancel
-    } catch (_: Exception) {
-        emptyList()
-    }
+private fun JsonObject?.liveExtension(): String {
+    val formats = ((this?.get("user_info") as? JsonObject)?.get("allowed_output_formats") as? JsonArray)
+        ?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim()?.lowercase() }
+        .orEmpty()
     return if (formats.isEmpty() || "ts" in formats || "m3u8" !in formats) "ts" else "m3u8"
+}
+
+private fun JsonObject?.timeZoneId(): String? = (this?.get("server_info") as? JsonObject)?.string("timezone")
+
+private suspend fun xtreamLogin(settings: LiveTvXtreamSettings): JsonObject? = try {
+    val url = "${settings.serverUrl}/player_api.php?username=${settings.username.encodeURLParameter()}&password=${settings.password.encodeURLParameter()}"
+    portalJson.parseToJsonElement(httpGetTextWithHeaders(url, playlistRequestHeaders)) as? JsonObject
+} catch (cancel: CancellationException) {
+    throw cancel
+} catch (_: Exception) {
+    null
+}
+
+private val xtreamTimeZones = mutableMapOf<String, String>()
+
+internal suspend fun xtreamTimeZone(streamUrl: String): String? {
+    val login = xtreamLoginOf(streamUrl) ?: return null
+    xtreamTimeZones[login.serverUrl]?.let { return it }
+    val settings = LiveTvXtreamSettings(login.serverUrl, login.username, login.password)
+    return xtreamLogin(settings).timeZoneId()?.also { xtreamTimeZones[login.serverUrl] = it }
 }
 
 internal fun xtreamEpgUrl(settings: LiveTvXtreamSettings): String {

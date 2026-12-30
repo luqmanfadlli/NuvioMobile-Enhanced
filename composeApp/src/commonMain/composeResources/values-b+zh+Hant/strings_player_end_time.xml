@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_show_end_time">顯示結束時間</string>
+    <string name="settings_playback_show_end_time_description">在時間軸下方顯示影片將結束的時間。</string>
+</resources>

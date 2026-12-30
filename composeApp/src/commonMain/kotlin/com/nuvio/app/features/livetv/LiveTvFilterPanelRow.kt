@@ -278,6 +278,7 @@ private fun LiveTvCategoryOptionsSheet(
         }
     }
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {

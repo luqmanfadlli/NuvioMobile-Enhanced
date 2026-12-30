@@ -370,6 +370,7 @@ private fun ImportDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.collections_import_header),
         message = stringResource(Res.string.collections_import_paste_description),

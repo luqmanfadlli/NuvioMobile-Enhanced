@@ -86,6 +86,7 @@ fun SubmitIntroDialog(
     var isSubmitting by remember { mutableStateOf(false) }
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         modifier = Modifier.heightIn(max = 560.dp),
     ) {

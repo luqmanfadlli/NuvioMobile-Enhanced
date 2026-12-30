@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_anime_preset_title">Peningkat Kualitas Anime</string>
+    <string name="player_anime_preset_off">Mati</string>
+    <string name="player_anime_preset_off_desc">Tanpa pemrosesan Anime4K</string>
+    <string name="player_anime_preset_fast">Cepat</string>
+    <string name="player_anime_preset_fast_desc">Rangkaian ringan untuk semua perangkat</string>
+    <string name="player_anime_preset_soft">Halus &amp; Jernih</string>
+    <string name="player_anime_preset_soft_desc">Garis halus dan detail seimbang. Lebih berat untuk GPU; memakai Cepat di atas 1080p</string>
+    <string name="player_anime_preset_sharp">Tajam &amp; Detail</string>
+    <string name="player_anime_preset_sharp_desc">Kejernihan maksimal dan garis tipis. Paling berat, bisa membuat perangkat hangat; memakai Cepat di atas 1080p</string>
+    <string name="player_anime_scope_anime_only">Hanya Anime</string>
+    <string name="player_anime_scope_anime_only_desc">Hanya untuk anime dan kartun</string>
+    <string name="player_anime_scope_all_media">Semua Konten</string>
+    <string name="player_anime_scope_all_media_desc">Untuk semua konten</string>
+    <string name="player_anime_motion_title">Penghalusan Gerak</string>
+    <string name="player_anime_motion_desc">Menyisipkan frame agar gerakan lebih halus</string>
+    <string name="player_anime_motion_scope_anime_only_desc">60 FPS hanya untuk anime dan kartun</string>
+    <string name="player_anime_motion_scope_all_media_desc">60 FPS untuk semua konten</string>
+</resources>

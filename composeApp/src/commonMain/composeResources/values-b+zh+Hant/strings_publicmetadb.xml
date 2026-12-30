@@ -1,0 +1,36 @@
+<resources>
+    <string name="tracking_source_publicmetadb">PublicMetaDB</string>
+    <string name="settings_publicmetadb_library_description">你的 PublicMetaDB 待看清單與自訂清單。</string>
+    <string name="settings_publicmetadb_progress_description">來自你的 PublicMetaDB 續看點與觀看記錄的「繼續觀看」與「下一集」。</string>
+    <string name="library_publicmetadb_title">PublicMetaDB 媒體庫</string>
+    <string name="library_publicmetadb_load_failed">無法載入你的 PublicMetaDB 媒體庫</string>
+    <string name="library_publicmetadb_empty_title">你的 PublicMetaDB 媒體庫是空的</string>
+    <string name="library_publicmetadb_empty_message">將電影與節目加入你的 PublicMetaDB 清單即可在此看到它們。</string>
+    <string name="settings_publicmetadb_connect">連接 PublicMetaDB</string>
+    <string name="settings_publicmetadb_connected_as">已使用結尾為 %1$s 的金鑰連接</string>
+    <string name="settings_publicmetadb_connected_description">將你的清單、觀看記錄、評分、Scrobble 與「繼續觀看」與 PublicMetaDB 同步。</string>
+    <string name="settings_publicmetadb_sign_in_description">使用 API 金鑰連接 PublicMetaDB，以同步你的清單、觀看記錄、評分、Scrobble 與「繼續觀看」。</string>
+    <string name="settings_publicmetadb_finish_sign_in">完成連接</string>
+    <string name="settings_publicmetadb_approval_description">輸入你的 PublicMetaDB API 金鑰以完成連接。</string>
+    <string name="settings_publicmetadb_open_login">輸入 API 金鑰</string>
+    <string name="settings_publicmetadb_disconnect">中斷連接 PublicMetaDB</string>
+    <string name="settings_publicmetadb_missing_credentials">此版本無法使用 PublicMetaDB 連接。</string>
+    <string name="settings_publicmetadb_sync_now">立即同步</string>
+    <string name="settings_publicmetadb_visit">造訪 PublicMetaDB</string>
+    <string name="settings_publicmetadb_disconnect_description">停止從此個人檔案傳送觀看更新並忘記 API 金鑰。你的 PublicMetaDB 清單與記錄會保留。</string>
+    <string name="settings_publicmetadb_account_fallback">你的 API 金鑰</string>
+    <string name="settings_publicmetadb_syncing">正在同步你的 PublicMetaDB 清單…</string>
+    <string name="settings_publicmetadb_last_synced">上次同步於 %1$s</string>
+    <string name="settings_publicmetadb_api_key_title">連接 PublicMetaDB</string>
+    <string name="settings_publicmetadb_api_key_description">在 PublicMetaDB 的「設定 → API」建立 API 金鑰，然後貼到這裡。金鑰通常以 pm- 開頭。</string>
+    <string name="settings_publicmetadb_api_key_label">API 金鑰</string>
+    <string name="settings_publicmetadb_get_api_key">取得 API 金鑰</string>
+    <string name="settings_publicmetadb_connect_action">連接</string>
+    <string name="settings_publicmetadb_missing_key">請輸入你的 PublicMetaDB API 金鑰。</string>
+    <string name="settings_publicmetadb_invalid_key">PublicMetaDB 未接受此 API 金鑰。請檢查後再試一次。</string>
+    <string name="settings_publicmetadb_request_failed">無法連線至 PublicMetaDB。請再試一次。</string>
+    <string name="settings_publicmetadb_rate_limited">已達 PublicMetaDB 的請求上限。請稍後再試。</string>
+    <string name="settings_publicmetadb_blocked">PublicMetaDB 封鎖了此請求。請稍後再試。</string>
+    <string name="settings_publicmetadb_auth_revoked">你的 PublicMetaDB API 金鑰已失效。請使用新金鑰重新連接。</string>
+    <string name="settings_publicmetadb_unavailable">無法與 PublicMetaDB 同步。請再試一次。</string>
+</resources>

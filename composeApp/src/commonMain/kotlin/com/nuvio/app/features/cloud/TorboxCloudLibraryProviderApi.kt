@@ -121,6 +121,7 @@ internal fun TorboxCloudItemDto.toCloudLibraryItem(
         sizeBytes = size ?: totalSize ?: filesSize,
         progressFraction = listOfNotNull(progress, downloadProgress).firstOrNull()?.toProgressFraction(),
         files = mappedFiles,
+        addedAtEpochMs = parseCloudTimestamp(createdAt.scalarString()),
     )
 }
 

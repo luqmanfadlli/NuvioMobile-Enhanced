@@ -95,9 +95,10 @@ internal object AppUpdaterRepository {
         assets: List<GitHubAssetDto>,
         supportedAbis: List<String>,
     ): GitHubAssetDto? {
+        val extension = AppUpdaterPlatform.packageExtension
         val apkAssets = assets.filter { asset ->
-            asset.name.endsWith(".apk", ignoreCase = true) ||
-                asset.contentType == "application/vnd.android.package-archive"
+            asset.name.endsWith(".$extension", ignoreCase = true) ||
+                (extension == "apk" && asset.contentType == "application/vnd.android.package-archive")
         }
         for (abi in supportedAbis) {
             apkAssets.firstOrNull { it.name.contains(abi, ignoreCase = true) }?.let { return it }

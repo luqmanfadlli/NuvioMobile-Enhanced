@@ -107,6 +107,7 @@ class WeTrakrSyncRepository internal constructor(
                         fingerprint != null &&
                         fingerprint == previous.activitiesFingerprint &&
                         previous.checkedAtEpochMs != null &&
+                        previous.entriesRevision == ENTRIES_REVISION &&
                         previous.userId == user.id
                     val next = if (unchanged) {
                         previous.copy(
@@ -133,6 +134,7 @@ class WeTrakrSyncRepository internal constructor(
                             dismissed = previous.dismissed.filterKeys(liveShowKeys::contains),
                             activitiesFingerprint = fingerprint,
                             checkedAtEpochMs = attemptedAt,
+                            entriesRevision = ENTRIES_REVISION,
                         )
                     }
                     commit(scope, next)
@@ -274,12 +276,12 @@ class WeTrakrSyncRepository internal constructor(
     private suspend fun fetchEntries(scope: WeTrakrAuthScope): List<WeTrakrListEntry> {
         val entries = mutableListOf<WeTrakrListEntry>()
         WeTrakrStatus.movieStatuses.forEach { status ->
-            api.pagedList(scope, "/sync/tracking/$status/movies", listOf("extended" to "movie_level_1"))
-                .mapNotNullTo(entries) { row -> parseEntry(row, status, WeTrakrMediaType.MOVIE) }
+            api.pagedList(scope, "/sync/tracking/$status/movies", listOf("extended" to "movie_level_1,interactions"))
+                .mapNotNullTo(entries) { row -> parseWeTrakrListEntry(row, status, WeTrakrMediaType.MOVIE) }
         }
         WeTrakrStatus.showStatuses.forEach { status ->
-            api.pagedList(scope, "/sync/tracking/$status/shows", listOf("extended" to "show_level_1"))
-                .mapNotNullTo(entries) { row -> parseEntry(row, status, WeTrakrMediaType.SHOW) }
+            api.pagedList(scope, "/sync/tracking/$status/shows", listOf("extended" to "show_level_1,interactions"))
+                .mapNotNullTo(entries) { row -> parseWeTrakrListEntry(row, status, WeTrakrMediaType.SHOW) }
         }
         return entries
     }
@@ -326,20 +328,6 @@ class WeTrakrSyncRepository internal constructor(
         throw error
     } catch (_: Exception) {
         null
-    }
-
-    private fun parseEntry(row: JsonObject, status: String, type: String): WeTrakrListEntry? {
-        val media = parseWeTrakrMedia(row, type)
-            ?: parseWeTrakrMedia(row[type], type)
-            ?: return null
-        if (!media.ids.hasAny) return null
-        return WeTrakrListEntry(
-            media = media.copy(type = type),
-            status = status,
-            addedAtEpochMs = row.weTrakrEpochMs("tracked_at", "added_at", "listed_at", "updated_at") ?: 0L,
-            watchedAtEpochMs = row.weTrakrEpochMs("watched_at", "last_watched_at") ?: 0L,
-            watchedCount = row.weTrakrInt("watched_count") ?: row.weTrakrInt("plays") ?: 0,
-        )
     }
 
     private fun parseWatchedEpisode(row: JsonObject): WeTrakrWatchedEpisode? {
@@ -519,6 +507,7 @@ class WeTrakrSyncRepository internal constructor(
         "${parentMetaId.lowercase()}|${seasonNumber ?: -1}|${episodeNumber ?: -1}"
 
     companion object {
+        private const val ENTRIES_REVISION = 1
         const val AUTOMATIC_INTERVAL_MS = 10L * 60L * 1_000L
         const val ERROR_RETRY_MS = 60_000L
         const val LOCAL_PLAYBACK_TTL_MS = 60L * 24L * 60L * 60L * 1_000L

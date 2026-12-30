@@ -2,9 +2,12 @@ package com.nuvio.app.features.player
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -74,6 +77,9 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     movieRecommendationStage: Int = 0,
     onOpenMovieRecommendation: (MetaPreview) -> Unit = {},
     onDismissMovieRecommendations: () -> Unit = {},
+    stillWatchingCountdown: Int?,
+    onContinueStillWatching: () -> Unit,
+    onExitStillWatching: () -> Unit,
     errorMessage: String?,
     onDismissError: () -> Unit,
 ) {
@@ -141,16 +147,18 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     )
 
 
-    if (isSeries && !playerControlsLocked) {
+    if (isSeries && (!playerControlsLocked || stillWatchingCountdown != null)) {
         NextEpisodeCard(
             nextEpisode = nextEpisodeInfo,
-            visible = showNextEpisodeCard || nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null,
+            visible = showNextEpisodeCard || nextEpisodeAutoPlaySearching || nextEpisodeAutoPlayCountdown != null ||
+                stillWatchingCountdown != null,
             isAutoPlaySearching = nextEpisodeAutoPlaySearching,
             autoPlaySourceName = nextEpisodeAutoPlaySourceName,
             autoPlayCountdownSec = nextEpisodeAutoPlayCountdown,
+            stillWatchingCountdownSec = stillWatchingCountdown,
             blurred = blurUnwatchedEpisodes && nextEpisodeInfo?.isWatched == false,
-            onPlayNext = onPlayNextEpisode,
-            onDismiss = onDismissNextEpisode,
+            onPlayNext = if (stillWatchingCountdown != null) onContinueStillWatching else onPlayNextEpisode,
+            onDismiss = if (stillWatchingCountdown != null) onExitStillWatching else onDismissNextEpisode,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = stackEnd, bottom = cardBottom),

@@ -31,9 +31,11 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.sqrt
@@ -48,19 +50,29 @@ internal fun StyledSubtitleOverlay(
     modifier: Modifier = Modifier,
     videoAspectRatio: Float = 0f,
     videoResizeMode: PlayerResizeMode = PlayerResizeMode.Fit,
+    controlsVisible: Boolean = false,
 ) {
     val fontFamily = rememberSubtitleFontFamily(style.appearance.fontId)
-    if (cues.isEmpty) return
     val density = LocalDensity.current
+    val animatedControlsLiftState = androidx.compose.animation.core.animateDpAsState(
+        targetValue = if (controlsVisible) 108.dp else 0.dp,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 200),
+        label = "subtitleControlsLift",
+    )
+    if (cues.isEmpty) return
     BoxWithConstraints(modifier.fillMaxSize()) {
+        val containerWidthPx = with(density) { maxWidth.toPx() }
+        val containerHeightPx = with(density) { maxHeight.toPx() }
         val fittedVideoBounds = subtitleVideoBoundsPx(
-            containerWidthPx = with(density) { maxWidth.toPx() },
-            containerHeightPx = with(density) { maxHeight.toPx() },
+            containerWidthPx = containerWidthPx,
+            containerHeightPx = containerHeightPx,
             videoAspectRatio = videoAspectRatio,
             resizeMode = videoResizeMode,
         )
         val scale = (maxHeight / 360.dp).coerceAtMost(1f)
-        val bottomInset = maxHeight * (0.0533f + style.bottomOffset.coerceIn(0, 200) / 1000f)
+        val controlsLift = animatedControlsLiftState.value * scale
+        val bottomInset = (maxHeight * (0.0533f + style.bottomOffset.coerceIn(0, 200) / 1000f) + controlsLift)
+            .coerceAtMost(maxHeight * 0.45f)
         val topInset = maxHeight * TOP_SUBTITLE_INSET_FRACTION
         val sideInset = maxWidth * SIDE_SUBTITLE_INSET_FRACTION
         cues.blocks.forEach { block ->
@@ -78,8 +90,8 @@ internal fun StyledSubtitleOverlay(
                     text = block.text,
                     style = style,
                     scale = scale,
-                    videoWidthPx = fittedVideoBounds.width,
-                    videoHeightPx = fittedVideoBounds.height,
+                    videoWidthPx = fittedVideoBounds.width.coerceAtMost(containerWidthPx),
+                    videoHeightPx = fittedVideoBounds.height.coerceAtMost(containerHeightPx),
                     fontFamily = fontFamily,
                     horizontal = block.horizontal,
                 )
@@ -140,6 +152,7 @@ internal fun StyledSubtitleText(
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
+    val lineHeightEm = rememberSubtitleLineHeightEm(style.appearance.fontId)
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val paddingX = with(density) { (8.dp * scale).toPx() }
         val paddingY = with(density) { (4.dp * scale).toPx() }
@@ -169,6 +182,8 @@ internal fun StyledSubtitleText(
             fontFamily = fontFamily,
             fontSize = (style.fontSizeSp * scale).sp,
             fontWeight = if (style.bold) FontWeight.Bold else FontWeight.Normal,
+            lineHeight = lineHeightEm?.let { (style.fontSizeSp * scale * it).sp } ?: TextUnit.Unspecified,
+            lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Proportional, LineHeightStyle.Trim.None),
             textAlign = when (horizontal) {
                 SubtitleHorizontalPosition.START -> TextAlign.Left
                 SubtitleHorizontalPosition.CENTER -> TextAlign.Center

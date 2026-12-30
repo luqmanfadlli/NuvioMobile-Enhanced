@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_anime_sharpen_mode_title">Line sharpening mode</string>
+    <string name="player_anime_sharpen_mode_desc">Choose the balance between image quality and playback smoothness.</string>
+    <string name="player_anime_sharpen_mode_performance">Performance</string>
+    <string name="player_anime_sharpen_mode_balanced">Balanced</string>
+    <string name="player_anime_sharpen_mode_quality">Quality</string>
+</resources>

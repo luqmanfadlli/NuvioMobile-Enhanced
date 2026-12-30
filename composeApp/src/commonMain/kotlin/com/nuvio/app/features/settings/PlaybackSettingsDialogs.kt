@@ -33,6 +33,7 @@ internal fun LanguageSelectionDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
     ) {
@@ -74,6 +75,7 @@ internal fun <T> SettingsChoiceDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
     ) {

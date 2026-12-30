@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compose_settings_page_webdav">WebDAV</string>
+    <string name="settings_integrations_webdav_description">在雲端媒體庫中顯示來自 WebDAV 伺服器的檔案，例如 debrid 或 NzbDAV</string>
+    <string name="webdav_section_connected">伺服器</string>
+    <string name="webdav_empty">尚無 WebDAV 伺服器。</string>
+    <string name="webdav_add">新增 WebDAV 伺服器</string>
+    <string name="webdav_add_description">唯讀。影片會顯示在「媒體庫 › 雲端」。</string>
+    <string name="webdav_sheet_add_title">新增 WebDAV</string>
+    <string name="webdav_sheet_edit_title">編輯 WebDAV</string>
+    <string name="webdav_sheet_subtitle">貼上完整網址，包含連接埠與路徑。僅儲存於此裝置上。</string>
+    <string name="webdav_name">名稱</string>
+    <string name="webdav_name_hint">例如 NzbDAV</string>
+    <string name="webdav_url">網址</string>
+    <string name="webdav_url_hint">https://server:port/path</string>
+    <string name="webdav_username">使用者名稱（選填）</string>
+    <string name="webdav_password">密碼（選填）</string>
+    <string name="webdav_save">測試並儲存</string>
+    <string name="webdav_testing">連線中…</string>
+    <string name="webdav_remove">移除伺服器</string>
+    <string name="webdav_saved">已連接 %1$s</string>
+    <string name="webdav_error_url">請輸入有效的 http 或 https 網址。</string>
+    <string name="webdav_error_auth">使用者名稱或密碼錯誤。</string>
+    <string name="webdav_error_not_found">此網址沒有 WebDAV 資料夾。請檢查路徑。</string>
+    <string name="webdav_error_failed">無法連線：%1$s</string>
+</resources>

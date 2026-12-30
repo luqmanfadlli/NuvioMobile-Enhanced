@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -24,6 +26,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nuvio.composeapp.generated.resources.Res
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_quality
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_balanced
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_performance
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_desc
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_title
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.player_anime4k_badge_sharpen
 import nuvio.composeapp.generated.resources.player_anime4k_badge_upscale
@@ -134,6 +141,37 @@ internal fun AnimeEnhancementPanel(
                     checked = settings.androidAnimeLineSharpenEnabled,
                     onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
                 )
+                if (settings.androidAnimeLineSharpenEnabled) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(Res.string.player_anime_sharpen_mode_title),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = stringResource(Res.string.player_anime_sharpen_mode_desc),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 13.sp,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            listOf(
+                                AnimeSharpenModePerformance to Res.string.player_anime_sharpen_mode_performance,
+                                AnimeSharpenModeBalanced to Res.string.player_anime_sharpen_mode_balanced,
+                                AnimeSharpenModeQuality to Res.string.player_anime_sharpen_mode_quality,
+                            ).forEach { (mode, label) ->
+                                FilterChip(
+                                    selected = settings.androidAnimeSharpenMode == mode,
+                                    onClick = { PlayerSettingsRepository.setAndroidAnimeSharpenMode(mode) },
+                                    label = { Text(stringResource(label)) },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

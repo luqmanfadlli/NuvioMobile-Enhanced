@@ -2,10 +2,13 @@ package com.nuvio.app.features.streams
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.core.memory.PlaybackActivity
 import com.nuvio.app.features.addons.buildAddonResourceUrl
 import com.nuvio.app.features.addons.fetchAddonResponseText
 import com.nuvio.app.features.debrid.LocalDebridAvailabilityService
 import com.nuvio.app.features.plugins.PluginRepository
+import com.nuvio.app.features.plugins.PluginScraperSlots
+import com.nuvio.app.features.plugins.PluginScrapingSettings
 import com.nuvio.app.features.plugins.pluginContentId
 import com.nuvio.app.features.servers.ServerStreamSource
 import com.nuvio.app.features.usenet.UsenetStreamSource
@@ -19,6 +22,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
@@ -26,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.streams_failed_to_load_scraper
 import org.jetbrains.compose.resources.getString
@@ -80,6 +85,7 @@ internal class StreamSearchTargets(
 internal object StreamSearchSessions {
     private const val COMPLETED_TTL_MS = 15 * 60 * 1_000L
     private const val MAX_SESSIONS = 12
+    private const val SESSIONS_KEPT_ON_RELEASE = 2
 
     private val log = Logger.withTag("StreamSearchSessions")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -96,6 +102,30 @@ internal object StreamSearchSessions {
         var job: Job? = null
         var completedAtMs: Long? = null
         var invalidated = false
+
+        @Volatile
+        var parkedAtMs: Long? = null
+
+        @Volatile
+        var abandoned = false
+
+        val idleSinceMs: Long?
+            get() = completedAtMs ?: parkedAtMs
+    }
+
+    @Volatile
+    private var latestSession: Session? = null
+
+    private fun Session.isAbandoned(): Boolean {
+        if (!abandoned && latestSession !== this && progress.subscriptionCount.value == 0) abandoned = true
+        return abandoned
+    }
+
+    private suspend fun Session.awaitViewerDuringPlayback() {
+        if (!PlaybackActivity.isActive || progress.subscriptionCount.value > 0) return
+        if (parkedAtMs == null) parkedAtMs = epochMs()
+        progress.subscriptionCount.first { it > 0 }
+        parkedAtMs = null
     }
 
     /**
@@ -129,10 +159,27 @@ internal object StreamSearchSessions {
         )
     }
 
+    fun releaseIdleSessions() {
+        scope.launch {
+            mutex.withLock {
+                val recent = sessions.keys.toList().takeLast(SESSIONS_KEPT_ON_RELEASE)
+                val iterator = sessions.entries.iterator()
+                while (iterator.hasNext()) {
+                    val (key, session) = iterator.next()
+                    if (key !in recent && session.idleSinceMs != null) {
+                        iterator.remove()
+                        session.cancel()
+                    }
+                }
+            }
+        }
+    }
+
     /** Drops every held search, for example after the source setup or the profile changed. */
     suspend fun clear() = mutex.withLock {
         sessions.values.forEach { it.cancel() }
         sessions.clear()
+        latestSession = null
     }
 
     private suspend fun acquire(key: StreamSearchKey, targets: StreamSearchTargets, forceRefresh: Boolean): Session {
@@ -144,6 +191,11 @@ internal object StreamSearchSessions {
                 sessions.remove(key)?.cancel()
             } else {
                 sessions[key]?.let { existing ->
+                    latestSession = existing
+                    if (existing.abandoned) {
+                        sessions.remove(key)?.cancel()
+                        return@let
+                    }
                     log.d { "Joining source search for ${key.type} ${key.videoId}" }
                     return@withLock existing
                 }
@@ -152,7 +204,15 @@ internal object StreamSearchSessions {
                 session.job = scope.launch(start = CoroutineStart.LAZY) {
                     try {
                         coroutineScope {
-                            launchStreamSearchTasks(targets, forceRefresh) { completion ->
+                            val startedDuringPlayback = PlaybackActivity.isActive
+                            launchStreamSearchTasks(
+                                targets = targets,
+                                forceRefresh = forceRefresh,
+                                skipPlugins = {
+                                    if (!startedDuringPlayback) session.awaitViewerDuringPlayback()
+                                    session.isAbandoned()
+                                },
+                            ) { completion ->
                                 session.progress.update { it.copy(completions = it.completions + completion) }
                             }
                         }
@@ -161,6 +221,7 @@ internal object StreamSearchSessions {
                     }
                 }
                 sessions[key] = session
+                latestSession = session
                 trimLocked()
                 created = session
             }
@@ -180,7 +241,8 @@ internal object StreamSearchSessions {
                     is StreamLoadCompletion.PluginScraper -> completion.streams.isNotEmpty()
                 }
             }
-            if (hasResults) session.completedAtMs = epochMs() else sessions.remove(key)
+            val reusable = hasResults && !session.abandoned
+            if (reusable) session.completedAtMs = epochMs() else sessions.remove(key)
         }
     }
 
@@ -189,8 +251,8 @@ internal object StreamSearchSessions {
         val iterator = sessions.entries.iterator()
         while (iterator.hasNext()) {
             val session = iterator.next().value
-            val completedAt = session.completedAtMs ?: continue
-            if (now - completedAt >= COMPLETED_TTL_MS) {
+            val idleSince = session.idleSinceMs ?: continue
+            if (now - idleSince >= COMPLETED_TTL_MS) {
                 iterator.remove()
                 session.cancel()
             }
@@ -235,9 +297,11 @@ internal object StreamSearchSessions {
 private fun CoroutineScope.launchStreamSearchTasks(
     targets: StreamSearchTargets,
     forceRefresh: Boolean,
+    skipPlugins: suspend () -> Boolean,
     onCompletion: (StreamLoadCompletion) -> Unit,
 ) {
     val log = Logger.withTag("StreamSearch")
+    val pluginSlots = PluginScraperSlots(PluginScrapingSettings.concurrency())
     targets.streamAddons.forEach { addon ->
         launch {
             val url = buildAddonResourceUrl(
@@ -291,42 +355,51 @@ private fun CoroutineScope.launchStreamSearchTasks(
                     "Streams/PluginFetch",
                     "Executing scraper=${scraper.name} provider=${providerGroup.addonName} type=${targets.type} id=${targets.videoId} season=${targets.season ?: -1} episode=${targets.episode ?: -1}",
                 )
-                val completion = PluginRepository.executeScraper(
-                    scraper = scraper,
-                    tmdbId = pluginContentId(
-                        videoId = targets.videoId,
-                        season = targets.season,
-                        episode = targets.episode,
-                    ),
-                    mediaType = targets.type,
-                    season = targets.season,
-                    episode = targets.episode,
-                ).fold(
-                    onSuccess = { results ->
-                        InAppLogger.info("Streams/PluginFetch", "Scraper loaded scraper=${scraper.name} provider=${providerGroup.addonName} count=${results.size}")
-                        StreamLoadCompletion.PluginScraper(
-                            addonId = providerGroup.addonId,
-                            streams = results.map { result ->
-                                result.toStreamItem(
-                                    scraper = scraper,
-                                    addonName = providerGroup.addonName,
-                                    addonId = providerGroup.addonId,
-                                    includeScraperNameInSubtitle = false,
-                                )
-                            },
-                            error = null,
-                        )
-                    },
-                    onFailure = { error ->
-                        log.w(error) { "Plugin scraper failed: ${scraper.name}" }
-                        InAppLogger.warn("Streams/PluginFetch", "Scraper failed scraper=${scraper.name} provider=${providerGroup.addonName} error=${InAppLogger.throwableSummary(error)}")
-                        StreamLoadCompletion.PluginScraper(
+                val completion = pluginSlots.withSlot {
+                    if (skipPlugins()) {
+                        return@withSlot StreamLoadCompletion.PluginScraper(
                             addonId = providerGroup.addonId,
                             streams = emptyList(),
-                            error = error.message ?: getString(Res.string.streams_failed_to_load_scraper, scraper.name),
+                            error = null,
                         )
-                    },
-                )
+                    }
+                    PluginRepository.executeScraper(
+                        scraper = scraper,
+                        tmdbId = pluginContentId(
+                            videoId = targets.videoId,
+                            season = targets.season,
+                            episode = targets.episode,
+                        ),
+                        mediaType = targets.type,
+                        season = targets.season,
+                        episode = targets.episode,
+                    ).fold(
+                        onSuccess = { results ->
+                            InAppLogger.info("Streams/PluginFetch", "Scraper loaded scraper=${scraper.name} provider=${providerGroup.addonName} count=${results.size}")
+                            StreamLoadCompletion.PluginScraper(
+                                addonId = providerGroup.addonId,
+                                streams = results.map { result ->
+                                    result.toStreamItem(
+                                        scraper = scraper,
+                                        addonName = providerGroup.addonName,
+                                        addonId = providerGroup.addonId,
+                                        includeScraperNameInSubtitle = false,
+                                    )
+                                },
+                                error = null,
+                            )
+                        },
+                        onFailure = { error ->
+                            log.w(error) { "Plugin scraper failed: ${scraper.name}" }
+                            InAppLogger.warn("Streams/PluginFetch", "Scraper failed scraper=${scraper.name} provider=${providerGroup.addonName} error=${InAppLogger.throwableSummary(error)}")
+                            StreamLoadCompletion.PluginScraper(
+                                addonId = providerGroup.addonId,
+                                streams = emptyList(),
+                                error = error.message ?: getString(Res.string.streams_failed_to_load_scraper, scraper.name),
+                            )
+                        },
+                    )
+                }
                 onCompletion(completion)
             }
         }

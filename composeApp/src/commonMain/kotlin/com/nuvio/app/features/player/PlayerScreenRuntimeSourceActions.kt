@@ -1,6 +1,5 @@
 package com.nuvio.app.features.player
 
-import com.nuvio.app.features.watching.domain.isShortPlaceholderDuration
 import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
@@ -247,7 +246,7 @@ internal fun PlayerScreenRuntime.saveP2pStreamForReuse(
     season: Int?,
     episode: Int?,
 ) {
-    if (!playerSettingsUiState.streamReuseLastLinkEnabled || videoId == null) return
+    if (videoId == null) return
     val infoHash = stream.p2pInfoHash ?: return
     val cacheKey = StreamLinkCacheRepository.contentKey(
         type = contentType ?: parentMetaType,
@@ -287,8 +286,7 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
         pendingP2pSwitch = PendingPlayerP2pSwitch(stream = stream, episode = null, isAutoPlay = false)
         return
     }
-    val leavingPlaceholder = isShortPlaceholderDuration(playbackSnapshot.durationMs)
-    val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val reachedPositionMs = reachedPositionMs()
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
@@ -320,16 +318,13 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
     activeSubtitleExtras = SubtitleRequestExtras.from(stream.behaviorHints)
     currentStreamFilename = stream.behaviorHints.filename
     currentStreamInfoHash = stream.infoHash
-    if (!leavingPlaceholder) {
-        activeInitialPositionMs = currentPositionMs
-        activeInitialProgressFraction = null
-    }
+    continueFrom(reachedPositionMs)
     showSourcesPanel = false
     controlsVisible = true
     InAppLogger.info(
         "Player/P2P",
         "switch source hash=$infoHash fileIdx=${stream.p2pFileIdx ?: -1} filename=${stream.behaviorHints.filename.orEmpty()} " +
-            "trackers=${stream.p2pTrackers.size} resumeMs=$currentPositionMs addon=${stream.addonName} stream=${stream.streamLabel}",
+            "trackers=${stream.p2pTrackers.size} resumeMs=$activeInitialPositionMs addon=${stream.addonName} stream=${stream.streamLabel}",
     )
 }
 
@@ -349,6 +344,7 @@ internal fun PlayerScreenRuntime.switchToP2pEpisodeStream(
         pendingP2pSwitch = PendingPlayerP2pSwitch(stream = stream, episode = episode, isAutoPlay = isAutoPlay)
         return
     }
+    countEpisodeSwitch(isAutoPlay)
     resetEpisodePanelAndNextEpisodeState()
     flushWatchProgress()
     stopActiveP2pStream()
@@ -385,13 +381,14 @@ internal fun PlayerScreenRuntime.switchToP2pEpisodeStream(
 }
 
 internal fun PlayerScreenRuntime.switchToLiveChannel(channel: LiveTvChannel) {
+    resetSportsFallback()
     scope.launch {
         val playableChannel = runCatching { LiveTvRepository.prepareForPlayback(channel) }.getOrDefault(channel)
         switchToPreparedLiveChannel(playableChannel)
     }
 }
 
-private fun PlayerScreenRuntime.switchToPreparedLiveChannel(channel: LiveTvChannel) {
+internal fun PlayerScreenRuntime.switchToPreparedLiveChannel(channel: LiveTvChannel) {
     LiveTvRepository.markChannelWatched(channel)
 
     if (channel.streamUrl == activeSourceUrl) {
@@ -400,6 +397,7 @@ private fun PlayerScreenRuntime.switchToPreparedLiveChannel(channel: LiveTvChann
         activeStreamSubtitle = channel.group
         activeLogo = channel.logoUrl
         activeVideoId = channel.id
+        showSourcesPanel = false
         showLiveChannelsPanel = false
         controlsVisible = true
         return
@@ -417,6 +415,12 @@ private fun PlayerScreenRuntime.switchToPreparedLiveChannel(channel: LiveTvChann
     activeStreamSubtitle = channel.group
     activeProviderName = "Live TV"
     activeProviderAddonId = null
+    activeStream = null
+    activeSourceIdentityKey = null
+    activeSourceFilename = null
+    externalSubtitles = emptyList()
+    currentStreamFilename = null
+    currentStreamInfoHash = null
     activeLogo = channel.logoUrl
     currentStreamBingeGroup = null
     activeSeasonNumber = null
@@ -454,6 +458,11 @@ internal fun PlayerScreenRuntime.switchToSource(
     stream: StreamItem,
     saveForReuse: Boolean = true,
 ) {
+    sportsSession?.channel(stream)?.let { channel ->
+        switchToLiveChannel(channel)
+        return
+    }
+    if (renewSportsLinkForPlayer(stream) { switchToSource(it, saveForReuse = false) }) return
     // An engine link ends with its session, so it is never kept for reuse.
     val shownSources = PlayerStreamsRepository.sourceState.value.allStreams
     if (prepareUsenetForPlayer(stream, activeSeasonNumber, activeEpisodeNumber, shownSources) { switchToSource(it, saveForReuse = false) }) return
@@ -497,14 +506,14 @@ internal fun PlayerScreenRuntime.switchToSource(
         )
         return
     }
-    val leavingPlaceholder = isShortPlaceholderDuration(playbackSnapshot.durationMs)
-    val currentPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
+    val reachedPositionMs = sourceSwitchPositionMs(stream)
     flushWatchProgress()
     stopActiveP2pStream()
     // A newer engine session has already replaced it; otherwise the source it played is left.
     UsenetPlayback.release(activeSourceUrl)
+    leaveSportsChannel()
     val currentVideoId = activeVideoId
-    if (saveForReuse && playerSettingsUiState.streamReuseLastLinkEnabled && currentVideoId != null) {
+    if (saveForReuse && currentVideoId != null) {
         saveDirectStreamForReuse(stream, url, currentVideoId, activeSeasonNumber, activeEpisodeNumber)
     }
     externalSubtitles = stream.externalSubtitles
@@ -525,10 +534,7 @@ internal fun PlayerScreenRuntime.switchToSource(
     activeSubtitleExtras = SubtitleRequestExtras.from(stream.behaviorHints, url)
     currentStreamFilename = stream.behaviorHints.filename
     currentStreamInfoHash = stream.infoHash
-    if (!leavingPlaceholder) {
-        activeInitialPositionMs = currentPositionMs
-        activeInitialProgressFraction = null
-    }
+    continueFrom(reachedPositionMs)
     showSourcesPanel = false
     controlsVisible = true
     InAppLogger.info(
@@ -549,11 +555,12 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     episode: MetaVideo,
     serverResumeMs: Long? = null,
     saveForReuse: Boolean = true,
+    isAutoPlay: Boolean = false,
     autoSelection: PlayerSourceFallbackTried? = null,
 ) {
     if (
         prepareUsenetForPlayer(stream, episode.season, episode.episode, PlayerStreamsRepository.episodeStreamsState.value.allStreams) { prepared ->
-            switchToEpisodeStream(prepared, episode, saveForReuse = false, autoSelection = autoSelection)
+            switchToEpisodeStream(prepared, episode, saveForReuse = false, isAutoPlay = isAutoPlay, autoSelection = autoSelection)
         }
     ) return
     if (
@@ -562,13 +569,20 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
                 it,
                 episode,
                 serverResumeMs = newerServerResumeMs(it, episode),
+                isAutoPlay = isAutoPlay,
                 autoSelection = autoSelection,
             )
         }
     ) return
     if (
         resolveYouTubeForPlayer(stream) { resolved ->
-            switchToEpisodeStream(resolved, episode, saveForReuse = false, autoSelection = autoSelection)
+            switchToEpisodeStream(
+                resolved,
+                episode,
+                saveForReuse = false,
+                isAutoPlay = isAutoPlay,
+                autoSelection = autoSelection,
+            )
         }
     ) return
     if (
@@ -576,7 +590,9 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
             stream = stream,
             season = episode.season,
             episode = episode.episode,
-            onResolved = { resolvedStream -> switchToEpisodeStream(resolvedStream, episode, autoSelection = autoSelection) },
+            onResolved = { resolvedStream ->
+                switchToEpisodeStream(resolvedStream, episode, isAutoPlay = isAutoPlay, autoSelection = autoSelection)
+            },
             onStale = {
                 PlayerStreamsRepository.loadEpisodeStreams(
                     type = contentType ?: parentMetaType,
@@ -590,11 +606,12 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
         )
     ) return
     if (isP2pStream(stream)) {
-        switchToP2pEpisodeStream(stream, episode)
+        switchToP2pEpisodeStream(stream, episode, isAutoPlay)
         return
     }
     if (openExternalSourceUrl(stream)) return
     val url = stream.playableDirectUrl ?: return
+    countEpisodeSwitch(isAutoPlay)
     resetEpisodePanelAndNextEpisodeState()
     flushWatchProgress()
     stopActiveP2pStream()
@@ -602,7 +619,7 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     UsenetPlayback.release(activeSourceUrl)
     val epVideoId = episode.id
     val resume = serverResumeMs?.let { EpisodeResume(positionMs = it, fraction = null) } ?: resolveEpisodeResume(epVideoId, episode)
-    if (saveForReuse && playerSettingsUiState.streamReuseLastLinkEnabled) {
+    if (saveForReuse) {
         saveDirectStreamForReuse(stream, url, epVideoId, episode.season, episode.episode)
     }
     externalSubtitles = stream.externalSubtitles
@@ -624,8 +641,13 @@ internal fun PlayerScreenRuntime.switchToEpisodeStream(
     )
 }
 
-internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: DownloadItem, episode: MetaVideo) {
+internal fun PlayerScreenRuntime.switchToDownloadedEpisode(
+    downloadItem: DownloadItem,
+    episode: MetaVideo,
+    isAutoPlay: Boolean = false,
+) {
     val localFileUri = DownloadsRepository.playableLocalFileUri(downloadItem) ?: return
+    countEpisodeSwitch(isAutoPlay)
     resetEpisodePanelAndNextEpisodeState()
     flushWatchProgress()
     stopActiveP2pStream()
@@ -649,7 +671,7 @@ internal fun PlayerScreenRuntime.switchToDownloadedEpisode(downloadItem: Downloa
     val epResumeFraction = epEntry?.progressPercent
         ?.takeIf { it > 0f }
         ?.let { (it / 100f).coerceIn(0f, 1f) }
-    val epResumePositionMs = epEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L
+    val epResumePositionMs = epEntry?.playerResumePositionMs?.takeIf { it > 0L } ?: 0L
 
     externalSubtitles = DownloadSubtitles.localSubtitles(localFileUri)
     activeSourceUrl = localFileUri
@@ -711,12 +733,14 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
         contentType = contentType,
         settings = playerSettingsUiState,
         currentStreamBingeGroup = currentStreamBingeGroup,
+        currentAddonId = activeStream?.addonId,
+        currentAddonName = activeStream?.addonName,
         onDownloadedEpisodeSelected = { item, episode ->
-            if (isCurrentRequest()) switchToDownloadedEpisode(item, episode)
+            if (isCurrentRequest()) switchToDownloadedEpisode(item, episode, isAutoPlay = automatic)
         },
         onEpisodeStreamSelected = { stream, episode, tried ->
             // Auto source selection picked it, whether or not the user asked for the episode.
-            if (isCurrentRequest()) switchToEpisodeStream(stream, episode, autoSelection = tried)
+            if (isCurrentRequest()) switchToEpisodeStream(stream, episode, isAutoPlay = automatic, autoSelection = tried)
         },
         onManualSelectionRequired = { nextVideo ->
             if (isCurrentRequest()) {
@@ -746,7 +770,7 @@ internal fun PlayerScreenRuntime.playNextEpisode(automatic: Boolean = false) {
 }
 
 internal fun PlayerScreenRuntime.openSourcesPanel() {
-    val vid = activeVideoId ?: return
+    val vid = sourcesVideoId ?: return
     InAppLogger.info(
         "Player/Source",
         "open sources panel videoId=$vid type=${contentType ?: parentMetaType} s=${activeSeasonNumber ?: -1} e=${activeEpisodeNumber ?: -1}",
@@ -762,6 +786,7 @@ internal fun PlayerScreenRuntime.openSourcesPanel() {
     showEpisodesPanel = false
     showLiveChannelsPanel = false
     showChaptersPanel = false
+    showMatchPanel = false
     controlsVisible = false
 }
 
@@ -783,6 +808,7 @@ internal fun PlayerScreenRuntime.openEpisodesPanel() {
     showSourcesPanel = false
     showLiveChannelsPanel = false
     showChaptersPanel = false
+    showMatchPanel = false
     controlsVisible = false
 }
 
@@ -794,8 +820,10 @@ private fun PlayerScreenRuntime.resetEpisodePanelAndNextEpisodeState() {
     showEpisodesPanel = false
     showLiveChannelsPanel = false
     showChaptersPanel = false
+    showMatchPanel = false
     episodeStreamsPanelState = EpisodeStreamsPanelState()
     cancelNextEpisodeAutoPlay()
+    cancelStillWatchingPrompt()
     PlayerStreamsRepository.clearEpisodeStreams()
 }
 
@@ -822,7 +850,7 @@ private fun PlayerScreenRuntime.resolveEpisodeResume(epVideoId: String, episode:
     val epResumeFraction = epEntry?.progressPercent
         ?.takeIf { it > 0f }
         ?.let { (it / 100f).coerceIn(0f, 1f) }
-    val epResumePositionMs = epEntry?.lastPositionMs?.takeIf { it > 0L } ?: 0L
+    val epResumePositionMs = epEntry?.playerResumePositionMs?.takeIf { it > 0L } ?: 0L
     return EpisodeResume(positionMs = epResumePositionMs, fraction = epResumeFraction)
 }
 
@@ -860,7 +888,7 @@ internal fun PlayerScreenRuntime.saveDirectStreamForReuse(
     season: Int?,
     episode: Int?,
 ) {
-    if (stream.serverTarget != null || UsenetPlayback.isEngineUrl(url)) return
+    if (stream.serverTarget != null || UsenetPlayback.isEngineUrl(url) || sportsSession != null) return
     val cacheKey = StreamLinkCacheRepository.contentKey(
         type = contentType ?: parentMetaType,
         videoId = videoId,
@@ -886,6 +914,7 @@ internal fun PlayerScreenRuntime.saveDirectStreamForReuse(
         contentLanguage = contentLanguage,
         addonLogo = stream.addonLogo,
         streamDescription = stream.streamSubtitle,
+        clearKeys = stream.behaviorHints.clearKeys,
     )
 }
 

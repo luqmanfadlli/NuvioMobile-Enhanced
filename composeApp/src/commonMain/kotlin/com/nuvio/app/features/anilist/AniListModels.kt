@@ -76,6 +76,7 @@ data class AniListMedia(
     val coverImage: AniListCoverImage? = null,
     val startDate: AniListFuzzyDate? = null,
     val nextAiringEpisode: AniListAiringEpisode? = null,
+    val synonyms: List<String> = emptyList(),
 )
 
 @Serializable

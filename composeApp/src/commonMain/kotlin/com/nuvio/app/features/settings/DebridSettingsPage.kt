@@ -110,6 +110,11 @@ import nuvio.composeapp.generated.resources.settings_debrid_enable_description
 import nuvio.composeapp.generated.resources.settings_debrid_experimental_notice
 import nuvio.composeapp.generated.resources.settings_debrid_description_template
 import nuvio.composeapp.generated.resources.settings_debrid_description_template_description
+import nuvio.composeapp.generated.resources.settings_debrid_format_server_results
+import nuvio.composeapp.generated.resources.settings_debrid_format_server_results_description
+import nuvio.composeapp.generated.resources.settings_debrid_formatter_detailed_action
+import nuvio.composeapp.generated.resources.settings_debrid_formatter_detailed_subtitle
+import nuvio.composeapp.generated.resources.settings_debrid_formatter_detailed_title
 import nuvio.composeapp.generated.resources.settings_debrid_formatter_reset_subtitle
 import nuvio.composeapp.generated.resources.settings_debrid_formatter_reset_title
 import nuvio.composeapp.generated.resources.settings_debrid_prepare_count_many
@@ -209,7 +214,7 @@ import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import kotlinx.coroutines.runBlocking
 
-private const val CLOUD_SERVICES_FAQ_URL = "https://nuvioapp.space/faq#common-cloud-library-and-cloud-services"
+private const val CLOUD_SERVICES_FAQ_URL = "https://nuvio.tv/faq#common-cloud-library-and-connected-accounts"
 
 // Upper bound for device-authorization polling when every redeem keeps throwing. Device codes
 // expire server-side within minutes (TorBox/Premiumize), so this is comfortably beyond any code's
@@ -362,6 +367,7 @@ internal fun LazyListScope.debridSettingsContent(
     }
 
     if (!settings.canResolvePlayableLinks) {
+        debridFormattingItem(isTablet, settings)
         debridLearnMoreFooterItem(isTablet)
         return
     }
@@ -490,6 +496,13 @@ internal fun LazyListScope.debridSettingsContent(
         }
     }
 
+    debridFormattingItem(isTablet, settings)
+
+    debridLearnMoreFooterItem(isTablet)
+}
+
+/** The stream templates, which built-in Usenet results can use too, so they show without a debrid service. */
+private fun LazyListScope.debridFormattingItem(isTablet: Boolean, settings: DebridSettings) {
     item {
         var activeTemplateField by rememberSaveable { mutableStateOf<DebridTemplateField?>(null) }
 
@@ -506,7 +519,7 @@ internal fun LazyListScope.debridSettingsContent(
                         value = settings.streamNameTemplate,
                         defaultValue = DebridStreamFormatterDefaults.NAME_TEMPLATE,
                     ),
-                    enabled = settings.canResolvePlayableLinks,
+                    enabled = true,
                     onClick = { activeTemplateField = DebridTemplateField.NAME },
                 )
                 SettingsGroupDivider(isTablet = isTablet)
@@ -518,8 +531,30 @@ internal fun LazyListScope.debridSettingsContent(
                         value = settings.streamDescriptionTemplate,
                         defaultValue = DebridStreamFormatterDefaults.DESCRIPTION_TEMPLATE,
                     ),
-                    enabled = settings.canResolvePlayableLinks,
+                    enabled = true,
                     onClick = { activeTemplateField = DebridTemplateField.DESCRIPTION },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                DebridPreferenceRow(
+                    isTablet = isTablet,
+                    title = stringResource(Res.string.settings_debrid_formatter_detailed_title),
+                    description = stringResource(Res.string.settings_debrid_formatter_detailed_subtitle),
+                    value = stringResource(Res.string.settings_debrid_formatter_detailed_action),
+                    enabled = true,
+                    onClick = {
+                        DebridSettingsRepository.setStreamTemplates(
+                            nameTemplate = DebridStreamFormatterDefaults.DETAILED_NAME_TEMPLATE,
+                            descriptionTemplate = DebridStreamFormatterDefaults.DETAILED_DESCRIPTION_TEMPLATE,
+                        )
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_debrid_format_server_results),
+                    description = stringResource(Res.string.settings_debrid_format_server_results_description),
+                    checked = settings.formatServerResults,
+                    isTablet = isTablet,
+                    onCheckedChange = DebridSettingsRepository::setFormatServerResults,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
                 DebridPreferenceRow(
@@ -527,7 +562,7 @@ internal fun LazyListScope.debridSettingsContent(
                     title = stringResource(Res.string.settings_debrid_formatter_reset_title),
                     description = stringResource(Res.string.settings_debrid_formatter_reset_subtitle),
                     value = stringResource(Res.string.action_reset),
-                    enabled = settings.canResolvePlayableLinks,
+                    enabled = true,
                     onClick = DebridSettingsRepository::resetStreamTemplates,
                 )
             }
@@ -552,10 +587,7 @@ internal fun LazyListScope.debridSettingsContent(
             )
             null -> Unit
         }
-
     }
-
-    debridLearnMoreFooterItem(isTablet)
 }
 
 private fun LazyListScope.debridLearnMoreFooterItem(isTablet: Boolean) {
@@ -622,6 +654,7 @@ private fun DebridPrepareCountDialog(
     val options = listOf(1, 2, 3, 5)
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.settings_debrid_prepare_stream_count),
     ) {
@@ -660,6 +693,7 @@ private fun DebridTemplateDialog(
     var draft by rememberSaveable(currentValue) { mutableStateOf(currentValue) }
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
     ) {
@@ -1016,6 +1050,7 @@ private fun <T> DebridSingleChoiceDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
     ) {
@@ -1051,6 +1086,7 @@ private fun <T> DebridMultiChoiceDialog(
 ) {
     var draft by remember(selectedValues) { mutableStateOf(selectedValues) }
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
     ) {
@@ -1103,6 +1139,7 @@ private fun DebridTextListDialog(
 ) {
     var value by remember(selectedValues) { mutableStateOf(selectedValues.joinToString("\n")) }
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
     ) {
@@ -1432,6 +1469,7 @@ private fun DebridDeviceAuthDialog(
     }
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = stringResource(
                 if (isConnected) Res.string.settings_debrid_disconnect_provider else Res.string.settings_debrid_connect_provider,
@@ -1639,6 +1677,7 @@ private fun DebridApiKeyDialog(
     }
 
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
     ) {

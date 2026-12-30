@@ -3,6 +3,7 @@ package com.nuvio.app.features.wetrakr
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibrarySection
+import com.nuvio.app.features.library.libraryDisplayItemKey
 import com.nuvio.app.features.tracking.TrackingListStatus
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.watched.WatchedItem
@@ -118,12 +119,18 @@ internal class WeTrakrProjection(val snapshot: WeTrakrSyncSnapshot) {
                 .mapNotNull { it.toLibraryItem(definition.key) }
                 .distinctBy { "${it.type}|${it.id}" }
                 .sortedByDescending(LibraryItem::savedAtEpochMs)
+                .mapIndexed { index, item -> item.copy(listRanks = mapOf(definition.key to index)) }
             items.takeIf(List<LibraryItem>::isNotEmpty)?.let {
                 LibrarySection(type = definition.key, displayTitle = definition.title, items = it)
             }
         }
         librarySections = sections
         libraryItems = sections.flatMap(LibrarySection::items).sortedByDescending(LibraryItem::savedAtEpochMs)
+    }
+
+    fun addedOrder(listKey: String, descending: Boolean): List<String>? {
+        val keys = librarySections.firstOrNull { it.type == listKey }?.items?.map(::libraryDisplayItemKey) ?: return null
+        return if (descending) keys else keys.asReversed()
     }
 
     fun libraryItem(contentId: String): LibraryItem? {

@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Shuffle
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -37,7 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
@@ -68,11 +70,8 @@ import nuvio.composeapp.generated.resources.hero_remove_from_library
 import nuvio.composeapp.generated.resources.playback_unavailable
 import nuvio.composeapp.generated.resources.random_episode_title
 import nuvio.composeapp.generated.resources.shuffle_stop
-import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.rounded.Replay
 import nuvio.composeapp.generated.resources.details_action_start_from_beginning
 import nuvio.composeapp.generated.resources.sidebar_library
@@ -83,12 +82,16 @@ import com.nuvio.app.core.ui.glass.isAmbientLiquidGlassActive
 
 data class DetailSecondaryAction(
     val label: String,
-    val icon: ImageVector,
-    val drawable: DrawableResource? = null,
+    val icon: Painter,
+    val iconSize: Dp = 24.dp,
     val isActive: Boolean = false,
     val onClick: () -> Unit = {},
     val onLongClick: (() -> Unit)? = null,
 )
+
+@Composable
+internal fun libraryActionPainter(isSaved: Boolean): Painter =
+    if (isSaved) painterResource(Res.drawable.sidebar_library) else appIconPainter(AppIconResource.LibraryAddPlus)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -184,9 +187,7 @@ fun DetailActionButtons(
             if (pinnedAction != null) {
                 Spacer(modifier = Modifier.width(12.dp))
                 DetailIconAction(
-                    label = pinnedAction.label,
-                    icon = pinnedAction.icon,
-                    active = pinnedAction.isActive,
+                    action = pinnedAction,
                     progress = 1f,
                     size = iconButtonSize,
                     onClick = {
@@ -210,10 +211,7 @@ fun DetailActionButtons(
                     ) {
                         if (actionsExpanded || menuProgress > 0.01f) {
                             DetailIconAction(
-                                label = action.label,
-                                icon = action.icon,
-                                drawable = action.drawable,
-                                active = action.isActive,
+                                action = action,
                                 progress = menuProgress,
                                 size = iconButtonSize,
                                 onClick = {
@@ -432,21 +430,21 @@ private fun detailActionSet(
     val shuffleAction = onShuffleClick?.let { onClick ->
         DetailSecondaryAction(
             label = stringResource(if (shuffleEnabled) Res.string.shuffle_stop else Res.string.random_episode_title),
-            icon = Icons.Default.Shuffle,
+            icon = rememberVectorPainter(if (shuffleEnabled) Icons.Default.Stop else Icons.Default.Shuffle),
             isActive = shuffleEnabled,
             onClick = onClick,
         )
     }
     val watchedAction = DetailSecondaryAction(
         label = stringResource(if (isWatched) Res.string.hero_mark_unwatched else Res.string.hero_mark_watched),
-        icon = if (isWatched) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+        icon = rememberVectorPainter(if (isWatched) Icons.Default.Visibility else Icons.Default.VisibilityOff),
         isActive = isWatched,
         onClick = onWatchedClick,
     )
     val saveAction = DetailSecondaryAction(
         label = stringResource(if (isSaved) Res.string.hero_remove_from_library else Res.string.hero_add_to_library),
-        icon = Icons.Default.Add,
-        drawable = Res.drawable.sidebar_library.takeIf { isSaved },
+        icon = libraryActionPainter(isSaved),
+        iconSize = if (isSaved) 24.dp else 22.dp,
         isActive = isSaved,
         onClick = onSaveClick,
         onLongClick = onSaveLongClick,
@@ -456,17 +454,17 @@ private fun detailActionSet(
     val externalLabel = stringResource(Res.string.streams_open_external_player)
     val iconActions = buildList {
         onDownloadClick?.let { download ->
-            add(DetailSecondaryAction(label = downloadLabel, icon = Icons.Rounded.Download, onClick = download))
+            add(DetailSecondaryAction(label = downloadLabel, icon = rememberVectorPainter(Icons.Rounded.Download), onClick = download))
         }
         onPlayFromStartClick?.let { playFromStart ->
-            add(DetailSecondaryAction(label = playFromStartLabel, icon = Icons.Rounded.Replay, onClick = playFromStart))
+            add(DetailSecondaryAction(label = playFromStartLabel, icon = rememberVectorPainter(Icons.Rounded.Replay), onClick = playFromStart))
         }
         shuffleAction?.let(::add)
         onPlayExternallyClick?.let { playExternally ->
             add(
                 DetailSecondaryAction(
                     label = externalLabel,
-                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
+                    icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.OpenInNew),
                     onClick = playExternally,
                 ),
             )
@@ -624,10 +622,7 @@ private fun DetailIconActionRow(
         ) {
             actions.forEach { action ->
                 DetailIconAction(
-                    label = action.label,
-                    icon = action.icon,
-                    drawable = action.drawable,
-                    active = action.isActive,
+                    action = action,
                     progress = 1f,
                     size = layout.size,
                     onClick = action.onClick,
@@ -641,17 +636,14 @@ private fun DetailIconActionRow(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DetailIconAction(
-    label: String,
-    icon: ImageVector,
-    active: Boolean,
+    action: DetailSecondaryAction,
     progress: Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp,
-    drawable: DrawableResource? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
-    val glassActive = !active && isAmbientLiquidGlassActive()
+    val glassActive = !action.isActive && isAmbientLiquidGlassActive()
     Surface(
         modifier = modifier
             .graphicsLayer {
@@ -671,14 +663,14 @@ internal fun DetailIconAction(
                 },
             ),
         shape = CircleShape,
-        color = if (active) {
+        color = if (action.isActive) {
             MaterialTheme.colorScheme.onBackground
         } else if (glassActive) {
             Color.Transparent
         } else {
             backdropControlColor(MaterialTheme.colorScheme.surfaceVariant)
         },
-        contentColor = if (active) {
+        contentColor = if (action.isActive) {
             MaterialTheme.colorScheme.background
         } else {
             MaterialTheme.colorScheme.onSurface
@@ -695,19 +687,11 @@ internal fun DetailIconAction(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            if (drawable != null) {
-                Icon(
-                    painter = painterResource(drawable),
-                    contentDescription = label,
-                    modifier = Modifier.size(21.dp),
-                )
-            } else {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = label,
-                    modifier = Modifier.size(21.dp),
-                )
-            }
+            Icon(
+                painter = action.icon,
+                contentDescription = action.label,
+                modifier = Modifier.size(action.iconSize),
+            )
         }
     }
 }

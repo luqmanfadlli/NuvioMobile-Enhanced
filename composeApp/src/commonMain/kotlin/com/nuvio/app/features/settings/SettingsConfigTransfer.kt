@@ -31,10 +31,6 @@ import com.nuvio.app.features.details.MetaScreenSettingsStorage
 import com.nuvio.app.features.details.OmdbSettingsRepository
 import com.nuvio.app.features.details.SeasonViewMode
 import com.nuvio.app.features.details.SeasonViewModeStorage
-import com.nuvio.app.features.discord.DiscordRpcActivityType
-import com.nuvio.app.features.discord.DiscordRpcRepository
-import com.nuvio.app.features.discord.DiscordRpcSettings
-import com.nuvio.app.features.discord.DiscordRpcStatus
 import com.nuvio.app.features.downloads.DownloadConcurrencyLimit
 import com.nuvio.app.features.downloads.DownloadPreferredResolution
 import com.nuvio.app.features.downloads.DownloadsSettingsRepository
@@ -115,7 +111,6 @@ internal object SettingsConfigTransfer {
     private const val KEY_SETTINGS = "settings"
     private const val COLLECTION_KEY_PREFIX = "collection_"
     private const val DISMISSED_NEXT_UP_KEYS = "dismissedNextUpKeys"
-    private const val DISCORD_APPLICATION_ID_KEY = "application_id"
     private const val KEY_INCLUDES_SENSITIVE_DATA = "includes_sensitive_data"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -162,7 +157,6 @@ internal object SettingsConfigTransfer {
                     put("home", exportHomeSettings())
                     put("general", exportGeneralSettings())
                     put("p2p", exportP2pSettings())
-                    put("discord_rpc", exportDiscordSettings(includeCredentials))
                     if (includeCredentials) {
                         put("live_tv", exportLiveTvSettings())
                         put("addons", exportAddons())
@@ -277,7 +271,6 @@ internal object SettingsConfigTransfer {
         }
         section("general") { value -> importGeneralSettings(value.jsonObject) }
         section("p2p") { value -> importP2pSettings(value.jsonObject) }
-        section("discord_rpc") { value -> importDiscordSettings(value.jsonObject) }
         section("live_tv") { value -> importLiveTvSettings(value.jsonObject) }
         section("addons") { value -> importAddons(value as JsonArray) }
         if (AppFeaturePolicy.pluginsEnabled) {
@@ -309,7 +302,6 @@ internal object SettingsConfigTransfer {
         SearchHistoryRepository.ensureLoaded()
         DnsSettingsRepository.ensureLoaded()
         P2pSettingsRepository.ensureLoaded()
-        DiscordRpcRepository.ensureLoaded()
         LiveTvRepository.ensureLoaded()
     }
 
@@ -348,13 +340,11 @@ internal object SettingsConfigTransfer {
 
     private fun exportAutoSyncSettings(): JsonObject = buildJsonObject {
         put("start_on_playback", AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value)
-        put("aggressive_mode", AutoSyncPreferencesRepository.aggressiveMode.value)
         put("tolerance_ms", AutoSyncPreferencesRepository.syncToleranceMs.value)
     }
 
     private fun importAutoSyncSettings(payload: JsonObject) {
         payload.boolean("start_on_playback")?.let(AutoSyncPreferencesRepository::setPreferredSubtitleAutoSyncOnStart)
-        payload.boolean("aggressive_mode")?.let(AutoSyncPreferencesRepository::setAggressiveMode)
         payload.int("tolerance_ms")?.let(AutoSyncPreferencesRepository::setSyncToleranceMs)
     }
 
@@ -515,27 +505,6 @@ internal object SettingsConfigTransfer {
         payload.string("torrent_profile")?.let(P2pSettingsStorage::saveTorrentProfile)
         payload.string("cache_size")?.let(P2pSettingsStorage::saveCacheSize)
         P2pSettingsRepository.onProfileChanged()
-    }
-
-    private fun exportDiscordSettings(includeCredentials: Boolean): JsonElement {
-        val settings = json.encodeToJsonElement(DiscordRpcSettings.serializer(), DiscordRpcRepository.uiState.value.settings).jsonObject
-        return if (includeCredentials) settings else JsonObject(settings - DISCORD_APPLICATION_ID_KEY)
-    }
-
-    private fun importDiscordSettings(payload: JsonObject) {
-        val settings = json.decodeFromJsonElement(DiscordRpcSettings.serializer(), payload)
-        DiscordRpcRepository.setActivityType(DiscordRpcActivityType.fromValue(settings.activityType))
-        DiscordRpcRepository.setStatus(DiscordRpcStatus.fromValue(settings.status))
-        DiscordRpcRepository.setShowTitleAsName(settings.showTitleAsName)
-        DiscordRpcRepository.setShowPoster(settings.showPoster)
-        DiscordRpcRepository.setShowPlaybackState(settings.showPlaybackState)
-        DiscordRpcRepository.setShowTimestamps(settings.showTimestamps)
-        DiscordRpcRepository.setHideOnPause(settings.hideOnPause)
-        DiscordRpcRepository.setShowImdbButton(settings.showImdbButton)
-        if (payload.containsKey(DISCORD_APPLICATION_ID_KEY)) {
-            DiscordRpcRepository.setApplicationId(settings.applicationId)
-        }
-        DiscordRpcRepository.setEnabled(settings.enabled)
     }
 
     private fun exportLiveTvSettings(): JsonObject {
@@ -741,6 +710,7 @@ internal object SettingsConfigTransfer {
         PlayerSettingsStorage.loadTouchGesturesEnabled()?.let { put("touch_gestures_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadSwipeToSeekEnabled()?.let { put("swipe_to_seek_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadSeekPreviewEnabled()?.let { put("seek_preview_enabled", encodeSyncBoolean(it)) }
+        PlayerSettingsStorage.loadSeekPreviewMobileDataEnabled()?.let { put("seek_preview_mobile_data_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadMovieRecommendationsEnabled()?.let { put("movie_recommendations_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadAutoShowSubtitlesOnRewindEnabled()?.let { put("auto_show_subtitles_on_rewind_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadAutoShowSubtitlesOnMuteEnabled()?.let { put("auto_show_subtitles_on_mute_enabled", encodeSyncBoolean(it)) }
@@ -765,8 +735,6 @@ internal object SettingsConfigTransfer {
         PlayerSettingsStorage.loadMapDV7ToHevc()?.let { put("map_d_v7_to_hevc", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadTunnelingEnabled()?.let { put("tunneling_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadAndroidAudioPassthroughEnabled()?.let { put("android_audio_passthrough_enabled", encodeSyncBoolean(it)) }
-        PlayerSettingsStorage.loadNightModeButtonEnabled()?.let { put("night_mode_button_enabled", encodeSyncBoolean(it)) }
-        PlayerSettingsStorage.loadNightModeEnabled()?.let { put("night_mode_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadExoNativeMemoryEnabled()?.let { put("exo_native_memory_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadCustomPlaybackBuffersEnabled()?.let { put("custom_playback_buffers_enabled", encodeSyncBoolean(it)) }
         PlayerSettingsStorage.loadVodDiskCacheEnabled()?.let { put("vod_disk_cache_enabled", encodeSyncBoolean(it)) }
@@ -880,6 +848,7 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncBoolean("touch_gestures_enabled")?.let { PlayerSettingsStorage.saveTouchGesturesEnabled(it) }
         payload.decodeSyncBoolean("swipe_to_seek_enabled")?.let { PlayerSettingsStorage.saveSwipeToSeekEnabled(it) }
         payload.decodeSyncBoolean("seek_preview_enabled")?.let { PlayerSettingsStorage.saveSeekPreviewEnabled(it) }
+        payload.decodeSyncBoolean("seek_preview_mobile_data_enabled")?.let { PlayerSettingsStorage.saveSeekPreviewMobileDataEnabled(it) }
         payload.decodeSyncBoolean("movie_recommendations_enabled")?.let { PlayerSettingsStorage.saveMovieRecommendationsEnabled(it) }
         payload.decodeSyncBoolean("auto_show_subtitles_on_rewind_enabled")?.let { PlayerSettingsStorage.saveAutoShowSubtitlesOnRewindEnabled(it) }
         payload.decodeSyncBoolean("auto_show_subtitles_on_mute_enabled")?.let { PlayerSettingsStorage.saveAutoShowSubtitlesOnMuteEnabled(it) }
@@ -904,8 +873,6 @@ internal object SettingsConfigTransfer {
         payload.decodeSyncBoolean("map_d_v7_to_hevc")?.let { PlayerSettingsStorage.saveMapDV7ToHevc(it) }
         payload.decodeSyncBoolean("tunneling_enabled")?.let { PlayerSettingsStorage.saveTunnelingEnabled(it) }
         payload.decodeSyncBoolean("android_audio_passthrough_enabled")?.let { PlayerSettingsStorage.saveAndroidAudioPassthroughEnabled(it) }
-        payload.decodeSyncBoolean("night_mode_button_enabled")?.let { PlayerSettingsStorage.saveNightModeButtonEnabled(it) }
-        payload.decodeSyncBoolean("night_mode_enabled")?.let { PlayerSettingsStorage.saveNightModeEnabled(it) }
         payload.decodeSyncBoolean("exo_native_memory_enabled")?.let { PlayerSettingsStorage.saveExoNativeMemoryEnabled(it) }
         payload.decodeSyncBoolean("custom_playback_buffers_enabled")?.let { PlayerSettingsStorage.saveCustomPlaybackBuffersEnabled(it) }
         payload.decodeSyncBoolean("vod_disk_cache_enabled")?.let { PlayerSettingsStorage.saveVodDiskCacheEnabled(it) }

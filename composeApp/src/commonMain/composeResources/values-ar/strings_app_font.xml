@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_appearance_custom_font">خط مخصص</string>
+    <string name="settings_appearance_custom_font_default">الخط الافتراضي</string>
+    <string name="settings_appearance_custom_font_add">إضافة خط</string>
+    <string name="settings_appearance_custom_font_remove">إزالة الخط</string>
+    <string name="settings_appearance_custom_font_hint">اختر ملف ‎.ttf‎ أو ‎.otf‎ بحجم لا يتجاوز 10 ميجابايت. يُستخدم الخط في التطبيق بالكامل ويبقى على هذا الجهاز.</string>
+    <string name="settings_appearance_custom_font_error">تعذّرت إضافة هذا الخط. اختر ملف ‎.ttf‎ أو ‎.otf‎ صالحاً بحجم أقل من 10 ميجابايت.</string>
+</resources>

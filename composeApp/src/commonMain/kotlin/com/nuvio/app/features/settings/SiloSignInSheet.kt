@@ -99,6 +99,7 @@ internal fun SiloSignInSheet(
     DisposableEffect(flow) { onDispose { flow.stop() } }
 
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = {
             if (!state.busy) {
                 flow.close()

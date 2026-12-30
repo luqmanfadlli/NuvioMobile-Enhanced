@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_seek_preview_makers">進度條預覽圖產生數量</string>
+    <string name="settings_playback_seek_preview_makers_description">背景中同時產生多少張進度條預覽圖。數量越多，進度條填滿得越快，但會使用更多記憶體，因此僅建議在記憶體充足的手机上調高。4K 與 HDR 影片使用一半的數量。</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_settings_section_sports_sources">Sumber olahraga</string>
+    <string name="live_tv_sports_sources_description">Addon yang dipakai untuk mencari pertandingan dan tayangan ulang di Live TV → SportsHub. Pertandingan yang cocok menampilkan addon itu di bagian Tempat menonton.</string>
+    <string name="live_tv_sports_sources_empty">Pasang addon olahraga, seperti SportsHub, Nebula Sports, atau PenguPlay, untuk memakainya di sini.</string>
+</resources>

@@ -52,6 +52,8 @@ internal expect object PlayerSettingsStorage {
     fun savePlayerControlGlassEnabled(enabled: Boolean)
     fun loadAvoidDisplayCutout(): Boolean?
     fun saveAvoidDisplayCutout(enabled: Boolean)
+    fun loadLiftSubtitlesWithControls(): Boolean?
+    fun saveLiftSubtitlesWithControls(enabled: Boolean)
     fun loadShowSkipButtons(): Boolean?
     fun saveShowSkipButtons(enabled: Boolean)
     fun loadShowEndTime(): Boolean?
@@ -59,12 +61,22 @@ internal expect object PlayerSettingsStorage {
     fun saveSwipeToSeekEnabled(enabled: Boolean)
     fun loadSeekPreviewEnabled(): Boolean?
     fun saveSeekPreviewEnabled(enabled: Boolean)
+    fun loadSeekPreviewMakers(): Int?
+    fun saveSeekPreviewMakers(count: Int)
+    fun loadLastVideoZoom(): String?
+    fun saveLastVideoZoom(payload: String?)
+    fun loadSeekPreviewMobileDataEnabled(): Boolean?
+    fun saveSeekPreviewMobileDataEnabled(enabled: Boolean)
+    fun loadSeekPreviewDetailedLogsEnabled(): Boolean?
+    fun saveSeekPreviewDetailedLogsEnabled(enabled: Boolean)
     fun loadMovieRecommendationsEnabled(): Boolean?
     fun saveMovieRecommendationsEnabled(enabled: Boolean)
     fun loadAutoShowSubtitlesOnRewindEnabled(): Boolean?
     fun saveAutoShowSubtitlesOnRewindEnabled(enabled: Boolean)
     fun loadAutoShowSubtitlesOnMuteEnabled(): Boolean?
     fun saveAutoShowSubtitlesOnMuteEnabled(enabled: Boolean)
+    fun loadRememberBrightness(): Boolean?
+    fun saveRememberBrightness(enabled: Boolean)
     fun loadExternalPlayerEnabled(): Boolean?
     fun saveExternalPlayerEnabled(enabled: Boolean)
     fun loadExternalPlayerForwardSubtitles(): Boolean?
@@ -125,6 +137,14 @@ internal expect object PlayerSettingsStorage {
     fun saveAndroidLibmpvYuv420pEnabled(enabled: Boolean)
     fun saveAndroidAnimeUpscaleEnabled(enabled: Boolean)
     fun saveAndroidAnimeLineSharpenEnabled(enabled: Boolean)
+    fun loadAndroidAnimeSharpenMode(): Int?
+    fun saveAndroidAnimeSharpenMode(mode: Int)
+    fun loadAnimePresetIndex(): Int?
+    fun saveAnimePresetIndex(index: Int)
+    fun loadAnimeAllMedia(): Boolean?
+    fun saveAnimeAllMedia(enabled: Boolean)
+    fun loadIosInterpolationAllMedia(): Boolean?
+    fun saveIosInterpolationAllMedia(enabled: Boolean)
     fun saveAndroidExoChaptersEnabled(enabled: Boolean)
     fun saveChapterTitleEnabled(enabled: Boolean)
     fun loadRememberAudioDelayPerDevice(): Boolean?
@@ -226,6 +246,10 @@ internal expect object PlayerSettingsStorage {
     fun saveMiniPlayerEnabled(enabled: Boolean)
     fun loadPrivateViewingEnabled(): Boolean?
     fun savePrivateViewingEnabled(enabled: Boolean)
+    fun loadStillWatchingEnabled(): Boolean?
+    fun saveStillWatchingEnabled(enabled: Boolean)
+    fun loadStillWatchingEpisodeThreshold(): Int?
+    fun saveStillWatchingEpisodeThreshold(threshold: Int)
     fun loadUseLibass(): Boolean?
     fun saveUseLibass(enabled: Boolean)
     fun loadLibassRenderType(): String?

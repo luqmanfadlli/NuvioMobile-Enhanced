@@ -271,12 +271,18 @@ internal fun Modifier.playerSurfacePinchGestures(
         if (!playbackGesturesEnabled) return@pointerInput
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false)
+            var hadMultiTouch = false
             do {
                 val event = awaitPointerEvent()
                 val multiTouch = event.changes.count { it.pressed } > 1
+                if (multiTouch) {
+                    hadMultiTouch = true
+                }
                 if (multiTouch && !playerControlsLockedState.value && touchGesturesEnabledState.value) {
                     val zoom = event.calculateZoom()
-                    if (zoom != 1f) onPinchZoomState.value(zoom)
+                    if (zoom.isFinite() && zoom > 0f && zoom != 1f) onPinchZoomState.value(zoom)
+                }
+                if (hadMultiTouch) {
                     event.changes.forEach { it.consume() }
                 }
             } while (event.changes.any { it.pressed })

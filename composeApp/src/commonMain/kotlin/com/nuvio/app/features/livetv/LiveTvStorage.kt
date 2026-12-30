@@ -13,15 +13,19 @@ internal expect object LiveTvStorage {
     fun saveRecentChannelIdsBlob(blob: String)
     fun loadChannelViewMode(): String?
     fun saveChannelViewMode(mode: String)
+    fun loadToggledChannelGroupsBlob(): String?
+    fun saveToggledChannelGroupsBlob(blob: String)
     fun loadNavigationEnabled(): Boolean?
     fun saveNavigationEnabled(enabled: Boolean)
     fun loadStalkerSettings(): LiveTvStalkerSettings
     fun saveStalkerSettings(settings: LiveTvStalkerSettings)
     fun loadXtreamSettings(): LiveTvXtreamSettings
     fun saveXtreamSettings(settings: LiveTvXtreamSettings)
-    fun publishNavigationVisibility(visible: Boolean)
+    fun publishNavigationVisibility(visible: Boolean, sportsHubOnly: Boolean)
     fun loadEpgSourcesBlob(): String?
     fun saveEpgSourcesBlob(blob: String)
     fun loadEpgAutoDetectEnabled(): Boolean?
     fun saveEpgAutoDetectEnabled(enabled: Boolean)
+    fun loadSportsHubBlob(): String?
+    fun saveSportsHubBlob(blob: String)
 }

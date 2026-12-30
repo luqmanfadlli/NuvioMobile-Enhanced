@@ -2,6 +2,9 @@ import AVKit
 import CoreMedia
 
 let playerSceneDidActivateNotification = Notification.Name("NuvioPlayerSceneDidActivate")
+// Consumed on the Kotlin side to keep the screen brightness scoped to the inline player.
+let playerPictureInPictureDidStartNotification = Notification.Name("NuvioPlayerPictureInPictureDidStart")
+let playerPictureInPictureDidStopNotification = Notification.Name("NuvioPlayerPictureInPictureDidStop")
 
 final class PlayerPictureInPictureController: NSObject,
     AVPictureInPictureControllerDelegate, AVPictureInPictureSampleBufferPlaybackDelegate {
@@ -42,6 +45,7 @@ final class PlayerPictureInPictureController: NSObject,
     private var shouldReturnToInline = false
     private var stopRequested = false
     private var systemStartInProgress = false
+    private var awaitingAutomaticStart = false
     private var waitingForInlinePresentation = false
     private var restoringInline = false
     private var inlinePresentationPrepared = false
@@ -259,6 +263,7 @@ final class PlayerPictureInPictureController: NSObject,
         if !keepsPlaybackAlive, receivedFrame, owner?.isPlayerPlaying == true,
            controller?.isPictureInPicturePossible == true {
             isStarting = true
+            awaitingAutomaticStart = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
                 guard let self, self.handoffGeneration == generation,
                       self.isBackground, self.isStarting, !self.isActive else { return }
@@ -280,6 +285,13 @@ final class PlayerPictureInPictureController: NSObject,
         isBackground = false
         isForegroundActive = false
         shouldReturnToInline = preservePlaybackState && !isParked
+        if awaitingAutomaticStart {
+            // Back before the system began PiP: the handoff never happened, so inline video resumes.
+            awaitingAutomaticStart = false
+            isStarting = false
+        }
+        // willEnterForeground prepares the UI; AVKit may not be ready to stop
+        // yet. Request inline restoration only after the player scene activates.
         if !isActive, !isStarting, controller?.isPictureInPictureActive != true {
             isStarting = false
             metalLayer?.nuvioPiPConsumesVideo = false
@@ -335,6 +347,7 @@ final class PlayerPictureInPictureController: NSObject,
     }
 
     func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        awaitingAutomaticStart = false
         cancelInlinePresentationWait()
         isStarting = true
         systemStartInProgress = true
@@ -349,6 +362,7 @@ final class PlayerPictureInPictureController: NSObject,
         isActive = true
         hasPresentedPictureInPicture = true
         owner?.setPictureInPicturePlaceholderVisible(true)
+        NotificationCenter.default.post(name: playerPictureInPictureDidStartNotification, object: nil)
         restoreInlineIfReady()
         let parks = parksOnStart
         parksOnStart = false
@@ -360,6 +374,7 @@ final class PlayerPictureInPictureController: NSObject,
 
     func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController,
                                    failedToStartPictureInPictureWithError error: Error) {
+        awaitingAutomaticStart = false
         cancelInlinePresentationWait()
         owner?.setPictureInPicturePlaceholderVisible(false)
         handoffGeneration &+= 1
@@ -394,6 +409,7 @@ final class PlayerPictureInPictureController: NSObject,
         stopRequested = false
         shouldReturnToInline = false
         metalLayer?.nuvioPiPConsumesVideo = isBackground
+        NotificationCenter.default.post(name: playerPictureInPictureDidStopNotification, object: nil)
         if isBackground { owner?.pauseBackgroundPlayback() }
         if isParked {
             DispatchQueue.main.async {

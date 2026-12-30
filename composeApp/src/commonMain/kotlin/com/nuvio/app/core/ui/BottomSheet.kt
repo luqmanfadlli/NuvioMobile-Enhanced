@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.nuvio.app.core.ui.background.isGlassUiActive
 import com.nuvio.app.core.ui.background.appGlassBackdrop
 import androidx.compose.foundation.background
@@ -32,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -101,8 +104,21 @@ fun NuvioModalBottomSheet(
     contentColor: Color = MaterialTheme.nuvio.colors.textPrimary,
     showDragHandle: Boolean = true,
     fullHeight: Boolean = false,
+    scrollContent: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val sheetContent: @Composable ColumnScope.() -> Unit = if (scrollContent && !fullHeight) {
+        {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                content = content,
+            )
+        }
+    } else {
+        content
+    }
     if (usesNativeNuvioBottomSheet && !isGlassUiActive()) {
         NuvioNativeModalBottomSheet(
             onDismissRequest = onDismissRequest,
@@ -132,6 +148,7 @@ fun NuvioModalBottomSheet(
             scrimColor = tokens.colors.overlayScrim,
             dragHandle = null,
         ) {
+            RefreshPopupWindowSize()
             CompositionLocalProvider(LocalBottomInsetsConsumed provides true) {
                 Column(
                     modifier = modifier
@@ -148,7 +165,7 @@ fun NuvioModalBottomSheet(
                     if (showDragHandle) {
                         NuvioBottomSheetDragHandle(Modifier.align(Alignment.CenterHorizontally))
                     }
-                    content()
+                    sheetContent()
                 }
             }
         }
@@ -229,6 +246,10 @@ suspend fun dismissNuvioBottomSheet(
         sheetState.hide()
     }
     onDismiss()
+}
+
+suspend fun awaitNuvioBottomSheetRemoval() {
+    repeat(2) { withFrameNanos {} }
 }
 
 @Composable

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_sports_hub_games">Games</string>
+    <string name="live_tv_sports_hub_table">Standings</string>
+    <string name="live_tv_sports_hub_watch">Watch</string>
+    <string name="live_tv_sports_hub_stats">Stats</string>
+    <string name="live_tv_sports_hub_timeline">Key moments</string>
+    <string name="live_tv_sports_hub_team_stats">Team stats</string>
+    <string name="live_tv_sports_hub_key_players">Key players</string>
+    <string name="live_tv_sports_hub_lineups">Lineups</string>
+    <string name="live_tv_sports_hub_substitutes">Substitutes used: %1$s</string>
+    <string name="live_tv_sports_hub_form">Last five games</string>
+    <string name="live_tv_sports_hub_venue">Venue</string>
+    <string name="live_tv_sports_hub_attendance">Attendance: %1$s</string>
+    <string name="live_tv_sports_hub_referee">Referee: %1$s</string>
+    <string name="live_tv_sports_hub_no_stats">No stats for this game yet.</string>
+    <string name="live_tv_sports_hub_no_table">No standings for this competition.</string>
+    <string name="live_tv_sports_hub_details_failed">Couldn't load this. Tap to try again.</string>
+    <string name="live_tv_sports_hub_spoiler">Scores are hidden. Tap to show this anyway.</string>
+    <string name="live_tv_sports_hub_red_card">Red card</string>
+    <string name="live_tv_sports_hub_yellow_card">Yellow card</string>
+    <string name="live_tv_sports_hub_substitution">Substitution</string>
+    <string name="live_tv_sports_hub_goal">Score</string>
+    <string name="live_tv_sports_hub_stat_possession">Possession</string>
+    <string name="live_tv_sports_hub_stat_shots">Shots</string>
+    <string name="live_tv_sports_hub_stat_on_target">Shots on target</string>
+    <string name="live_tv_sports_hub_stat_corners">Corners</string>
+    <string name="live_tv_sports_hub_stat_passes">Pass accuracy</string>
+    <string name="live_tv_sports_hub_stat_fouls">Fouls</string>
+    <string name="live_tv_sports_hub_stat_offsides">Offsides</string>
+    <string name="live_tv_sports_hub_stat_saves">Saves</string>
+    <string name="live_tv_sports_hub_stat_yellow">Yellow cards</string>
+    <string name="live_tv_sports_hub_stat_red">Red cards</string>
+</resources>

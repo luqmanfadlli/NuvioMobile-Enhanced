@@ -83,6 +83,7 @@ internal fun premiumizeCloudItemsFromFiles(
                 status = "Ready",
                 sizeBytes = size,
                 files = cloudFiles,
+                addedAtEpochMs = group.mapNotNull { it.addedAtEpochMs }.maxOrNull(),
             )
         }
         .sortedBy { it.name.lowercase() }
@@ -93,6 +94,7 @@ private data class PremiumizeMappedCloudFile(
     val itemId: String,
     val itemName: String,
     val file: CloudLibraryFile,
+    val addedAtEpochMs: Long?,
 )
 
 private fun PremiumizeCloudFileDto.toPremiumizeCloudFile(): PremiumizeMappedCloudFile? {
@@ -128,6 +130,7 @@ private fun PremiumizeCloudFileDto.toPremiumizeCloudFile(): PremiumizeMappedClou
             playable = playable,
             playbackUrl = link?.takeIf { playable && it.isNotBlank() },
         ),
+        addedAtEpochMs = createdAt?.takeIf { it > 0L }?.let { it * 1_000L },
     )
 }
 

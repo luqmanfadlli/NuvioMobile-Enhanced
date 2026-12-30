@@ -2,7 +2,9 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -22,8 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.nuvio.app.core.ui.DialogButton
+import com.nuvio.app.core.ui.DialogButtonStyle
 import com.nuvio.app.core.ui.DialogButtons
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,6 +40,7 @@ import kotlinx.coroutines.launch
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.cd_selected
+import nuvio.composeapp.generated.resources.library_source_connect
 import org.jetbrains.compose.resources.stringResource
 
 internal data class TrackingPickerOption<T>(
@@ -44,6 +49,7 @@ internal data class TrackingPickerOption<T>(
     val description: String? = null,
     val enabled: Boolean = true,
     val unavailableReason: String? = null,
+    val onConnect: (() -> Unit)? = null,
 )
 
 @Composable
@@ -97,6 +103,7 @@ private fun <T> TrackingPickerBottomSheet(
     }
 
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = ::dismiss,
         sheetState = sheetState,
     ) {
@@ -207,6 +214,12 @@ private fun <T> TrackingPickerContent(
                     selected = option.value == selectedValue,
                     isTablet = isTablet,
                     onClick = { onSelected(option.value) },
+                    onConnect = option.onConnect?.let { connect ->
+                        {
+                            onDismiss()
+                            connect()
+                        }
+                    },
                 )
             }
         }
@@ -234,12 +247,36 @@ private fun <T> TrackingPickerOptionRow(
     selected: Boolean,
     isTablet: Boolean,
     onClick: () -> Unit,
+    onConnect: (() -> Unit)? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val description = listOfNotNull(
         option.description?.takeIf(String::isNotBlank),
         option.unavailableReason?.takeIf(String::isNotBlank),
     ).joinToString("\n").takeIf(String::isNotBlank)
+    if (!option.enabled && onConnect != null) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                SettingsNavigationRow(
+                    title = option.title,
+                    description = description,
+                    enabled = false,
+                    isTablet = isTablet,
+                    onClick = {},
+                )
+            }
+            DialogButton(
+                text = stringResource(Res.string.library_source_connect),
+                onClick = onConnect,
+                modifier = Modifier.padding(end = if (isTablet) 20.dp else 16.dp),
+                style = DialogButtonStyle.Secondary,
+            )
+        }
+        return
+    }
     SettingsNavigationRow(
         title = option.title,
         description = description,

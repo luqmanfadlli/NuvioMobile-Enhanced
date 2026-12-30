@@ -193,6 +193,7 @@ fun LiveTvEpgGuideSheet(
     }
 
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = dismiss,
         sheetState = sheetState,
     ) {

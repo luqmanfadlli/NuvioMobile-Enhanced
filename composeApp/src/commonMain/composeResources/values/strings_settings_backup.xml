@@ -1,7 +1,7 @@
 <resources>
     <string name="settings_backup_section">BACKUP</string>
     <string name="settings_backup_include_sensitive">Include Sensitive Info</string>
-    <string name="settings_backup_include_sensitive_description">Add API keys, debrid keys, addons, Live TV and the Discord application ID to the exported file. Keep that file private</string>
+    <string name="settings_backup_include_sensitive_description">Add API keys, debrid keys, addons and Live TV to the exported file. Keep that file private</string>
     <string name="settings_backup_export">Export Settings</string>
     <string name="settings_backup_export_description">Save settings and plugins to a file. Collections, trackers and your Nuvio account are never included</string>
     <string name="settings_backup_export_done">Settings exported</string>

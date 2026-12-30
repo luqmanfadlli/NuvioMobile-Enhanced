@@ -56,6 +56,7 @@ internal fun UpdateChannelSettingsRow(isTablet: Boolean) {
     )
     if (showDialog) {
         DialogSurface(
+            scrollContent = false,
             onDismissRequest = { showDialog = false },
             title = stringResource(Res.string.updates_channel_title),
         ) {

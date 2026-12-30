@@ -115,15 +115,17 @@ internal fun PluginRuntimeResult.toStreamItem(
         url = url,
         infoHash = infoHash,
         sourceName = scraper.name,
+        addonLogo = scraper.logo?.trim()?.takeIf { it.isNotEmpty() },
         addonName = addonName,
         addonId = addonId,
         streamType = normalizeStreamType(type),
         behaviorHints = if (requestHeaders.isEmpty()) {
-            StreamBehaviorHints()
+            StreamBehaviorHints(clearKeys = clearKeys)
         } else {
             StreamBehaviorHints(
                 notWebReady = true,
                 proxyHeaders = StreamProxyHeaders(request = requestHeaders),
+                clearKeys = clearKeys,
             )
         },
         externalSubtitles = subtitles?.map {

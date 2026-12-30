@@ -132,7 +132,7 @@ private class SettingsConfigDocumentPickerDelegate(
     }
 }
 
-private fun settingsConfigTopViewController(): UIViewController? {
+internal fun settingsConfigTopViewController(): UIViewController? {
     var controller = UIApplication.sharedApplication.keyWindow?.rootViewController
     while (controller?.presentedViewController != null) {
         controller = controller.presentedViewController

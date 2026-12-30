@@ -31,6 +31,7 @@ data class CloudLibraryItem(
     val sizeBytes: Long? = null,
     val progressFraction: Float? = null,
     val files: List<CloudLibraryFile> = emptyList(),
+    val addedAtEpochMs: Long? = null,
 ) {
     val stableKey: String
         get() = "$providerId:${type.name}:$id"
@@ -114,6 +115,7 @@ sealed interface CloudLibraryPlaybackResult {
         val url: String,
         val filename: String? = null,
         val videoSizeBytes: Long? = null,
+        val headers: Map<String, String> = emptyMap(),
     ) : CloudLibraryPlaybackResult
 
     data object MissingCredentials : CloudLibraryPlaybackResult

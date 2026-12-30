@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +21,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -28,13 +34,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -54,6 +63,7 @@ import com.nuvio.app.features.usenet.UsenetPlatform
 import com.nuvio.app.features.usenet.UsenetProvider
 import com.nuvio.app.features.usenet.UsenetProviderTestResult
 import com.nuvio.app.features.usenet.UsenetRepository
+import com.nuvio.app.features.usenet.UsenetSearchMode
 import com.nuvio.app.features.usenet.UsenetSourceConfiguration
 import com.nuvio.app.features.usenet.isValidUserAgent
 import com.nuvio.app.features.usenet.replaceOrAdd
@@ -71,7 +81,18 @@ import nuvio.composeapp.generated.resources.usenet_fetch_default
 import nuvio.composeapp.generated.resources.usenet_fetch_limit
 import nuvio.composeapp.generated.resources.usenet_fetch_limit_description
 import nuvio.composeapp.generated.resources.usenet_fetch_unlimited
+import nuvio.composeapp.generated.resources.usenet_indexer_advanced
 import nuvio.composeapp.generated.resources.usenet_indexer_api_path
+import nuvio.composeapp.generated.resources.usenet_reject_conflicting_ids
+import nuvio.composeapp.generated.resources.usenet_reject_conflicting_ids_hint
+import nuvio.composeapp.generated.resources.usenet_search_auto
+import nuvio.composeapp.generated.resources.usenet_search_both
+import nuvio.composeapp.generated.resources.usenet_search_forced_query
+import nuvio.composeapp.generated.resources.usenet_search_mode
+import nuvio.composeapp.generated.resources.usenet_search_mode_hint
+import nuvio.composeapp.generated.resources.usenet_strict_title_matching
+import nuvio.composeapp.generated.resources.usenet_strict_title_matching_hint
+import nuvio.composeapp.generated.resources.usenet_title_search_filters
 import nuvio.composeapp.generated.resources.usenet_indexer_hint
 import nuvio.composeapp.generated.resources.usenet_indexer_invalid
 import nuvio.composeapp.generated.resources.usenet_indexer_key
@@ -174,12 +195,14 @@ internal fun UsenetProviderSheet(
         if (saved) close() else invalid = true
     }
 
-    NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    NuvioModalBottomSheet(scrollContent = false, onDismissRequest = onDismiss, sheetState = sheetState) {
+        val scroll = rememberScrollState()
+        DeleteQuestionInView(confirmDelete, scroll)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(start = tokens.spacing.sheetPadding, end = tokens.spacing.sheetPadding, bottom = tokens.spacing.sheetPadding),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         ) {
@@ -218,7 +241,8 @@ internal fun UsenetProviderSheet(
             UsenetPriorityChips(priority, stringResource(Res.string.usenet_provider_priority_hint)) { priority = it }
             UsenetSwitchLine(stringResource(Res.string.usenet_source_enabled), enabled) { enabled = it }
 
-            OutlinedButton(
+            // Testing needs raw NNTP sockets, which iOS builds do not have yet.
+            if (UsenetPlatform.providerToolsSupported) OutlinedButton(
                 onClick = {
                     val provider = entered()
                     if (provider == null) {
@@ -265,7 +289,7 @@ internal fun UsenetProviderSheet(
                 Text(stringResource(Res.string.usenet_provider_invalid), style = MaterialTheme.typography.bodySmall, color = tokens.colors.danger)
             }
             // Tuning measures the saved provider, so it is offered once the provider exists.
-            if (existing != null) {
+            if (existing != null && UsenetPlatform.providerToolsSupported) {
                 OutlinedButton(
                     onClick = { tuning = true },
                     enabled = !testing,
@@ -286,7 +310,14 @@ internal fun UsenetProviderSheet(
             SheetActions(
                 existing = existing != null,
                 onSave = ::save,
+                confirmingDelete = confirmDelete,
                 onDelete = { confirmDelete = true },
+                onCancelDelete = { confirmDelete = false },
+                onConfirmDelete = {
+                    confirmDelete = false
+                    UsenetRepository.updateSources { config -> config.copy(providers = config.providers.filterNot { it.id == initial.id }) }
+                    close()
+                },
                 onMove = { direction ->
                     UsenetRepository.updateSources { config ->
                         config.copy(providers = config.providers.moveWithinPriority(initial.id, direction, { it.id }, { it.priority }))
@@ -294,17 +325,6 @@ internal fun UsenetProviderSheet(
                 },
             )
         }
-    }
-
-    if (confirmDelete) {
-        UsenetDeleteDialog(
-            onConfirm = {
-                confirmDelete = false
-                UsenetRepository.updateSources { config -> config.copy(providers = config.providers.filterNot { it.id == initial.id }) }
-                close()
-            },
-            onDismiss = { confirmDelete = false },
-        )
     }
 
     if (tuning) {
@@ -343,6 +363,10 @@ internal fun UsenetIndexerSheet(
     var apiKey by remember { mutableStateOf(initial.apiKey) }
     var priority by remember { mutableStateOf(initial.priority) }
     var fetchLimit by remember { mutableStateOf(initial.fetchResultsLimit) }
+    var searchMode by remember { mutableStateOf(initial.searchMode) }
+    var advancedExpanded by remember { mutableStateOf(false) }
+    var rejectConflictingIds by remember { mutableStateOf(initial.rejectConflictingIds) }
+    var strictTitleMatching by remember { mutableStateOf(initial.strictTitleMatching) }
     var enabled by remember { mutableStateOf(initial.enabled) }
     var invalid by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
@@ -351,7 +375,8 @@ internal fun UsenetIndexerSheet(
 
     fun entered() = initial.copy(
         name = name.trim(), apiUrl = url.trim(), apiPath = apiPath.trim(), apiKey = apiKey.trim(),
-        priority = priority, fetchResultsLimit = fetchLimit, enabled = enabled,
+        priority = priority, fetchResultsLimit = fetchLimit, enabled = enabled, searchMode = searchMode,
+        rejectConflictingIds = rejectConflictingIds, strictTitleMatching = strictTitleMatching,
     )
 
     fun close() = scope.launch { dismissNuvioBottomSheet(sheetState) { onDismiss() } }
@@ -364,12 +389,14 @@ internal fun UsenetIndexerSheet(
         if (saved) close() else invalid = true
     }
 
-    NuvioModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    NuvioModalBottomSheet(scrollContent = false, onDismissRequest = onDismiss, sheetState = sheetState) {
+        val scroll = rememberScrollState()
+        DeleteQuestionInView(confirmDelete, scroll)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(start = tokens.spacing.sheetPadding, end = tokens.spacing.sheetPadding, bottom = tokens.spacing.sheetPadding),
             verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
         ) {
@@ -414,7 +441,29 @@ internal fun UsenetIndexerSheet(
                     ) { fetchLimit = choice }
                 }
             }
+            Text(stringResource(Res.string.usenet_search_mode), style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary)
+            Text(stringResource(Res.string.usenet_search_mode_hint), style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8)) {
+                listOf(
+                    UsenetSearchMode.AUTO to Res.string.usenet_search_auto,
+                    UsenetSearchMode.FORCED_QUERY to Res.string.usenet_search_forced_query,
+                    UsenetSearchMode.BOTH to Res.string.usenet_search_both,
+                ).forEach { (mode, label) ->
+                    UsenetChip(label = stringResource(label), selected = searchMode == mode) { searchMode = mode }
+                }
+            }
             UsenetSwitchLine(stringResource(Res.string.usenet_source_enabled), enabled) { enabled = it }
+            UsenetExpandableHeader(
+                title = stringResource(Res.string.usenet_indexer_advanced),
+                description = stringResource(Res.string.usenet_title_search_filters),
+                expanded = advancedExpanded,
+            ) { advancedExpanded = !advancedExpanded }
+            if (advancedExpanded) {
+                UsenetSwitchLine(stringResource(Res.string.usenet_reject_conflicting_ids), rejectConflictingIds,
+                    stringResource(Res.string.usenet_reject_conflicting_ids_hint)) { rejectConflictingIds = it }
+                UsenetSwitchLine(stringResource(Res.string.usenet_strict_title_matching), strictTitleMatching,
+                    stringResource(Res.string.usenet_strict_title_matching_hint)) { strictTitleMatching = it }
+            }
 
             OutlinedButton(
                 onClick = {
@@ -454,7 +503,14 @@ internal fun UsenetIndexerSheet(
             SheetActions(
                 existing = existing != null,
                 onSave = ::save,
+                confirmingDelete = confirmDelete,
                 onDelete = { confirmDelete = true },
+                onCancelDelete = { confirmDelete = false },
+                onConfirmDelete = {
+                    confirmDelete = false
+                    UsenetRepository.updateSources { config -> config.copy(indexers = config.indexers.filterNot { it.id == initial.id }) }
+                    close()
+                },
                 onMove = { direction ->
                     UsenetRepository.updateSources { config ->
                         config.copy(indexers = config.indexers.moveWithinPriority(initial.id, direction, { it.id }, { it.priority }))
@@ -463,24 +519,32 @@ internal fun UsenetIndexerSheet(
             )
         }
     }
+}
 
-    if (confirmDelete) {
-        UsenetDeleteDialog(
-            onConfirm = {
-                confirmDelete = false
-                UsenetRepository.updateSources { config -> config.copy(indexers = config.indexers.filterNot { it.id == initial.id }) }
-                close()
-            },
-            onDismiss = { confirmDelete = false },
-        )
+/** Scrolls the sheet to the delete question and its buttons when it appears at the bottom. */
+@Composable
+private fun DeleteQuestionInView(confirmingDelete: Boolean, scroll: ScrollState) {
+    LaunchedEffect(confirmingDelete) {
+        if (!confirmingDelete) return@LaunchedEffect
+        // The question is laid out in the next frame; scroll once its height counts.
+        withFrameNanos { }
+        scroll.animateScrollTo(scroll.maxValue)
     }
 }
 
+/**
+ * Save, then reordering and deleting for an existing source. Deleting is confirmed here, in place of
+ * these actions, rather than in a dialog: on iOS a sheet is its own presented screen, and a dialog
+ * opened from it can end up behind it.
+ */
 @Composable
 private fun SheetActions(
     existing: Boolean,
     onSave: () -> Unit,
+    confirmingDelete: Boolean,
     onDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
     onMove: (Int) -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
@@ -493,7 +557,29 @@ private fun SheetActions(
     ) {
         Text(stringResource(Res.string.usenet_save))
     }
-    if (existing) {
+    if (existing && confirmingDelete) {
+        Text(
+            text = stringResource(Res.string.usenet_delete_confirm),
+            style = MaterialTheme.typography.bodyMedium,
+            color = tokens.colors.textSecondary,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
+        ) {
+            OutlinedButton(
+                onClick = onCancelDelete,
+                modifier = Modifier.weight(1f),
+                shape = tokens.shapes.button,
+            ) { Text(stringResource(Res.string.usenet_cancel)) }
+            Button(
+                onClick = onConfirmDelete,
+                modifier = Modifier.weight(1f),
+                shape = tokens.shapes.button,
+                colors = ButtonDefaults.buttonColors(containerColor = tokens.colors.danger, contentColor = Color.White),
+            ) { Text(stringResource(Res.string.usenet_delete)) }
+        }
+    } else if (existing) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -506,21 +592,6 @@ private fun SheetActions(
             TextButton(onClick = onDelete) {
                 Text(stringResource(Res.string.usenet_source_delete), color = tokens.colors.danger)
             }
-        }
-    }
-}
-
-@Composable
-private fun UsenetDeleteDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    DialogSurface(onDismissRequest = onDismiss, title = stringResource(Res.string.usenet_source_delete)) {
-        Text(
-            text = stringResource(Res.string.usenet_delete_confirm),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.nuvio.colors.textSecondary,
-        )
-        DialogButtons {
-            DialogButton(text = stringResource(Res.string.usenet_cancel), onClick = onDismiss)
-            DialogButton(text = stringResource(Res.string.usenet_delete), onClick = onConfirm, style = DialogButtonStyle.Primary)
         }
     }
 }
@@ -544,6 +615,7 @@ internal fun UsenetUserAgentDialog(
         onDismiss()
     }
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = title,
         message = stringResource(
@@ -597,14 +669,17 @@ private fun UsenetTextField(
 }
 
 @Composable
-private fun UsenetSwitchLine(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun UsenetSwitchLine(title: String, checked: Boolean, description: String? = null, onCheckedChange: (Boolean) -> Unit) {
     val tokens = MaterialTheme.nuvio
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary, modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary)
+            if (description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+        }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
@@ -614,6 +689,27 @@ private fun UsenetSwitchLine(title: String, checked: Boolean, onCheckedChange: (
                 uncheckedThumbColor = tokens.colors.textMuted,
                 uncheckedTrackColor = tokens.colors.borderDefault,
             ),
+        )
+    }
+}
+
+/** A row that shows or hides the settings below it. */
+@Composable
+private fun UsenetExpandableHeader(title: String, description: String, expanded: Boolean, onClick: () -> Unit) {
+    val tokens = MaterialTheme.nuvio
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = NuvioTokens.Space.s4),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s12),
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s4)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = tokens.colors.textPrimary)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = tokens.colors.textMuted)
+        }
+        Icon(
+            imageVector = if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+            contentDescription = null,
+            tint = tokens.colors.textSecondary,
         )
     }
 }

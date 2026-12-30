@@ -55,6 +55,7 @@ import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.dismissNuvioBottomSheet
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.core.ui.nuvioScreenSideBleed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -323,13 +324,14 @@ internal fun LiveTvOnDemandControls(
         }
         if (categories.isNotEmpty()) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.nuvioScreenSideBleed().fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = LiveTvScreenHorizontalPadding),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTokens.Space.s8),
                 ) {
                     LiveTvPanelFilterChip(
@@ -365,7 +367,15 @@ internal fun LazyListScope.liveTvVodGrid(
     ) { index ->
         val row = rows[index]
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .liveTvCardSegment(isFirst = index == 0, isLast = index == rows.lastIndex)
+                .padding(
+                    start = 10.dp,
+                    end = 10.dp,
+                    top = if (index == 0) 12.dp else 5.dp,
+                    bottom = if (index == rows.lastIndex) 12.dp else 5.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
             row.forEach { item ->
@@ -401,7 +411,7 @@ private fun LiveTvVodPosterCell(
                 .fillMaxWidth()
                 .aspectRatio(2f / 3f)
                 .clip(tokens.shapes.compactCard)
-                .background(tokens.colors.surfaceCard),
+                .background(LiveTvTileColor),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -494,6 +504,7 @@ internal fun LiveTvSeriesSheet(
     }
 
     NuvioModalBottomSheet(
+        scrollContent = false,
         onDismissRequest = dismiss,
         sheetState = sheetState,
     ) {

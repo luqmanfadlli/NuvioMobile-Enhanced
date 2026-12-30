@@ -34,6 +34,17 @@ object StartupPreloader {
     val isComplete: Boolean
         get() = job?.isCompleted == true
 
+    val isPending: Boolean
+        get() = job?.isCompleted == false
+
+    fun begin() {
+        if (job == null) start()
+    }
+
+    suspend fun awaitIfStarted() {
+        if (job != null) awaitReady()
+    }
+
     suspend fun awaitReady() {
         val active = job ?: start()
         if (withTimeoutOrNull(SlowPreloadWarningMs) { active.await() } == null) {

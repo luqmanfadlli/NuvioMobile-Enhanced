@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_stream_ended_early">播放已停止，且無法從你中斷的位置繼續。你的進度已保留。請再試一次或選擇其他來源。</string>
+</resources>

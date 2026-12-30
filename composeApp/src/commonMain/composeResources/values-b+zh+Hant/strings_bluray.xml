@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_disc_titles">光碟標題</string>
+    <string name="player_disc_titles_count">光碟標題（%1$d）</string>
+    <string name="player_disc_title_feature">正片 · %1$s</string>
+    <string name="player_disc_title_extra">特別收錄 · %1$s</string>
+    <string name="player_disc_title_clip">%1$d 個片段</string>
+    <string name="player_disc_title_clips">%1$d 個片段</string>
+    <string name="player_disc_title_audio">音訊 %1$s</string>
+    <string name="player_disc_title_subtitles">字幕 %1$s</string>
+    <string name="player_disc_title_failed">無法播放此標題</string>
+</resources>

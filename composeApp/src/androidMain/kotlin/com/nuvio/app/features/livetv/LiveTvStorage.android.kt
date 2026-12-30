@@ -17,6 +17,8 @@ actual object LiveTvStorage {
     private const val xtreamSettingsKey = "xtream_settings"
     private const val epgSourcesBlobKey = "epg_sources_blob"
     private const val epgAutoDetectEnabledKey = "epg_auto_detect_enabled"
+    private const val sportsHubBlobKey = "sports_hub_blob"
+    private const val toggledChannelGroupsBlobKey = "toggled_channel_groups_blob"
 
     private var preferences: SharedPreferences? = null
 
@@ -74,6 +76,26 @@ actual object LiveTvStorage {
             ?.apply()
     }
 
+    actual fun loadSportsHubBlob(): String? =
+        preferences?.getString(ProfileScopedKey.of(sportsHubBlobKey), null)
+
+    actual fun saveSportsHubBlob(blob: String) {
+        preferences
+            ?.edit()
+            ?.putString(ProfileScopedKey.of(sportsHubBlobKey), blob)
+            ?.apply()
+    }
+
+    actual fun loadToggledChannelGroupsBlob(): String? =
+        preferences?.getString(ProfileScopedKey.of(toggledChannelGroupsBlobKey), null)
+
+    actual fun saveToggledChannelGroupsBlob(blob: String) {
+        preferences
+            ?.edit()
+            ?.putString(ProfileScopedKey.of(toggledChannelGroupsBlobKey), blob)
+            ?.apply()
+    }
+
     actual fun loadChannelViewMode(): String? =
         preferences?.getString(ProfileScopedKey.of(channelViewModeKey), null)
 
@@ -117,7 +139,7 @@ actual object LiveTvStorage {
         preferences?.edit()?.putString(ProfileScopedKey.of(xtreamSettingsKey), listOf(settings.serverUrl, settings.username, settings.password, settings.isEnabled).joinToString("\u001F"))?.apply()
     }
 
-    actual fun publishNavigationVisibility(visible: Boolean) = Unit
+    actual fun publishNavigationVisibility(visible: Boolean, sportsHubOnly: Boolean) = Unit
 
     actual fun loadEpgSourcesBlob(): String? =
         preferences?.getString(ProfileScopedKey.of(epgSourcesBlobKey), null)

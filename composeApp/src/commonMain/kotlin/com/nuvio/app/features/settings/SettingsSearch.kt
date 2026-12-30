@@ -129,6 +129,7 @@ internal fun settingsSearchEntries(
     val addonsPage = stringResource(Res.string.compose_settings_page_addons)
     val pluginsPage = stringResource(Res.string.compose_settings_page_plugins)
     val collectionsPage = stringResource(Res.string.collections_header)
+    val catalogsPage = stringResource(Res.string.compose_settings_page_catalogs)
     val tmdbPage = stringResource(Res.string.compose_settings_page_tmdb_enrichment)
     val mdbListPage = stringResource(Res.string.compose_settings_page_mdblist_ratings)
     val omdbPage = stringResource(Res.string.compose_settings_page_omdb)
@@ -604,13 +605,19 @@ internal fun settingsSearchEntries(
         title = detailPage,
         description = stringResource(Res.string.settings_content_discovery_meta_screen_description),
     )
+    addPage(
+        page = SettingsPage.Catalogs,
+        key = "catalogs",
+        title = catalogsPage,
+        description = stringResource(Res.string.settings_content_discovery_catalogs_description),
+    )
     add(
         key = "collections",
         title = collectionsPage,
         description = stringResource(Res.string.settings_content_discovery_collections_description),
-        page = layoutPage,
-        section = stringResource(Res.string.settings_appearance_section_home),
-        category = generalCategory,
+        page = contentDiscoveryPage,
+        section = stringResource(Res.string.settings_content_discovery_section_home),
+        category = stringResource(SettingsPage.ContentDiscovery.category.labelRes),
         target = SettingsSearchTarget.Collections,
     )
 
@@ -736,6 +743,11 @@ internal fun settingsSearchEntries(
                 stringResource(Res.string.settings_playback_movie_recommendations),
                 stringResource(Res.string.settings_playback_movie_recommendations_description),
             ),
+            PlaybackSearchRow(
+                "remember-brightness",
+                stringResource(Res.string.settings_playback_remember_brightness),
+                stringResource(Res.string.settings_playback_remember_brightness_description),
+            ),
             PlaybackSearchRow("hold-speed", stringResource(Res.string.settings_playback_hold_speed)),
             PlaybackSearchRow("exo-chapters", stringResource(Res.string.settings_playback_exo_chapters), stringResource(Res.string.settings_playback_exo_chapters_description)),
             PlaybackSearchRow("chapter-title", stringResource(Res.string.settings_playback_chapter_title), stringResource(Res.string.settings_playback_chapter_title_description)),
@@ -841,6 +853,8 @@ internal fun settingsSearchEntries(
         page = SettingsPage.PlaybackUpNext,
         rows = listOf(
             PlaybackSearchRow("auto-play-next", stringResource(Res.string.settings_playback_auto_play_next_episode), stringResource(Res.string.settings_playback_auto_play_next_episode_description)),
+            PlaybackSearchRow("still-watching", stringResource(Res.string.settings_playback_still_watching), stringResource(Res.string.settings_playback_still_watching_description)),
+            PlaybackSearchRow("still-watching-threshold", stringResource(Res.string.settings_playback_still_watching_threshold)),
             PlaybackSearchRow("prefer-binge", stringResource(Res.string.settings_playback_prefer_binge_group), stringResource(Res.string.settings_playback_prefer_binge_group_description)),
             PlaybackSearchRow("threshold-mode", stringResource(Res.string.settings_playback_threshold_mode)),
             PlaybackSearchRow("threshold-percent", stringResource(Res.string.settings_playback_threshold_percentage), stringResource(Res.string.settings_playback_threshold_percentage_description)),
@@ -920,7 +934,6 @@ internal fun settingsSearchEntries(
         PlaybackSearchRow("home-catalog-type", stringResource(Res.string.layout_catalog_type), stringResource(Res.string.layout_catalog_type_sub)),
         PlaybackSearchRow("home-hide-unreleased", stringResource(Res.string.layout_hide_unreleased), stringResource(Res.string.layout_hide_unreleased_sub)),
         PlaybackSearchRow("home-hero-sources", stringResource(Res.string.settings_homescreen_section_hero_sources)),
-        PlaybackSearchRow("home-catalogs", stringResource(Res.string.settings_homescreen_section_catalogs)),
     ).forEach { row ->
         addRow(
             page = SettingsPage.Homescreen,
@@ -931,6 +944,15 @@ internal fun settingsSearchEntries(
             section = homeLayoutSection,
         )
     }
+
+    addRow(
+        page = SettingsPage.Catalogs,
+        key = "catalogs-follow-addons-order",
+        title = stringResource(Res.string.settings_homescreen_follow_addons_order),
+        description = stringResource(Res.string.settings_homescreen_follow_addons_order_description),
+        pageLabel = catalogsPage,
+        section = stringResource(Res.string.settings_homescreen_section_catalogs),
+    )
 
     val detailAppearanceSection = stringResource(Res.string.settings_meta_section_appearance)
     if (supportsPosterNavigationMotion) {
@@ -1015,6 +1037,12 @@ internal fun settingsSearchEntries(
         key = "omdb",
         title = omdbPage,
         description = stringResource(Res.string.settings_integrations_omdb_description),
+    )
+    addPage(
+        page = SettingsPage.WebDav,
+        key = "webdav",
+        title = stringResource(Res.string.compose_settings_page_webdav),
+        description = stringResource(Res.string.settings_integrations_webdav_description),
     )
     if (UsenetRepository.isSupported) {
         addPage(

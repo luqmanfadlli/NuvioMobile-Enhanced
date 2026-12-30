@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_playback_lift_subtitles_with_controls">將字幕移至控制項上方</string>
+    <string name="settings_playback_lift_subtitles_with_controls_description">顯示播放器控制項時提高字幕，以免時間軸遮住它們。</string>
+</resources>

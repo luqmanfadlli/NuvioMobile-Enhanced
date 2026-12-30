@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_continue_watching_card_show_title_title">在卡片上顯示標題</string>
+    <string name="settings_continue_watching_card_show_title_description">在圖像上方顯示標題、集數與劇集名稱。進度條保持可見。</string>
+    <string name="settings_continue_watching_card_show_badge_title">顯示狀態標記</string>
+    <string name="settings_continue_watching_card_show_badge_description">在卡片上顯示觀看百分比、「下一集」與播出日期標記。</string>
+</resources>

@@ -14,7 +14,9 @@ import com.nuvio.app.features.tracking.TrackingProviderRegistry
 import com.nuvio.app.features.mdblist.MdbListTracker
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktRatingsProvider
+import com.nuvio.app.features.trakt.TraktLibraryRepository
 import com.nuvio.app.features.trakt.TraktScrobbleRepository
+import com.nuvio.app.features.trakt.TraktSyncRepository
 import com.nuvio.app.features.trakt.TraktTrackingLibraryProvider
 import com.nuvio.app.features.trakt.TraktTrackingProgressProvider
 import com.nuvio.app.features.wetrakr.WeTrakrTracker
@@ -28,6 +30,8 @@ fun ensureTrackingProvidersRegistered() {
     PublicMetaDbTracker.register()
     TraktAuthRepository.descriptor
     TraktScrobbleRepository.ensureRegistered()
+    TraktSyncRepository.state
+    TraktLibraryRepository.uiState
     SimklAuthRepository.descriptor
     SimklSyncRepository.state
     SimklLibraryRepository.uiState

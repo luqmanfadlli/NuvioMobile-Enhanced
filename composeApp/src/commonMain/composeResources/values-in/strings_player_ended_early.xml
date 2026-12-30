@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_error_stream_ended_early">Pemutaran berhenti dan tidak bisa dilanjutkan dari posisi terakhir. Progres Anda tetap disimpan. Coba lagi atau pilih sumber lain.</string>
+</resources>

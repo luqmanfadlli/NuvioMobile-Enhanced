@@ -30,6 +30,7 @@ fun UsenetNoticeDialog(
     onDismiss: () -> Unit,
 ) {
     DialogSurface(
+        scrollContent = false,
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.usenet_notice_title),
     ) {

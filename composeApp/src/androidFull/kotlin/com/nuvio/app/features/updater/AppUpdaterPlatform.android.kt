@@ -4,6 +4,8 @@ actual object AppUpdaterPlatform {
     actual val isSupported: Boolean = true
     actual val isDebugBuild: Boolean
         get() = AndroidAppUpdaterPlatform.isDebugBuild()
+    actual val packageExtension: String = "apk"
+    actual val installsFromShareSheet: Boolean = false
 
     actual fun getSupportedAbis(): List<String> = AndroidAppUpdaterPlatform.getSupportedAbis()
 
@@ -28,6 +30,8 @@ actual object AppUpdaterPlatform {
     actual fun deleteDownloadedApk(path: String) {
         AndroidAppUpdaterPlatform.deleteDownloadedApk(path)
     }
+
+    actual fun retainDownloadedUpdate(update: AppUpdate?): String? = null
 
     actual suspend fun downloadApk(
         assetUrl: String,

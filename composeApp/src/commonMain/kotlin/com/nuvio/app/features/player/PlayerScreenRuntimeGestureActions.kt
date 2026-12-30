@@ -80,6 +80,7 @@ internal fun PlayerScreenRuntime.lockPlayerControls() {
     showEpisodesPanel = false
     showChaptersPanel = false
     showDiscTitlesPanel = false
+    showMatchPanel = false
     episodeStreamsPanelState = EpisodeStreamsPanelState()
     PlayerStreamsRepository.clearEpisodeStreams()
 }
@@ -225,7 +226,7 @@ internal fun PlayerScreenRuntime.seekBy(offsetMs: Long) {
     lastManualSkipSeekPositions = fromMs to targetMs
     pendingSeekTarget = targetMs to TimeSource.Monotonic.markNow()
     if (isPartySynced) playerController?.seekTo(targetMs) else playerController?.seekBy(offsetMs)
-    scheduleProgressSyncAfterSeek()
+    scheduleProgressSyncAfterSeek(targetMs)
     publishPartyPlayback(positionMs = targetMs)
     controlsVisible = true
     when {
@@ -289,7 +290,7 @@ internal fun PlayerScreenRuntime.handleDoubleTapSeek(direction: PlayerSeekDirect
     accumulatedSeekState = nextState
     lastManualSkipSeekPositions = currentPositionMs to targetPositionMs
     playerController?.seekTo(targetPositionMs)
-    scheduleProgressSyncAfterSeek()
+    scheduleProgressSyncAfterSeek(targetPositionMs)
     publishPartyPlayback(positionMs = targetPositionMs)
     showSeekFeedback(direction, nextState.amountMs)
     if (direction == PlayerSeekDirection.Backward) {
@@ -309,6 +310,7 @@ internal fun PlayerScreenRuntime.cycleResizeMode() {
     lastSyncedSettingsResizeMode = nextMode
     PlayerSettingsRepository.setResizeMode(nextMode)
     rawVideoZoom = 1f
+    PlayerSettingsRepository.setLastVideoZoom(videoZoomReleaseKey(), 1f)
     if (videoZoom != 1f) {
         videoZoom = 1f
         playerController?.setVideoZoom(1f)
@@ -323,6 +325,20 @@ internal fun PlayerScreenRuntime.cycleResizeMode() {
     controlsVisible = true
 }
 
+internal fun PlayerScreenRuntime.videoZoomReleaseKey(): String? =
+    activeSourceIdentityKey?.takeIf { it.startsWith("torrent:") }
+        ?: activeSourceFilename?.trim()?.lowercase()?.takeIf { it.isNotBlank() }?.let { "file:$it" }
+        ?: sourceFilenameFromUrl(activeSourceUrl)?.lowercase()?.let { "file:$it" }
+        ?: activeSourceUrl.substringBefore('?').substringBefore('#').trim().takeIf { it.isNotBlank() }?.let { "url:$it" }
+
+internal fun PlayerScreenRuntime.restoreVideoZoomForRelease() {
+    val zoom = PlayerSettingsRepository.videoZoomFor(videoZoomReleaseKey())
+    rawVideoZoom = zoom
+    if (videoZoom == zoom) return
+    videoZoom = zoom
+    playerController?.setVideoZoom(zoom)
+}
+
 internal const val PlayerMinVideoZoom = 0.8f
 internal const val PlayerMaxVideoZoom = 2.0f
 private const val PlayerVideoZoomSnapRange = 0.04f
@@ -334,6 +350,7 @@ internal fun PlayerScreenRuntime.pinchVideoZoom(zoomFactor: Float) {
     if (next == videoZoom) return
     videoZoom = next
     playerController?.setVideoZoom(next)
+    PlayerSettingsRepository.setLastVideoZoom(videoZoomReleaseKey(), next)
     showGestureFeedback(
         GestureFeedbackState(
             message = "${(next * 100f).roundToInt()}%",
@@ -449,7 +466,7 @@ internal fun PlayerScreenRuntime.rememberSurfaceGestureCallbacks(): PlayerSurfac
             val fromPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
             lastManualSkipSeekPositions = playbackSnapshot.positionMs to targetPositionMs
             playerController?.seekTo(targetPositionMs)
-            scheduleProgressSyncAfterSeek()
+            scheduleProgressSyncAfterSeek(targetPositionMs)
             publishPartyPlayback(positionMs = targetPositionMs)
             if (targetPositionMs < fromPositionMs) {
                 notifyRewindOccurred(fromPositionMs)

@@ -28,6 +28,24 @@ import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.Slider
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_close
+import nuvio.composeapp.generated.resources.player_anime4k_status_active
+import nuvio.composeapp.generated.resources.player_anime4k_status_inactive
+import nuvio.composeapp.generated.resources.player_anime4k_status_off
+import nuvio.composeapp.generated.resources.player_anime4k_title
+import nuvio.composeapp.generated.resources.player_anime_motion_desc
+import nuvio.composeapp.generated.resources.player_anime_motion_scope_all_media_desc
+import nuvio.composeapp.generated.resources.player_anime_motion_title
+import nuvio.composeapp.generated.resources.player_anime_preset_fast
+import nuvio.composeapp.generated.resources.player_anime_preset_fast_desc
+import nuvio.composeapp.generated.resources.player_anime_preset_off
+import nuvio.composeapp.generated.resources.player_anime_preset_off_desc
+import nuvio.composeapp.generated.resources.player_anime_preset_sharp
+import nuvio.composeapp.generated.resources.player_anime_preset_sharp_desc
+import nuvio.composeapp.generated.resources.player_anime_preset_soft
+import nuvio.composeapp.generated.resources.player_anime_preset_soft_desc
+import nuvio.composeapp.generated.resources.player_anime_preset_title
+import nuvio.composeapp.generated.resources.player_anime_scope_all_media
+import nuvio.composeapp.generated.resources.player_anime_scope_all_media_desc
 import nuvio.composeapp.generated.resources.player_video_settings_brightness
 import nuvio.composeapp.generated.resources.player_video_settings_contrast
 import nuvio.composeapp.generated.resources.player_video_settings_deband
@@ -49,6 +67,7 @@ import kotlin.math.roundToInt
 internal fun IosVideoSettingsModal(
     visible: Boolean,
     settings: PlayerSettingsUiState,
+    animeStatus: AnimeEnhancementStatus? = null,
     onSettingsChanged: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -87,6 +106,80 @@ internal fun IosVideoSettingsModal(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                val effectivePreset = when {
+                    settings.animePresetIndex in 1..3 ->
+                        AnimeUpscalerPreset.entries[settings.animePresetIndex]
+                    settings.androidAnimeUpscaleEnabled || settings.androidAnimeLineSharpenEnabled ->
+                        AnimeUpscalerPreset.Fast
+                    else -> AnimeUpscalerPreset.Off
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(Res.string.player_anime4k_title),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = when {
+                            animeStatus != null -> stringResource(
+                                Res.string.player_anime4k_status_active,
+                                animeEnhancementSummary(animeStatus),
+                            )
+                            effectivePreset != AnimeUpscalerPreset.Off ->
+                                stringResource(Res.string.player_anime4k_status_inactive)
+                            else -> stringResource(Res.string.player_anime4k_status_off)
+                        },
+                        color = if (animeStatus != null) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        fontSize = 13.sp,
+                    )
+                }
+
+                OptionGroup(
+                    title = stringResource(Res.string.player_anime_preset_title),
+                    options = AnimeUpscalerPreset.entries,
+                    selected = effectivePreset,
+                    label = { it.localizedLabel() },
+                    description = { it.localizedDescription() },
+                    onSelect = {
+                        PlayerSettingsRepository.setAnimePresetIndex(it.ordinal)
+                        onSettingsChanged()
+                    },
+                )
+
+                ToggleRow(
+                    title = stringResource(Res.string.player_anime_scope_all_media),
+                    description = stringResource(Res.string.player_anime_scope_all_media_desc),
+                    checked = settings.animeAllMedia,
+                    onCheckedChange = {
+                        PlayerSettingsRepository.setAnimeAllMedia(it)
+                        onSettingsChanged()
+                    },
+                )
+
+                ToggleRow(
+                    title = stringResource(Res.string.player_anime_motion_title),
+                    description = stringResource(Res.string.player_anime_motion_desc),
+                    checked = settings.iosInterpolationEnabled,
+                    onCheckedChange = {
+                        PlayerSettingsRepository.setIosInterpolationEnabled(it)
+                        onSettingsChanged()
+                    },
+                )
+
+                ToggleRow(
+                    title = stringResource(Res.string.player_anime_scope_all_media),
+                    description = stringResource(Res.string.player_anime_motion_scope_all_media_desc),
+                    checked = settings.iosInterpolationAllMedia,
+                    onCheckedChange = {
+                        PlayerSettingsRepository.setIosInterpolationAllMedia(it)
+                        onSettingsChanged()
+                    },
+                )
+
                 OptionGroup(
                     title = stringResource(Res.string.player_video_settings_output_preset),
                     options = IosVideoOutputPreset.entries,
@@ -129,16 +222,6 @@ internal fun IosVideoSettingsModal(
                         onSettingsChanged()
                     },
                 )
-                ToggleRow(
-                    title = stringResource(Res.string.player_video_settings_interpolation),
-                    description = stringResource(Res.string.player_video_settings_interpolation_desc),
-                    checked = settings.iosInterpolationEnabled,
-                    onCheckedChange = {
-                        PlayerSettingsRepository.setIosInterpolationEnabled(it)
-                        onSettingsChanged()
-                    },
-                )
-
                 PictureSlider(
                     title = stringResource(Res.string.player_video_settings_brightness),
                     value = settings.iosBrightness,
@@ -283,3 +366,23 @@ private fun <T> OptionGroup(
         }
     }
 }
+
+@Composable
+private fun AnimeUpscalerPreset.localizedLabel(): String = stringResource(
+    when (this) {
+        AnimeUpscalerPreset.Off -> Res.string.player_anime_preset_off
+        AnimeUpscalerPreset.Fast -> Res.string.player_anime_preset_fast
+        AnimeUpscalerPreset.SoftClear -> Res.string.player_anime_preset_soft
+        AnimeUpscalerPreset.SharpDetailed -> Res.string.player_anime_preset_sharp
+    },
+)
+
+@Composable
+private fun AnimeUpscalerPreset.localizedDescription(): String = stringResource(
+    when (this) {
+        AnimeUpscalerPreset.Off -> Res.string.player_anime_preset_off_desc
+        AnimeUpscalerPreset.Fast -> Res.string.player_anime_preset_fast_desc
+        AnimeUpscalerPreset.SoftClear -> Res.string.player_anime_preset_soft_desc
+        AnimeUpscalerPreset.SharpDetailed -> Res.string.player_anime_preset_sharp_desc
+    },
+)
