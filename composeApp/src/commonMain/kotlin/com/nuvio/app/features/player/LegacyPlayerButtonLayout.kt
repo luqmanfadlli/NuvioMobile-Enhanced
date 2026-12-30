@@ -9,6 +9,7 @@ enum class LegacyBottomButton(val storageId: String) {
     CHAPTERS("chapters"),
     EPISODES("episodes"),
     LIVE_CHANNELS("live_channels"),
+    MATCH_DETAILS("match_details"),
     QUALITY("quality"),
 }
 

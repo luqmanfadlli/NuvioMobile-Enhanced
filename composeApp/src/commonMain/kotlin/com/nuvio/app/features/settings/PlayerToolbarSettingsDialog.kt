@@ -52,6 +52,7 @@ internal val PlayerToolbarButton.labelRes: StringResource
     get() = when (this) {
         PlayerToolbarButton.NEXT_EPISODE -> Res.string.player_next_episode
         PlayerToolbarButton.LIVE_CHANNELS -> Res.string.compose_player_channels
+        PlayerToolbarButton.MATCH_DETAILS -> Res.string.player_match_details
         PlayerToolbarButton.SPEED -> Res.string.compose_player_speed
         PlayerToolbarButton.RESIZE -> Res.string.player_toolbar_button_resize
         PlayerToolbarButton.SUBTITLES -> Res.string.compose_player_subtitles

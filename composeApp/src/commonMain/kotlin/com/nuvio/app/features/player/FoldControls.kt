@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Leaderboard
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material3.Icon
@@ -121,6 +122,7 @@ internal fun FoldControls(
     onDiscTitlesClick: (() -> Unit)? = null,
     onNextEpisodeClick: (() -> Unit)?,
     onLiveChannelsClick: (() -> Unit)? = null,
+    onMatchDetailsClick: (() -> Unit)? = null,
     onTogglePlayback: () -> Unit,
     onSeekBack: () -> Unit,
     onSeekForward: () -> Unit,
@@ -163,6 +165,12 @@ internal fun FoldControls(
             PlayerControlAction(
                 stringResource(Res.string.compose_player_channels), it,
                 icon = Icons.Rounded.Tv,
+            )
+        },
+        onMatchDetailsClick?.let {
+            PlayerControlAction(
+                stringResource(Res.string.player_match_details), it,
+                icon = Icons.Rounded.Leaderboard,
             )
         },
     ) + playerControlActions(

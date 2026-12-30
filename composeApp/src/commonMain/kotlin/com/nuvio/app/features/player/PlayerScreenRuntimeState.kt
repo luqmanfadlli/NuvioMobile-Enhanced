@@ -242,6 +242,7 @@ internal class PlayerScreenRuntime(
     var showChaptersPanel by mutableStateOf(false)
     var showDiscTitlesPanel by mutableStateOf(false)
     var showLiveChannelsPanel by mutableStateOf(false)
+    var showMatchPanel by mutableStateOf(false)
     /** The file's chapters, sorted; empty when it has fewer than two. */
     var chapters by mutableStateOf<List<PlayerChapter>>(emptyList())
     /** The source whose chapters [chapters] holds, so a rebuffer does not read them again. */
@@ -328,7 +329,7 @@ internal class PlayerScreenRuntime(
             showStreamInfo || showPartyPanel || showSourcesPanel || showEpisodesPanel || showSubmitIntroModal ||
             // Fork panels
             showChaptersPanel || showQualityPanel || showLiveChannelsPanel ||
-            showDiscTitlesPanel || showStreamInfoModal || showUserRatingSheet
+            showDiscTitlesPanel || showMatchPanel || showStreamInfoModal || showUserRatingSheet
     var partyBehind by mutableStateOf(false)
     var partyBehindMs by mutableStateOf<Long?>(null)
     var partyRateNudge: Float? = null
@@ -396,6 +397,7 @@ internal class PlayerScreenRuntime(
             showEpisodesPanel ||
             showChaptersPanel ||
             showDiscTitlesPanel ||
+            showMatchPanel ||
             showLiveChannelsPanel ||
             showSubmitIntroModal ||
             showParentalGuide ||

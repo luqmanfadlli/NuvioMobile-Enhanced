@@ -772,6 +772,7 @@ internal fun PlayerScreenRuntime.openSourcesPanel() {
     showEpisodesPanel = false
     showLiveChannelsPanel = false
     showChaptersPanel = false
+    showMatchPanel = false
     controlsVisible = false
 }
 
@@ -793,6 +794,7 @@ internal fun PlayerScreenRuntime.openEpisodesPanel() {
     showSourcesPanel = false
     showLiveChannelsPanel = false
     showChaptersPanel = false
+    showMatchPanel = false
     controlsVisible = false
 }
 
@@ -804,6 +806,7 @@ private fun PlayerScreenRuntime.resetEpisodePanelAndNextEpisodeState() {
     showEpisodesPanel = false
     showLiveChannelsPanel = false
     showChaptersPanel = false
+    showMatchPanel = false
     episodeStreamsPanelState = EpisodeStreamsPanelState()
     cancelNextEpisodeAutoPlay()
     cancelStillWatchingPrompt()

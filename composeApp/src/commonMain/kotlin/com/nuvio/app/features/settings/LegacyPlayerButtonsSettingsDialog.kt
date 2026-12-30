@@ -48,6 +48,7 @@ internal val LegacyBottomButton.labelRes: StringResource
         LegacyBottomButton.CHAPTERS -> Res.string.player_chapters
         LegacyBottomButton.EPISODES -> Res.string.compose_player_episodes
         LegacyBottomButton.LIVE_CHANNELS -> Res.string.compose_player_channels
+        LegacyBottomButton.MATCH_DETAILS -> Res.string.player_match_details
         LegacyBottomButton.QUALITY -> Res.string.player_toolbar_button_quality
     }
 

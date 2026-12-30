@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 enum class PlayerToolbarButton(val storageId: String) {
     NEXT_EPISODE("next_episode"),
     LIVE_CHANNELS("live_channels"),
+    MATCH_DETAILS("match_details"),
     SPEED("speed"),
     RESIZE("resize"),
     SUBTITLES("subtitles"),
@@ -111,6 +112,7 @@ data class PlayerToolbarLayout(
             listOf(
                 PlayerToolbarButton.NEXT_EPISODE,
                 PlayerToolbarButton.LIVE_CHANNELS,
+                PlayerToolbarButton.MATCH_DETAILS,
                 PlayerToolbarButton.SPEED,
                 PlayerToolbarButton.RESIZE,
                 PlayerToolbarButton.SUBTITLES,

@@ -80,6 +80,7 @@ internal fun PlayerScreenRuntime.lockPlayerControls() {
     showEpisodesPanel = false
     showChaptersPanel = false
     showDiscTitlesPanel = false
+    showMatchPanel = false
     episodeStreamsPanelState = EpisodeStreamsPanelState()
     PlayerStreamsRepository.clearEpisodeStreams()
 }

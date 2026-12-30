@@ -160,6 +160,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         showEpisodesPanel = false
         showChaptersPanel = false
         showDiscTitlesPanel = false
+        showMatchPanel = false
         chapters = emptyList()
         chaptersLoadedForSourceUrl = null
         clearChapterSkipState()

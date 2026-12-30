@@ -122,6 +122,16 @@ object LiveTvSportsRepository {
         loadSchedules(followedTeams)
     }
 
+    suspend fun refreshLeague(leagueId: String) {
+        val league = liveTvSportsLeague(leagueId) ?: return
+        val refresh = scope.launch {
+            restore()
+            job?.join()
+            if (league in dueLeagues()) load(listOf(league), isVisible = false)
+        }
+        refresh.join()
+    }
+
     private fun dueLeagues(): List<LiveTvSportsLeague> {
         val now = nowMillis()
         val today = liveTvSportsToday()

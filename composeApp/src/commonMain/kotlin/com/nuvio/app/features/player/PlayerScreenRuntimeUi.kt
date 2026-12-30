@@ -801,6 +801,11 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
                     showLiveChannelsPanel = true
                 }
             } else null,
+            onMatchDetailsClick = if (sportsSession?.hasMatchDetails == true) {
+                {
+                    openMatchPanel()
+                }
+            } else null,
             qualityLabel = playerQualityControlLabel(),
             onQualityClick = {
                 openQualityPanel()
@@ -1139,6 +1144,16 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
             controlsVisible = true
         },
     )
+    sportsSession?.takeIf { it.hasMatchDetails }?.let { session ->
+        PlayerMatchPanel(
+            visible = showMatchPanel,
+            session = session,
+            onDismiss = {
+                showMatchPanel = false
+                controlsVisible = true
+            },
+        )
+    }
     PlayerScreenModalHosts(
         pendingP2pSwitch = pendingP2pSwitch,
         onPendingP2pSwitchChanged = { pendingP2pSwitch = it },
