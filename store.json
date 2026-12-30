@@ -20,6 +20,16 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0",
+          "buildVersion": "172",
+          "date": "2026-12-30T13:34:24Z",
+          "localizedDescription": "# Nuvio Enhanced 1.1.0\r\n\r\nThe second stable release. It brings together everything from 13 betas since 1.0.0, plus the latest changes from upstream Nuvio Mobile. Thank you to everyone who tested, reported bugs and contributed.\r\n\r\n## What's new\r\n\r\n- **SportsHub:** live scores, stats, standings and replays from over 100 competitions, with sources from your sports addons and playlists in one place.\r\n- **Smart Streams:** sort and filter results from all addons in one list, and play the best match for your device with one tap.\r\n- **Smart Downloads:** download whole seasons, fetch the next episode automatically and clean up watched ones.\r\n- **Cloud library:** your debrid and WebDAV files as posters, with sorting, filters and title matching.\r\n- **Live TV:** channels grouped by category, a new design, and support for ClearKey and Widevine channels (Widevine on Android only).\r\n- **Player:** sleep timer, customizable buttons, stronger night mode options, faster seek previews on iOS, and Anime4K on iOS.\r\n- **Personalization:** your own app font, pinned home rows and a launch animation that matches your app icon.\r\n- **In-app updates on iOS:** download new versions inside the app and hand them to your sideloading app.\r\n\r\n## Improvements\r\n\r\n- Faster startup and lower memory use, especially on iPhone.\r\n- More reliable playback, downloads, subtitles and watch progress.\r\n- Many fixes across the app.\r\n\r\n## From upstream\r\n\r\n- Plex and Silo media servers\r\n- Built-in Usenet sources\r\n- Release calendar\r\n- Library statuses\r\n- Simkl rewatch tracking and a rebuilt Trakt sync\r\n- Offline torrent downloads\r\n- Better automatic subtitle sync\r\n- New and updated translations\r\n\r\n## Good to know\r\n\r\n- **Discord Rich Presence has been removed**, because it relied on your full Discord account token. The saved login is deleted from your device when you first open this version.\r\n- **A SportsHub tab may appear** even without a playlist. You can hide it in **Settings → Integrations → Live TV**.\r\n- On Android, choose **Stable** or **Beta** in **Settings → About → Update channel**. If you are on a beta build, you stay on **Beta** until you switch.\r\n\r\n## Thanks\r\n\r\nTo @lalith14, @Azarm0, @robertontheair, @Scyte687, @peacefulnessisme, @SanpuiRonak, @Sam3110xavier and @raymondlo88 for their contributions to this fork, and to @tapframe and all upstream contributors. SportsHub is based on ideas and code from [Nuvio + IPTV Mobile](https://github.com/homelessbrian/NuvioPlusIPTV-Mobile) by homelessbrian (GPL-3.0).\r\n\r\n**Full changelog:** https://github.com/luqmanfadlli/NuvioMobile-Enhanced/compare/1.0.0...1.1.0",
+          "downloadURL": "https://github.com/luqmanfadlli/NuvioMobile-Enhanced/releases/download/1.1.0/nuvio-1.1.0-enhanced-release.ipa",
+          "size": 101770669,
+          "sha256": "0621762845b012b9fed356896c91d9de05b66f6abe6ce386e5344ecd81c83757",
+          "minOSVersion": "16.1"
+        },
+        {
           "version": "1.0.0",
           "buildVersion": "157",
           "date": "2026-11-16T06:50:50Z",
