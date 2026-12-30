@@ -311,6 +311,10 @@ internal class PlayerScreenRuntime(
     var sourceFallbackAttempts = 0
     val sourceFallbackTriedKeys = mutableSetOf<String>()
     var sourceFallbackJob: Job? = null
+    val sportsFallbackTriedKeys = mutableSetOf<String>()
+    val sportsFallbackRenewedKeys = mutableSetOf<String>()
+    var sportsFallbackAttempts = 0
+    var sportsFallbackJob: Job? = null
     /** Automatic Usenet fallback of the release playing now, from the stream screen or a source switch. */
     var usenetFallbackSession: UsenetFallbackSession? = null
     var usenetFallbackJob: Job? = null

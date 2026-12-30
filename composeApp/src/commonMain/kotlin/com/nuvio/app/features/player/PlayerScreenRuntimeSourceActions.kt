@@ -381,13 +381,14 @@ internal fun PlayerScreenRuntime.switchToP2pEpisodeStream(
 }
 
 internal fun PlayerScreenRuntime.switchToLiveChannel(channel: LiveTvChannel) {
+    resetSportsFallback()
     scope.launch {
         val playableChannel = runCatching { LiveTvRepository.prepareForPlayback(channel) }.getOrDefault(channel)
         switchToPreparedLiveChannel(playableChannel)
     }
 }
 
-private fun PlayerScreenRuntime.switchToPreparedLiveChannel(channel: LiveTvChannel) {
+internal fun PlayerScreenRuntime.switchToPreparedLiveChannel(channel: LiveTvChannel) {
     LiveTvRepository.markChannelWatched(channel)
 
     if (channel.streamUrl == activeSourceUrl) {

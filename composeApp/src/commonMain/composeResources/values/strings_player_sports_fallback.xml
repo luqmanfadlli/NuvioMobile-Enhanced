@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_sports_reconnecting">Stream stopped. Reconnecting…</string>
+    <string name="player_sports_switching_source">Stream stopped. Switching to %1$s</string>
+</resources>

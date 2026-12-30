@@ -91,7 +91,10 @@ private fun PlayerScreenRuntime.guardAbruptEnd(
             "Player",
             "Playback ended early in a ${durationMs}ms stream; keeping ${keptPositionMs}ms",
         )
-        scope.launch { errorMessage = getString(Res.string.player_error_stream_ended_early) }
+        scope.launch {
+            val message = getString(Res.string.player_error_stream_ended_early)
+            if (!trySportsFallbackAfterError(message)) errorMessage = message
+        }
     }
     val keptPositionMs = abruptEndPositionMs ?: return snapshot
     return snapshot.copy(

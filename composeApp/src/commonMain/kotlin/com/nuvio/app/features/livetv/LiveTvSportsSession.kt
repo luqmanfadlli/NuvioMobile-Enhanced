@@ -6,6 +6,7 @@ import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.StreamProxyHeaders
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 private const val CHANNEL_ADDON_ID = "live-tv"
 
@@ -45,6 +46,55 @@ internal fun LiveTvSportsChannelMatch.toStreamItem(addonName: String): StreamIte
     ),
 )
 
+internal class LiveTvSportsSource(
+    val key: String,
+    val stream: StreamItem,
+    val provider: String,
+    val isHighlights: Boolean = false,
+    val channel: LiveTvSportsChannelMatch? = null,
+) {
+    val quality: Int = sportsQualityRank(sportsStreamQuality("${stream.name.orEmpty()} ${stream.description.orEmpty()}"))
+}
+
+internal fun sportsSources(
+    items: List<LiveTvSportsAddonEvent>,
+    streams: Map<String, LiveTvSportsStreams>,
+    channels: List<LiveTvSportsChannelMatch>,
+): List<LiveTvSportsSource> = items.flatMap { item ->
+    val seen = mutableMapOf<String, Int>()
+    streams[item.streamKey]?.streams.orEmpty().map { stream ->
+        val label = "${item.streamKey}|${stream.name}|${stream.description}"
+        val position = seen[label] ?: 0
+        seen[label] = position + 1
+        LiveTvSportsSource("$label|$position", stream, item.manifestUrl.ifBlank { item.addonName }, item.isHighlights)
+    }
+} + channels.map { match ->
+    LiveTvSportsSource("channel|${match.channel.id}", match.toStreamItem(""), match.channel.playlistId.orEmpty(), channel = match)
+}
+
+internal fun nextSportsSource(
+    sources: List<LiveTvSportsSource>,
+    current: LiveTvSportsSource?,
+    triedKeys: Set<String>,
+): LiveTvSportsSource? {
+    val prefersChannels = current?.channel != null
+    val quality = current?.quality ?: sportsQualityRank("1080p")
+    return sources
+        .filter { it.key !in triedKeys && !it.isHighlights && (it.channel != null || it.stream.playsFromSportsHub) }
+        .minWithOrNull(
+            compareBy<LiveTvSportsSource> { source ->
+                when {
+                    source.channel?.reason == LiveTvSportsMatchReason.Broadcaster -> 2
+                    (source.channel != null) == prefersChannels -> 0
+                    else -> 1
+                }
+            }
+                .thenBy { abs(it.quality - quality) }
+                .thenByDescending { it.quality }
+                .thenBy { it.provider == current?.provider },
+        )
+}
+
 class LiveTvSportsSession internal constructor(
     val event: LiveTvSportsEvent,
     private val items: List<LiveTvSportsAddonEvent>,
@@ -75,6 +125,21 @@ class LiveTvSportsSession internal constructor(
         ?.let { picked ->
             channels.firstOrNull { it.channel.streamUrl == picked.url && it.channel.name == picked.name }?.channel
         }
+
+    internal fun source(url: String, addonId: String?, videoId: String?, title: String?, subtitle: String?): LiveTvSportsSource? {
+        val sources = sportsSources(items, listed, channels)
+        if (addonId == null || addonId == CHANNEL_ADDON_ID) return sources.firstOrNull { it.channel != null && it.channel.channel.id == videoId }
+        val fromAddons = sources.filter { it.channel == null }
+        return fromAddons.firstOrNull { it.stream.url == url }
+            ?: fromAddons.firstOrNull {
+                it.stream.addonId == addonId && it.stream.streamLabel == title && it.stream.streamSubtitle == subtitle
+            }
+    }
+
+    internal fun nextSource(current: LiveTvSportsSource?, triedKeys: Set<String>): LiveTvSportsSource? =
+        nextSportsSource(sportsSources(items, listed, channels), current, triedKeys)
+
+    internal suspend fun loadMissing() = load(forceRefresh = false, channelsName = "") { _, _ -> }
 
     internal suspend fun load(
         forceRefresh: Boolean,
@@ -108,9 +173,10 @@ class LiveTvSportsSession internal constructor(
         return stream.playsFromSportsHub && !LiveTvSportsStreamRepository.isFresh(streams)
     }
 
-    internal suspend fun withNewLink(stream: StreamItem): StreamItem? {
+    internal suspend fun withNewLink(stream: StreamItem, isDead: Boolean = false): StreamItem? {
         val (item, streams) = find(stream) ?: return stream
-        val playable = LiveTvSportsStreamRepository.playable(item, streams, stream)
+        val known = if (isDead) streams.copy(fetchedAtMillis = 0L) else streams
+        val playable = LiveTvSportsStreamRepository.playable(item, known, stream)
         if (playable != null) listed[item.streamKey] = LiveTvSportsStreamRepository.streams(item)
         return playable
     }

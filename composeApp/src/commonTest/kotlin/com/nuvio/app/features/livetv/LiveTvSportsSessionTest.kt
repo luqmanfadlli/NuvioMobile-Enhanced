@@ -54,6 +54,40 @@ class LiveTvSportsSessionTest {
         LiveTvSportsChannelMatch(LiveTvChannel(id = id, name = id, streamUrl = "https://tv/$id", headers = mapOf("User-Agent" to "x")), reason)
 
     @Test
+    fun nextSourceHasSimilarQualityAndPrefersAnotherAddon() {
+        val items = listOf(item("one", "1"), item("two", "2"), item("one", "3", isHighlights = true))
+        val sources = sportsSources(
+            items,
+            mapOf(
+                items[0].streamKey to streams("one", "A 1080p", "B 1080p", "C 480p"),
+                items[1].streamKey to streams("two", "D 1080p", "E 4K"),
+                items[2].streamKey to streams("one", "S 1080p"),
+            ),
+            listOf(match("espn"), match("maybe", LiveTvSportsMatchReason.Broadcaster)),
+        )
+        val tried = mutableSetOf(sources.first().key)
+        val order = generateSequence {
+            nextSportsSource(sources, sources.first(), tried)?.also { tried += it.key }
+        }.map { it.stream.name }.toList()
+        assertEquals(listOf("D 1080p", "B 1080p", "E 4K", "C 480p", "espn", "maybe"), order)
+    }
+
+    @Test
+    fun aFailedChannelIsReplacedByAnotherChannelFirst() {
+        val addon = item("one", "1")
+        val sources = sportsSources(listOf(addon), mapOf(addon.streamKey to streams("one", "HD")), listOf(match("a"), match("b")))
+        val failed = sources.first { it.channel?.channel?.id == "a" }
+        assertEquals("b", nextSportsSource(sources, failed, setOf(failed.key))?.stream?.name)
+    }
+
+    @Test
+    fun equalStreamsOfOneAddonHaveTheirOwnKey() {
+        val addon = item("one", "1")
+        val sources = sportsSources(listOf(addon), mapOf(addon.streamKey to streams("one", "HD", "HD")), emptyList())
+        assertEquals(2, sources.map { it.key }.distinct().size)
+    }
+
+    @Test
     fun aChannelKeepsItsHeadersAsStream() {
         val stream = match("espn").toStreamItem("Channels")
         assertEquals("https://tv/espn", stream.url)

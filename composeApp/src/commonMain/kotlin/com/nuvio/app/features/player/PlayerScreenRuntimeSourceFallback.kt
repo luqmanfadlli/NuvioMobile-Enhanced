@@ -61,6 +61,7 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
 internal fun PlayerScreenRuntime.showErrorUnlessSourceFallback(message: String?) {
     if (tryNextUsenetReleaseAfterError(message)) return
     if (tryFallbackToNextSourceAfterError(message)) return
+    if (trySportsFallbackAfterError(message)) return
     errorMessage = message
     controlsVisible = !playerControlsLocked
 }
