@@ -58,6 +58,7 @@ fun DialogSurface(
 ) {
     val tokens = MaterialTheme.nuvio
     BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
+        RefreshPopupWindowSize()
         Surface(
             modifier = modifier
                 .fillMaxWidth()
