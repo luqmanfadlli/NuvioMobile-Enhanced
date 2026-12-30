@@ -85,6 +85,9 @@ internal class PlayerScreenRuntime(
     val isSeries: Boolean get() = parentMetaType == "series"
     val isLiveTvPlayback: Boolean get() = contentType == "live"
 
+    /** A movie, episode or replay from the Live TV provider, which limits how many streams may be open at once. */
+    val isLiveTvOnDemandPlayback: Boolean get() = contentType == "vod" && parentMetaType == "live"
+
     lateinit var scope: CoroutineScope
     lateinit var hapticFeedback: HapticFeedback
 
