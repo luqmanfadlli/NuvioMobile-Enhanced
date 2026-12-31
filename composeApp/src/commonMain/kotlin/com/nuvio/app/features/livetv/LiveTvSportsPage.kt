@@ -164,3 +164,44 @@ private fun groupMine(events: List<LiveTvSportsEvent>, query: LiveTvSportsQuery)
         )
     }
 }
+
+private const val HOME_RECENT_MILLIS = 12L * 60L * 60L * 1000L
+private const val HOME_LATE_START_MILLIS = 3L * 60L * 60L * 1000L
+private const val HOME_UPCOMING_PER_TEAM = 3
+private const val HOME_ROW_LIMIT = 20
+
+internal fun liveTvSportsHomeEvents(
+    events: List<LiveTvSportsEvent>,
+    teamKeys: Set<String>,
+    nowMillis: Long,
+): List<LiveTvSportsEvent> {
+    val mine = events.filter { it.isFollowed(teamKeys) }.distinctBy { it.key }
+    val live = mine.filter { it.state == LiveTvSportsState.Live }.sortedBy { it.startMillis }
+    val finished = mine
+        .filter { it.state == LiveTvSportsState.Finished && it.startMillis >= nowMillis - HOME_RECENT_MILLIS }
+        .sortedByDescending { it.startMillis }
+    val shownPerTeam = mutableMapOf<String, Int>()
+    val upcoming = mine
+        .filter {
+            it.state == LiveTvSportsState.Upcoming &&
+                it.startMillis in nowMillis - HOME_LATE_START_MILLIS..nowMillis + LIVE_TV_SPORTS_DAYS_AHEAD * DAY
+        }
+        .sortedBy { it.startMillis }
+        .filter { event ->
+            val teams = event.competitors.mapNotNull(event::teamKey).filter { it in teamKeys }
+            val isShown = teams.any { (shownPerTeam[it] ?: 0) < HOME_UPCOMING_PER_TEAM }
+            if (isShown) teams.forEach { shownPerTeam[it] = (shownPerTeam[it] ?: 0) + 1 }
+            isShown
+        }
+    return (live + finished + upcoming).take(HOME_ROW_LIMIT)
+}
+
+internal fun followedSportsLeagueIds(
+    teams: List<LiveTvSportsTeam>,
+    events: List<LiveTvSportsEvent>,
+    nowMillis: Long,
+): Set<String> {
+    val teamKeys = teams.mapTo(mutableSetOf()) { it.key }
+    return teams.mapTo(mutableSetOf()) { it.leagueId } +
+        events.filter { it.startMillis in nowMillis - DAY..nowMillis + DAY && it.isFollowed(teamKeys) }.map { it.league.id }
+}

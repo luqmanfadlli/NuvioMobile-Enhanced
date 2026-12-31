@@ -77,6 +77,7 @@ import com.nuvio.app.features.library.LibrarySortOption
 import com.nuvio.app.features.downloads.DownloadItem
 import com.nuvio.app.features.livetv.LiveTvChannel
 import com.nuvio.app.features.livetv.LiveTvScreen
+import com.nuvio.app.features.livetv.LiveTvSportsActions
 import com.nuvio.app.features.livetv.LiveTvSportsAddonEvent
 import com.nuvio.app.features.livetv.LiveTvSportsStreamPlayback
 import com.nuvio.app.features.livetv.LiveTvVodPlayback
@@ -206,6 +207,15 @@ internal fun AppTabHost(
         when (tab) {
             AppScreenTab.Home -> {
                 key(state.homeContentGeneration) {
+                    val sportsActions = remember(actions) {
+                        LiveTvSportsActions(
+                            onChannelClick = actions.onLiveTvChannelClick,
+                            onVodClick = actions.onLiveTvVodClick,
+                            onEventClick = { preview -> actions.onPosterClick?.invoke(preview) },
+                            onStreamsClick = actions.onLiveTvSportsStreamsClick,
+                            onStreamPlay = actions.onLiveTvSportsStreamPlay,
+                        )
+                    }
                     val homeDynamicBackground by ThemeSettingsRepository.dynamicArtworkBackgroundEnabled.collectAsStateWithLifecycle()
                     OpaqueAppSurfaces(enabled = homeDynamicBackground) {
                         HomeScreen(
@@ -220,6 +230,7 @@ internal fun AppTabHost(
                             continueWatchingDisintegrationRequest = state.continueWatchingDisintegrationRequest,
                             onFolderClick = actions.onFolderClick,
                             onInitialContentRendered = actions.onInitialHomeContentRendered,
+                            sportsActions = sportsActions,
                         )
                     }
                 }

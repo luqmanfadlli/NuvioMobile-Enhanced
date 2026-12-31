@@ -75,6 +75,7 @@ object LiveTvSportsRepository {
     private var shownDay = 0
     private var followedTeams: List<LiveTvSportsTeam> = emptyList()
     private var job: Job? = null
+    private var followJob: Job? = null
     private var dayJob: Job? = null
     private var scheduleJob: Job? = null
     private var saveJob: Job? = null
@@ -86,14 +87,25 @@ object LiveTvSportsRepository {
         if (job?.isActive == true) return
         job = scope.launch {
             restore()
+            followJob?.join()
             val due = dueLeagues()
             when {
                 due.isNotEmpty() -> {
                     val today = liveTvSportsToday()
-                    load(due, isVisible = feeds.values.none { it.day == today })
+                    load(due, isVisible = feeds.values.count { it.day == today } < due.size)
                 }
                 !_uiState.value.hasLoaded || _uiState.value.isLoading -> publish(isLast = true)
             }
+        }
+    }
+
+    fun refreshFollowed(teams: List<LiveTvSportsTeam>) {
+        if (job?.isActive == true || followJob?.isActive == true) return
+        followJob = scope.launch {
+            restore()
+            val leagueIds = followedSportsLeagueIds(teams, _uiState.value.events, nowMillis())
+            val due = dueLeagues().filter { it.id in leagueIds }
+            if (due.isNotEmpty()) load(due, isVisible = false)
         }
     }
 
@@ -104,6 +116,7 @@ object LiveTvSportsRepository {
         _uiState.update { it.copy(isLoading = true, errorMessage = null) }
         job = scope.launch {
             restore()
+            followJob?.join()
             val now = nowMillis()
             val today = liveTvSportsToday()
             val leagues = liveTvSportsLeagues.filter { league ->

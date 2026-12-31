@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_sports_home_title">Tampilkan tim saya di Beranda</string>
+    <string name="live_tv_sports_home_description">Skor live dan jadwal laga dari tim yang Anda ikuti.</string>
+    <string name="live_tv_sports_home_above">Di atas Lanjutkan Menonton</string>
+    <string name="live_tv_sports_home_below">Di bawah Lanjutkan Menonton</string>
+</resources>

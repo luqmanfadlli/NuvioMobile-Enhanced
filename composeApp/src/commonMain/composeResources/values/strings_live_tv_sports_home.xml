@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_tv_sports_home_title">Show my teams on Home</string>
+    <string name="live_tv_sports_home_description">Live scores and upcoming games of the teams you follow.</string>
+    <string name="live_tv_sports_home_above">Above Continue Watching</string>
+    <string name="live_tv_sports_home_below">Below Continue Watching</string>
+</resources>

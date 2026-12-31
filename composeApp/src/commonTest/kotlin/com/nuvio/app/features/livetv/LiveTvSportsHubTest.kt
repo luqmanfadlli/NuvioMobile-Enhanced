@@ -87,4 +87,30 @@ class LiveTvSportsHubTest {
         assertEquals(listOf("day:0", "day:5"), page(LIVE_TV_SPORTS_FILTER_MINE).groups.map { it.key })
         assertEquals(listOf("mine", "league:eng.1"), page(LIVE_TV_SPORTS_FILTER_ALL).groups.map { it.key })
     }
+
+    @Test
+    fun homeRowShowsLiveThenRecentThenUpcomingGames() {
+        val key = LiveTvSportsTeam("360", "eng.1", "Manchester United", null).key
+        val now = start
+        val events = listOf(
+            game(id = "next", startMillis = now + day),
+            game(id = "old", state = LiveTvSportsState.Finished, startMillis = now - 2 * day),
+            game(id = "done", state = LiveTvSportsState.Finished, startMillis = now - 5 * hour),
+            game(id = "live", state = LiveTvSportsState.Live, startMillis = now - hour),
+            game(id = "far", startMillis = now + 20 * day),
+        ) + (2..6).map { game(id = "later$it", startMillis = now + it * day) }
+        val shown = liveTvSportsHomeEvents(events, setOf(key), now).map { it.id }
+        assertEquals(listOf("live", "done", "next", "later2", "later3"), shown)
+        assertEquals(emptyList(), liveTvSportsHomeEvents(events, emptySet(), now))
+    }
+
+    @Test
+    fun homeRowRefreshesTheLeaguesOfNearbyGames() {
+        val team = LiveTvSportsTeam("360", "eng.1", "Manchester United", null)
+        val events = listOf(
+            game(id = "cup", leagueId = "uefa.champions", startMillis = start + 5 * hour),
+            game(id = "later", leagueId = "eng.fa", startMillis = start + 5 * day),
+        )
+        assertEquals(setOf("eng.1", "uefa.champions"), followedSportsLeagueIds(listOf(team), events, start))
+    }
 }

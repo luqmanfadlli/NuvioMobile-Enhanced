@@ -6,10 +6,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+enum class LiveTvSportsHomePosition { AboveContinueWatching, BelowContinueWatching }
+
 data class LiveTvSportsFollowState(
     val teams: List<LiveTvSportsTeam> = emptyList(),
     val leagueIds: Set<String> = emptySet(),
     val hideScores: Boolean = false,
+    val showsOnHome: Boolean = true,
+    val homePosition: LiveTvSportsHomePosition = LiveTvSportsHomePosition.AboveContinueWatching,
 ) {
     val teamKeys: Set<String> = teams.mapTo(mutableSetOf()) { it.key }
 }
@@ -22,6 +26,8 @@ private data class SavedSportsHub(
     val teams: List<SavedSportsTeam> = emptyList(),
     val leagueIds: List<String> = emptyList(),
     val hideScores: Boolean = false,
+    val showsOnHome: Boolean = true,
+    val isBelowContinueWatching: Boolean = false,
 )
 
 object LiveTvSportsFollows {
@@ -39,6 +45,12 @@ object LiveTvSportsFollows {
             teams = saved.teams.map { LiveTvSportsTeam(it.id, it.leagueId, it.name, it.logoUrl) },
             leagueIds = saved.leagueIds.toSet(),
             hideScores = saved.hideScores,
+            showsOnHome = saved.showsOnHome,
+            homePosition = if (saved.isBelowContinueWatching) {
+                LiveTvSportsHomePosition.BelowContinueWatching
+            } else {
+                LiveTvSportsHomePosition.AboveContinueWatching
+            },
         )
     }
 
@@ -53,6 +65,10 @@ object LiveTvSportsFollows {
 
     fun toggleHideScores() = update { it.copy(hideScores = !it.hideScores) }
 
+    fun setShowsOnHome(shows: Boolean) = update { it.copy(showsOnHome = shows) }
+
+    fun setHomePosition(position: LiveTvSportsHomePosition) = update { it.copy(homePosition = position) }
+
     private fun update(change: (LiveTvSportsFollowState) -> LiveTvSportsFollowState) {
         sync()
         val next = change(_state.value)
@@ -61,6 +77,8 @@ object LiveTvSportsFollows {
                 teams = next.teams.map { SavedSportsTeam(it.id, it.leagueId, it.name, it.logoUrl) },
                 leagueIds = next.leagueIds.toList(),
                 hideScores = next.hideScores,
+                showsOnHome = next.showsOnHome,
+                isBelowContinueWatching = next.homePosition == LiveTvSportsHomePosition.BelowContinueWatching,
             ),
         )
         LiveTvStorage.saveSportsHubBlob(blob)

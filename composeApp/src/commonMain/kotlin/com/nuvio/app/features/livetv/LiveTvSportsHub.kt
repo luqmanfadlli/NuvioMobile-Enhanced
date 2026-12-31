@@ -100,6 +100,7 @@ import org.jetbrains.compose.resources.stringResource
 internal class LiveTvSportsHub(
     private val filterState: MutableState<String>,
     private val dayState: MutableState<Int>,
+    openEventState: MutableState<String?> = mutableStateOf(null),
 ) {
     var filter by filterState
     var day by dayState
@@ -108,7 +109,7 @@ internal class LiveTvSportsHub(
     var channelMatches by mutableStateOf<Map<String, List<LiveTvSportsChannelMatch>>>(emptyMap())
     var addonMatches by mutableStateOf<Map<String, List<LiveTvSportsAddonEvent>>>(emptyMap())
     var toggledGroups by mutableStateOf<Set<String>>(emptySet())
-    var openEventKey by mutableStateOf<String?>(null)
+    var openEventKey by openEventState
     var isPickingTeams by mutableStateOf(false)
     var showsTables by mutableStateOf(false)
     var tables by mutableStateOf<Map<String, Result<LiveTvSportsTable?>>>(emptyMap())
@@ -147,10 +148,12 @@ internal fun rememberLiveTvSportsHub(
     channels: List<LiveTvChannel>,
     epgPrograms: Map<String, List<LiveTvEpgProgram>>,
     nowMillis: Long,
+    initialFilter: String = LIVE_TV_SPORTS_FILTER_ALL,
+    openEventState: MutableState<String?> = remember { mutableStateOf(null) },
 ): LiveTvSportsHub {
-    val filterState = rememberSaveable { mutableStateOf(LIVE_TV_SPORTS_FILTER_ALL) }
+    val filterState = rememberSaveable { mutableStateOf(initialFilter) }
     val dayState = rememberSaveable { mutableStateOf(0) }
-    val hub = remember { LiveTvSportsHub(filterState, dayState) }
+    val hub = remember { LiveTvSportsHub(filterState, dayState, openEventState) }
     val follows by LiveTvSportsFollows.state.collectAsStateWithLifecycle()
     val addonState by LiveTvSportsAddonRepository.uiState.collectAsStateWithLifecycle()
     var matcher by remember { mutableStateOf<LiveTvSportsMatcher?>(null) }
@@ -522,6 +525,7 @@ internal fun SportsTeamPickerSheet(follows: LiveTvSportsFollowState, onDismiss: 
                     fontWeight = FontWeight.SemiBold,
                 )
             }
+            item(key = "home") { SportsHomeRowSettings(follows) }
             if (follows.teams.isNotEmpty()) {
                 item(key = "followed-title") { SportsSheetSection(stringResource(Res.string.live_tv_sports_hub_following)) }
                 items(follows.teams, key = { "followed:${it.key}" }) { team ->
