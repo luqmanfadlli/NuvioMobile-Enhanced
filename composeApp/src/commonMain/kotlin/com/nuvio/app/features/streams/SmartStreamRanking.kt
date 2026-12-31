@@ -52,16 +52,95 @@ internal data class SmartTarget(
     val sweetLowMbps: Double,
     val sweetHighMbps: Double,
     val saveData: Boolean,
+    val profile: SmartQualityProfile = SmartQualityProfile.BALANCED,
     val languages: List<String> = emptyList(),
 )
 
 internal object SmartStreamRanking {
     private const val BINGE_GROUP_BONUS = 25.0
     private const val HEAVY_4K_MBPS = 40.0
+    private const val OVER_LIMIT_PENALTY = 45.0
+    private const val UNKNOWN_COMPRESSION = 0.6
+    private const val SENSIBLE_COMPRESSION = 0.6
+    private const val EFFICIENT_COMPRESSION = 0.3
+    private const val H264_EFFICIENCY = 0.6
 
     val dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1)
 
     fun runtimeSeconds(isEpisode: Boolean): Int = if (isEpisode) 45 * 60 else 120 * 60
+
+    private fun megabitsPerSecond(info: SmartStreamInfo, runtimeSeconds: Int): Double? =
+        info.sizeBytes?.let { it * 8.0 / runtimeSeconds / 1_000_000.0 }
+
+    private fun fullQualityMbps(resolution: SmartResolution?): Double = when (resolution) {
+        SmartResolution.UHD4K -> 15.0
+        SmartResolution.HD720 -> 2.5
+        SmartResolution.SD -> 1.2
+        SmartResolution.FHD1080, null -> 5.0
+    }
+
+    private fun balancedCeilingMbps(resolution: SmartResolution?): Double = when (resolution) {
+        SmartResolution.UHD4K -> 35.0
+        SmartResolution.HD720 -> 10.0
+        SmartResolution.SD -> 5.0
+        SmartResolution.FHD1080, null -> 20.0
+    }
+
+    private fun compressionQuality(info: SmartStreamInfo, mbps: Double?): Double? {
+        if (mbps == null) return null
+        val comparable = if (info.codec == SmartCodec.H264) mbps * H264_EFFICIENCY else mbps
+        return comparable / fullQualityMbps(info.resolution)
+    }
+
+    private fun bitrateScore(info: SmartStreamInfo, device: SmartDeviceProfile, target: SmartTarget, mbps: Double?): Double {
+        val quality = compressionQuality(info, mbps) ?: return 4.0
+        checkNotNull(mbps)
+        return when (target.profile) {
+            SmartQualityProfile.EFFICIENCY -> when {
+                mbps < target.sweetLowMbps -> 10.0 * mbps / target.sweetLowMbps
+                mbps <= target.sweetHighMbps -> 10.0
+                else -> {
+                    val perDoubling = if (target.saveData) 20.0 else 10.0
+                    10.0 - min(40.0, perDoubling * log2(mbps / target.sweetHighMbps))
+                }
+            }
+            SmartQualityProfile.BALANCED -> {
+                val ceiling = balancedCeilingMbps(info.resolution)
+                val excess = if (mbps > ceiling) min(40.0, 12.0 * log2(mbps / ceiling)) else 0.0
+                10.0 * min(1.0, quality) - excess
+            }
+            SmartQualityProfile.MAXIMUM -> {
+                val isHeavyForMemory = device.memoryTier != SmartMemoryTier.AMPLE && info.resolution == SmartResolution.UHD4K
+                val extra = if (quality > 1.0 && !isHeavyForMemory) min(12.0, 5.0 * log2(quality)) else 0.0
+                10.0 * min(1.0, quality) + extra
+            }
+        }
+    }
+
+    private fun hdrShare(info: SmartStreamInfo, target: SmartTarget, mbps: Double?): Double {
+        val quality = compressionQuality(info, mbps) ?: UNKNOWN_COMPRESSION
+        return when (target.profile) {
+            SmartQualityProfile.EFFICIENCY -> min(1.0, quality / EFFICIENT_COMPRESSION)
+            else -> 0.25 + 0.75 * min(1.0, quality)
+        }
+    }
+
+    private fun isSensibleSize(info: SmartStreamInfo, target: SmartTarget, runtimeSeconds: Int): Boolean {
+        val mbps = megabitsPerSecond(info, runtimeSeconds) ?: return false
+        return when (target.profile) {
+            SmartQualityProfile.EFFICIENCY -> mbps in target.sweetLowMbps..target.sweetHighMbps
+            else -> (compressionQuality(info, mbps) ?: 0.0) >= SENSIBLE_COMPRESSION && mbps <= balancedCeilingMbps(info.resolution)
+        }
+    }
+
+    private fun isCompressionGoodEnough(info: SmartStreamInfo, target: SmartTarget, runtimeSeconds: Int): Boolean {
+        val quality = compressionQuality(info, megabitsPerSecond(info, runtimeSeconds)) ?: return true
+        return when (target.profile) {
+            SmartQualityProfile.EFFICIENCY -> true
+            SmartQualityProfile.BALANCED -> quality >= SENSIBLE_COMPRESSION
+            SmartQualityProfile.MAXIMUM -> quality >= 1.0
+        }
+    }
 
     internal fun target(device: SmartDeviceProfile, settings: SmartStreamSettings): SmartTarget {
         val saveData = !device.onWifi && settings.mobileData == SmartMobileData.SAVE_DATA
@@ -93,6 +172,7 @@ internal object SmartStreamRanking {
             sweetLowMbps = low,
             sweetHighMbps = high,
             saveData = saveData,
+            profile = if (saveData) SmartQualityProfile.EFFICIENCY else settings.qualityProfile,
             languages = runCatching { SmartLanguageReader.preferredLanguages() }.getOrDefault(emptyList()),
         )
     }
@@ -117,19 +197,11 @@ internal object SmartStreamRanking {
         } else {
             30.0 * min(lines, target.lines).toDouble() / target.lines
         }
-        if (target.explicitLimit != null && lines != null && lines > target.explicitLimit) score -= 25.0
+        if (target.explicitLimit != null && lines != null && lines > target.explicitLimit) score -= OVER_LIMIT_PENALTY
         if (lines != null && lines > device.maxComfortableLines) score -= 60.0
 
-        val mbps = info.sizeBytes?.let { it * 8.0 / runtimeSeconds / 1_000_000.0 }
-        score += when {
-            mbps == null -> 4.0
-            mbps < target.sweetLowMbps -> 10.0 * mbps / target.sweetLowMbps
-            mbps <= target.sweetHighMbps -> 10.0
-            else -> {
-                val perDoubling = if (target.saveData) 20.0 else 10.0
-                10.0 - min(40.0, perDoubling * log2(mbps / target.sweetHighMbps))
-            }
-        }
+        val mbps = megabitsPerSecond(info, runtimeSeconds)
+        score += bitrateScore(info, device, target, mbps)
 
         score += when (info.codec) {
             SmartCodec.AV1 -> when {
@@ -145,7 +217,7 @@ internal object SmartStreamRanking {
 
         if (info.hdr != null && device.screen.hdr) {
             if (info.hdr in device.screen.hdrFormats) {
-                val bonus = 10.0 + 4.0 * info.hdr.rank
+                val bonus = (10.0 + 4.0 * info.hdr.rank) * hdrShare(info, target, mbps)
                 score += if (target.saveData) bonus / 2 else bonus
             } else if (info.hdr == SmartHdr.DOLBY_VISION) {
                 score -= 10.0
@@ -200,9 +272,13 @@ internal object SmartStreamRanking {
         return true
     }
 
+    private val bestMatchOrder = compareBy<SmartRankedStream> { it.info.isLowQuality }
+        .thenByDescending { it.score }
+        .thenBy { it.index }
+
     private fun sorted(ranked: List<SmartRankedStream>, mode: SmartSortMode): List<SmartRankedStream> = when (mode) {
         SmartSortMode.BEST_MATCH, SmartSortMode.ADDON_ORDER ->
-            ranked.sortedWith(compareByDescending<SmartRankedStream> { it.score }.thenBy { it.index })
+            ranked.sortedWith(bestMatchOrder)
         SmartSortMode.HIGHEST_QUALITY -> ranked.sortedWith(
             compareByDescending<SmartRankedStream> { it.info.resolution?.lines ?: 0 }
                 .thenByDescending { it.info.hdr?.rank ?: 0 }
@@ -238,7 +314,12 @@ internal object SmartStreamRanking {
     private fun preferredMatch(languages: SmartStreamLanguages, preferred: List<String>): String? =
         preferred.firstOrNull { it in languages.codes }
 
-    private fun reasons(info: SmartStreamInfo, device: SmartDeviceProfile, target: SmartTarget): List<SmartReason> = buildList {
+    private fun reasons(
+        info: SmartStreamInfo,
+        device: SmartDeviceProfile,
+        target: SmartTarget,
+        runtimeSeconds: Int,
+    ): List<SmartReason> = buildList {
         preferredMatch(info.languages, target.languages)?.let { add(SmartReason.PreferredLanguage(it)) }
         when (info.instant) {
             SmartInstant.YES -> add(SmartReason.Instant)
@@ -265,7 +346,7 @@ internal object SmartStreamRanking {
         if (device.maxComfortableLines < 2160 || device.memoryTier != SmartMemoryTier.AMPLE) {
             if (info.resolution != null && info.resolution.lines <= 1080) add(SmartReason.KeptTo1080)
         }
-        info.sizeBytes?.let { size ->
+        info.sizeBytes?.takeIf { isSensibleSize(info, target, runtimeSeconds) }?.let { size ->
             add(SmartReason.SensibleSize(formatSmartSize(size), device.onWifi))
         }
     }
@@ -275,18 +356,17 @@ internal object SmartStreamRanking {
         settings: SmartStreamSettings,
         device: SmartDeviceProfile,
         debridEnabled: Boolean,
-        isEpisode: Boolean,
+        runtimeSeconds: Int,
         preferredBingeGroup: String? = null,
     ): SmartAutoPlayRanking {
         val bingeGroup = preferredBingeGroup?.trim()?.takeIf { it.isNotEmpty() }
-        val runtime = runtimeSeconds(isEpisode)
         val target = target(device, settings)
         val ranked = streams
             .filter { it.isSelectableForPlayback(debridEnabled) }
             .mapIndexed { index, stream ->
                 val info = SmartStreamQuality.cached(stream)
                 val bingeBonus = if (bingeGroup != null && stream.behaviorHints.bingeGroup == bingeGroup) BINGE_GROUP_BONUS else 0.0
-                SmartRankedStream(stream, info, score(info, device, target, runtime) + bingeBonus, index)
+                SmartRankedStream(stream, info, score(info, device, target, runtimeSeconds) + bingeBonus, index)
             }
             .filter { matches(it.info, settings.filters.copy(hideLowQuality = true)) }
             .sortedWith(compareByDescending<SmartRankedStream> { it.score }.thenBy { it.index })
@@ -294,31 +374,20 @@ internal object SmartStreamRanking {
         val best = ranked.firstOrNull()
         val goodEnough = best != null &&
             best.info.instant == SmartInstant.YES &&
-            (best.info.resolution?.lines ?: 0) >= minOf(target.lines, device.maxComfortableLines)
+            (best.info.resolution?.lines ?: 0) >= minOf(target.lines, device.maxComfortableLines) &&
+            isCompressionGoodEnough(best.info, target, runtimeSeconds)
         return SmartAutoPlayRanking(ranked = ranked, goodEnough = goodEnough)
     }
 
     fun compute(
         listState: StreamsUiState,
-        allState: StreamsUiState,
         settings: SmartStreamSettings,
         device: SmartDeviceProfile,
         debridEnabled: Boolean,
-        isEpisode: Boolean,
+        runtimeSeconds: Int,
     ): SmartStreamsResult {
-        val runtime = runtimeSeconds(isEpisode)
         val target = target(device, settings)
         fun infoOf(stream: StreamItem): SmartStreamInfo = SmartStreamQuality.cached(stream)
-
-        val candidates = allState.groups.flatMap { it.streams }
-            .filter { it.isSelectableForPlayback(debridEnabled) }
-            .mapIndexed { index, stream ->
-                val info = infoOf(stream)
-                SmartRankedStream(stream, info, score(info, device, target, runtime), index)
-            }
-        val decent = candidates.filterNot { it.info.isLowQuality }.ifEmpty { candidates }
-        val top = decent.maxWithOrNull(compareBy<SmartRankedStream> { it.score }.thenByDescending { it.index })
-        val best = top?.let { SmartPick(it.stream, it.info, reasons(it.info, device, target)) }
 
         val filters = settings.filters
         val filteredGroups = listState.groups.map { group ->
@@ -328,15 +397,19 @@ internal object SmartStreamRanking {
         val total = listState.filteredGroups.sumOf { it.streams.size }
         val shown = filteredState.filteredGroups.sumOf { it.streams.size }
 
-        val sortedStreams = if (settings.sortMode == SmartSortMode.ADDON_ORDER) {
-            null
-        } else {
-            val ranked = filteredState.filteredGroups.flatMap { it.streams }.mapIndexed { index, stream ->
-                val info = infoOf(stream)
-                SmartRankedStream(stream, info, score(info, device, target, runtime), index)
-            }
-            sorted(ranked, settings.sortMode).map { it.stream }
+        val ranked = filteredState.filteredGroups.flatMap { it.streams }.mapIndexed { index, stream ->
+            val info = infoOf(stream)
+            SmartRankedStream(stream, info, score(info, device, target, runtimeSeconds), index)
         }
+        val (playable, unplayable) = ranked.partition { it.stream.isSelectableForPlayback(debridEnabled) }
+        val best = playable.minWithOrNull(bestMatchOrder)?.let {
+            SmartPick(it.stream, it.info, reasons(it.info, device, target, runtimeSeconds))
+        }
+        val sortedStreams = when (settings.sortMode) {
+            SmartSortMode.ADDON_ORDER -> null
+            SmartSortMode.BEST_MATCH -> sorted(playable, SmartSortMode.BEST_MATCH) + sorted(unplayable, SmartSortMode.BEST_MATCH)
+            else -> sorted(ranked, settings.sortMode)
+        }?.map { it.stream }
 
         return SmartStreamsResult(
             listState = filteredState,
