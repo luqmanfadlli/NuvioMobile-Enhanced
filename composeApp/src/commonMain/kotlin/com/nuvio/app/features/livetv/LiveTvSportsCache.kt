@@ -1,6 +1,7 @@
 package com.nuvio.app.features.livetv
 
 import com.nuvio.app.core.storage.AppFileCache
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -81,7 +82,7 @@ private class SavedSnapshot(
     val schedules: Map<String, SavedLoaded>,
     val leagues: Map<String, SavedLeague>,
     val motoGpCalendar: LiveTvSportsMotoGpCalendar? = null,
-    val pause: LiveTvSportsPause = LiveTvSportsPause(),
+    @SerialName("espnPause") val pause: LiveTvSportsPause = LiveTvSportsPause(),
 )
 
 private fun LiveTvSportsLoaded.toSaved() = SavedLoaded(
@@ -123,10 +124,9 @@ internal fun decodeLiveTvSportsSnapshot(payload: String, nowMillis: Long): LiveT
             val league = liveTvSportsLeague(it.leagueId) ?: leagues[it.leagueId] ?: return@mapNotNull null
             LiveTvSportsEvent(it.id, league, it.name, it.startMillis, it.state, it.statusDetail, it.competitors, it.broadcasts, it.competition)
         },
-        fetchedAtMillis = fetchedAtMillis.takeIf { it <= nowMillis } ?: 0L,
+        fetchedAtMillis = fetchedAtMillis.takeIf { it <= nowMillis && failures == 0 } ?: 0L,
         eventsAtMillis = eventsAtMillis.takeIf { it <= nowMillis } ?: 0L,
         day = day,
-        failures = failures,
         calendar = calendar,
     )
     fun <K> Map<K, SavedLoaded>.recent() = mapValues { it.value.toLoaded() }.filterValues { nowMillis - it.eventsAtMillis < KEPT_DAY_MILLIS }

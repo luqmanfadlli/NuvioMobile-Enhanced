@@ -31,6 +31,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.live_tv_sports_hub_paused
+import nuvio.composeapp.generated.resources.live_tv_sports_hub_refused
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -61,7 +62,8 @@ object LiveTvSportsRepository {
     private val requestPermits = Semaphore(6)
     private val publishLock = Mutex()
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-    private val headers = mapOf(
+    private val espnHeaders = mapOf("Accept" to "application/json")
+    private val motoGpHeaders = mapOf(
         "Accept" to "application/json",
         "User-Agent" to "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36",
     )
@@ -239,7 +241,7 @@ object LiveTvSportsRepository {
                 while (days.size > MAX_KEPT_DAYS) days.remove(days.keys.first())
                 publish()
             }
-            val pausedMessage = if (hasFailures && LiveTvSportsEspn.isPaused()) getString(Res.string.live_tv_sports_hub_paused) else null
+            val pausedMessage = if (hasFailures && LiveTvSportsEspn.isPaused()) pausedText() else null
             _uiState.update { it.copy(isLoadingDay = false, errorMessage = pausedMessage ?: it.errorMessage) }
             scheduleSave()
         }
@@ -325,6 +327,10 @@ object LiveTvSportsRepository {
         return teams
     }
 
+    private suspend fun pausedText(): String = getString(
+        if (LiveTvSportsEspn.pause.isRefused) Res.string.live_tv_sports_hub_refused else Res.string.live_tv_sports_hub_paused,
+    )
+
     private suspend fun publish(isLast: Boolean = false) = publishLock.withLock {
         val loaded = liveTvSportsLeagues.mapNotNull { league -> feeds[league.id]?.let { league to it } }
         val followedKeys = followedTeams.mapTo(mutableSetOf()) { it.key }
@@ -339,7 +345,7 @@ object LiveTvSportsRepository {
         }
         val errorMessage = when {
             !isLast || events.isNotEmpty() -> null
-            LiveTvSportsEspn.isPaused() -> getString(Res.string.live_tv_sports_hub_paused)
+            LiveTvSportsEspn.isPaused() -> pausedText()
             else -> failures.takeIf { it.isNotEmpty() }?.take(3)?.joinToString("\n")
         }
         _uiState.update { state ->
@@ -454,9 +460,9 @@ object LiveTvSportsRepository {
         }
     }
 
-    private suspend fun fetchElement(url: String): JsonElement = json.parseToJsonElement(httpGetTextWithHeaders(url, headers))
+    private suspend fun fetchElement(url: String): JsonElement = json.parseToJsonElement(httpGetTextWithHeaders(url, motoGpHeaders))
 
-    private suspend fun fetchObject(url: String): JsonObject = LiveTvSportsEspn.get(url, headers)
+    private suspend fun fetchObject(url: String): JsonObject = LiveTvSportsEspn.get(url, espnHeaders)
 }
 
 private fun nowMillis(): Long = Clock.System.now().toEpochMilliseconds()

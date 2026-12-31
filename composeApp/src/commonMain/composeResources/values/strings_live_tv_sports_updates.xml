@@ -2,4 +2,5 @@
 <resources>
     <string name="live_tv_sports_hub_score_at">Score at %1$s</string>
     <string name="live_tv_sports_hub_paused">ESPN is limiting requests for now. Scores will update again automatically.</string>
+    <string name="live_tv_sports_hub_refused">ESPN isn't accepting this connection right now. Nuvio will try again automatically. Another network may work.</string>
 </resources>

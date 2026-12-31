@@ -29,7 +29,12 @@ internal fun liveTvSportsNextCheckMillis(
 }
 
 @Serializable
-internal data class LiveTvSportsPause(val untilMillis: Long = 0L, val step: Int = 0, val refusals: Int = 0) {
+internal data class LiveTvSportsPause(
+    val untilMillis: Long = 0L,
+    val step: Int = 0,
+    val refusals: Int = 0,
+    val isRefused: Boolean = false,
+) {
     fun isActive(nowMillis: Long): Boolean = nowMillis < untilMillis
 
     fun after(status: Int, retryAfterSeconds: Long?, nowMillis: Long): LiveTvSportsPause {
@@ -44,6 +49,6 @@ internal data class LiveTvSportsPause(val untilMillis: Long = 0L, val step: Int 
             }
         }
         val wait = maxOf(pauseSteps[step.coerceIn(pauseSteps.indices)], (retryAfterSeconds ?: 0L).coerceIn(0L, LONGEST_PAUSE / 1000L) * 1000L)
-        return LiveTvSportsPause(untilMillis = nowMillis + wait, step = step + 1)
+        return LiveTvSportsPause(untilMillis = nowMillis + wait, step = step + 1, isRefused = isRefused)
     }
 }
