@@ -30,6 +30,14 @@ class PlayerScreenRuntimeStateTest {
     }
 
     @Test
+    fun onDemandFromTheLiveTvProviderIsToldApartFromChannelsAndAddonMovies() {
+        val args = testPlayerScreenArgs()
+        assertTrue(PlayerScreenRuntime(args.copy(contentType = "vod", parentMetaType = "live")).isLiveTvOnDemandPlayback)
+        assertFalse(PlayerScreenRuntime(args.copy(contentType = "live", parentMetaType = "live")).isLiveTvOnDemandPlayback)
+        assertFalse(PlayerScreenRuntime(args.copy(contentType = "movie", parentMetaType = "movie")).isLiveTvOnDemandPlayback)
+    }
+
+    @Test
     fun subtitleAppearanceUpdatesWithoutAPlaybackSnapshot() {
         val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
         val visibleStyle = derivedStateOf { runtime.subtitleStyle }

@@ -25,7 +25,7 @@ internal fun rememberSeekPreviewFilmstripGesture(
     var open by remember { mutableStateOf(false) }
     LaunchedEffect(isInteracting) { if (!isInteracting) open = false }
     val slidePx = with(LocalDensity.current) { 40.dp.toPx() }
-    val allowed by rememberUpdatedState(controller != null && SeekPreviewDisk.supported && enabled)
+    val allowed by rememberUpdatedState(controller?.preparesPictures == true && SeekPreviewDisk.supported && enabled)
     val modifier = Modifier.pointerInput(slidePx) {
         awaitPointerEventScope {
             while (true) {
