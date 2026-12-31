@@ -1,5 +1,7 @@
 package com.nuvio.app.features.livetv
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -8,7 +10,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -17,13 +22,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.ui.LocalDynamicArtworkBackgroundActive
+import com.nuvio.app.core.ui.LocalNuvioThemeTokens
 import com.nuvio.app.core.ui.NuvioShelfSection
+import com.nuvio.app.core.ui.NuvioThemeTokens
 import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.ScreenActivityEffect
 import com.nuvio.app.core.ui.collectMappedAsState
+import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.settings.SettingsSwitchRow
@@ -128,6 +139,9 @@ internal fun rememberLiveTvSportsHomeRow(homeListState: LazyListState): LiveTvSp
 
 @Composable
 internal fun LiveTvSportsHomeSection(row: LiveTvSportsHomeRow, sectionPadding: Dp, modifier: Modifier = Modifier) {
+    val isOnArtworkColor = LocalDynamicArtworkBackgroundActive.current
+    val tokens = MaterialTheme.nuvio
+    val cardTokens = remember(tokens, isOnArtworkColor) { if (isOnArtworkColor) tokens.onArtworkColor() else tokens }
     NuvioShelfSection(
         title = stringResource(Res.string.live_tv_sports_hub_my_teams),
         entries = row.events,
@@ -137,17 +151,33 @@ internal fun LiveTvSportsHomeSection(row: LiveTvSportsHomeRow, sectionPadding: D
         key = { it.key },
         animatePlacement = true,
     ) { event ->
-        SportsGameCard(
-            event = event,
-            hideScores = row.hideScores,
-            modifier = Modifier
-                .width(SportsGameCardWidth)
-                .heightIn(min = SportsGameCardHeight)
-                .liveTvCardSegment(),
-            onClick = { row.open(event) },
-        )
+        CompositionLocalProvider(LocalNuvioThemeTokens provides cardTokens) {
+            SportsGameCard(
+                event = event,
+                hideScores = row.hideScores,
+                modifier = Modifier
+                    .width(SportsGameCardWidth)
+                    .heightIn(min = SportsGameCardHeight)
+                    .then(if (isOnArtworkColor) Modifier.artworkColorCard() else Modifier.liveTvCardSegment()),
+                onClick = { row.open(event) },
+            )
+        }
     }
 }
+
+private fun Modifier.artworkColorCard(): Modifier {
+    val shape = RoundedCornerShape(NuvioTokens.Radius.card)
+    return clip(shape)
+        .background(LiveTvTileColor)
+        .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+}
+
+private fun NuvioThemeTokens.onArtworkColor(): NuvioThemeTokens = copy(
+    colors = colors.copy(
+        textSecondary = Color.White.copy(alpha = 0.88f),
+        textMuted = Color.White.copy(alpha = 0.78f),
+    ),
+)
 
 @Composable
 internal fun LiveTvSportsHomeSheet(row: LiveTvSportsHomeRow, actions: LiveTvSportsActions) {
