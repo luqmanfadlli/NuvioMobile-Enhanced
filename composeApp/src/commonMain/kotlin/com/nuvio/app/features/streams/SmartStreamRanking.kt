@@ -272,9 +272,13 @@ internal object SmartStreamRanking {
         return true
     }
 
+    private val bestMatchOrder = compareBy<SmartRankedStream> { it.info.isLowQuality }
+        .thenByDescending { it.score }
+        .thenBy { it.index }
+
     private fun sorted(ranked: List<SmartRankedStream>, mode: SmartSortMode): List<SmartRankedStream> = when (mode) {
         SmartSortMode.BEST_MATCH, SmartSortMode.ADDON_ORDER ->
-            ranked.sortedWith(compareByDescending<SmartRankedStream> { it.score }.thenBy { it.index })
+            ranked.sortedWith(bestMatchOrder)
         SmartSortMode.HIGHEST_QUALITY -> ranked.sortedWith(
             compareByDescending<SmartRankedStream> { it.info.resolution?.lines ?: 0 }
                 .thenByDescending { it.info.hdr?.rank ?: 0 }
@@ -377,7 +381,6 @@ internal object SmartStreamRanking {
 
     fun compute(
         listState: StreamsUiState,
-        allState: StreamsUiState,
         settings: SmartStreamSettings,
         device: SmartDeviceProfile,
         debridEnabled: Boolean,
@@ -385,16 +388,6 @@ internal object SmartStreamRanking {
     ): SmartStreamsResult {
         val target = target(device, settings)
         fun infoOf(stream: StreamItem): SmartStreamInfo = SmartStreamQuality.cached(stream)
-
-        val candidates = allState.groups.flatMap { it.streams }
-            .filter { it.isSelectableForPlayback(debridEnabled) }
-            .mapIndexed { index, stream ->
-                val info = infoOf(stream)
-                SmartRankedStream(stream, info, score(info, device, target, runtimeSeconds), index)
-            }
-        val decent = candidates.filterNot { it.info.isLowQuality }.ifEmpty { candidates }
-        val top = decent.maxWithOrNull(compareBy<SmartRankedStream> { it.score }.thenByDescending { it.index })
-        val best = top?.let { SmartPick(it.stream, it.info, reasons(it.info, device, target, runtimeSeconds)) }
 
         val filters = settings.filters
         val filteredGroups = listState.groups.map { group ->
@@ -404,15 +397,19 @@ internal object SmartStreamRanking {
         val total = listState.filteredGroups.sumOf { it.streams.size }
         val shown = filteredState.filteredGroups.sumOf { it.streams.size }
 
-        val sortedStreams = if (settings.sortMode == SmartSortMode.ADDON_ORDER) {
-            null
-        } else {
-            val ranked = filteredState.filteredGroups.flatMap { it.streams }.mapIndexed { index, stream ->
-                val info = infoOf(stream)
-                SmartRankedStream(stream, info, score(info, device, target, runtimeSeconds), index)
-            }
-            sorted(ranked, settings.sortMode).map { it.stream }
+        val ranked = filteredState.filteredGroups.flatMap { it.streams }.mapIndexed { index, stream ->
+            val info = infoOf(stream)
+            SmartRankedStream(stream, info, score(info, device, target, runtimeSeconds), index)
         }
+        val (playable, unplayable) = ranked.partition { it.stream.isSelectableForPlayback(debridEnabled) }
+        val best = playable.minWithOrNull(bestMatchOrder)?.let {
+            SmartPick(it.stream, it.info, reasons(it.info, device, target, runtimeSeconds))
+        }
+        val sortedStreams = when (settings.sortMode) {
+            SmartSortMode.ADDON_ORDER -> null
+            SmartSortMode.BEST_MATCH -> sorted(playable, SmartSortMode.BEST_MATCH) + sorted(unplayable, SmartSortMode.BEST_MATCH)
+            else -> sorted(ranked, settings.sortMode)
+        }?.map { it.stream }
 
         return SmartStreamsResult(
             listState = filteredState,

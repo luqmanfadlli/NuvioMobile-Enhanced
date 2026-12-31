@@ -85,7 +85,6 @@ private const val SmartStreamsLoadingDebounceMs = 150L
 @Composable
 internal fun rememberSmartStreams(
     listState: StreamsUiState,
-    allState: StreamsUiState,
     debridEnabled: Boolean,
     runtimeSeconds: Int,
 ): SmartStreamsState {
@@ -97,13 +96,12 @@ internal fun rememberSmartStreams(
     }
     val computed by produceState<Pair<String?, SmartStreamsResult>?>(
         initialValue = null,
-        listState, allState, settings, device, debridEnabled, runtimeSeconds,
+        listState, settings, device, debridEnabled, runtimeSeconds,
     ) {
-        if (allState.isAnyLoading) delay(SmartStreamsLoadingDebounceMs)
+        if (listState.isAnyLoading) delay(SmartStreamsLoadingDebounceMs)
         value = withContext(SmartStreamRanking.dispatcher) {
             listState.selectedFilter to SmartStreamRanking.compute(
                 listState = listState,
-                allState = allState,
                 settings = settings,
                 device = device,
                 debridEnabled = debridEnabled,

@@ -218,7 +218,6 @@ internal fun TabletStreamsLayout(
                             val smartStreams = if (smartSettings.smartSorting) {
                                 rememberSmartStreams(
                                     listState = rememberStreamSearchResult(uiState, searchQuery, showSearchField).uiState,
-                                    allState = uiState,
                                     debridEnabled = debridEnabled,
                                     runtimeSeconds = runtimeSeconds,
                                 )

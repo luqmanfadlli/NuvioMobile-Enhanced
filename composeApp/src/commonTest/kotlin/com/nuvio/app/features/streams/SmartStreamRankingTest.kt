@@ -113,4 +113,47 @@ class SmartStreamRankingTest {
         assertEquals(SmartQualityProfile.BALANCED, SmartStreamSettingsRepository.decode("sort=BEST_MATCH;mobile=SAVE_DATA").qualityProfile)
         assertTrue(SmartStreamSettingsRepository.decode(null).qualityProfile == SmartQualityProfile.BALANCED)
     }
+
+    @Test
+    fun downloadCountsAreNotReadAsResolution() {
+        assertEquals(SmartResolution.FHD1080, SmartStreamQuality.resolutionOf("1080p BluRay · ⇩ 3.4K"))
+        assertEquals(SmartResolution.HD720, SmartStreamQuality.resolutionOf("720p · 👤 4K"))
+        assertEquals(null, SmartStreamQuality.resolutionOf("70% match · ⇩ 14,4K"))
+        listOf("Movie.1942.4K.x265", "Show.S01E05.4K.WEB-DL", "4K HDR", "⚡ 4K", "Film 2160p ⇩ 3.4K").forEach {
+            assertEquals(SmartResolution.UHD4K, SmartStreamQuality.resolutionOf(it), it)
+        }
+    }
+
+    @Test
+    fun playBestIsTheFirstPlayableStreamOfTheListShown() {
+        fun item(name: String, addon: String, url: String? = "https://example.com/$name") =
+            StreamItem(name = name, url = url, addonName = addon, addonId = addon)
+        val big = item("Film 2160p HEVC Remux instant 90 GB", "a")
+        val web = item("Film 1080p WEB-DL H264 instant 6 GB", "a")
+        val cam = item("Film 1080p HDCAM instant 2 GB", "b")
+        val small = item("Film 720p WEB-DL H264 instant 2 GB", "b")
+        val broken = item("Film 2160p HEVC WEB-DL instant 16 GB", "b", url = null)
+        val state = StreamsUiState(
+            groups = listOf(
+                AddonStreamGroup(addonName = "a", addonId = "a", streams = listOf(big, web)),
+                AddonStreamGroup(addonName = "b", addonId = "b", streams = listOf(broken, cam, small)),
+            ),
+        )
+        fun result(shown: StreamsUiState, filters: SmartStreamFilters) = SmartStreamRanking.compute(
+            listState = shown,
+            settings = SmartStreamSettings(filters = filters),
+            device = device(),
+            debridEnabled = false,
+            runtimeSeconds = movieSeconds,
+        )
+        val everything = SmartStreamFilters(hideLowQuality = false)
+        listOf(
+            result(state, everything),
+            result(state, SmartStreamFilters(maxSizeGb = 10)),
+            result(state.copy(selectedFilter = "b"), everything),
+        ).forEach { assertEquals(it.sortedStreams?.first(), it.best?.stream) }
+        assertEquals(web, result(state, SmartStreamFilters(maxSizeGb = 10)).best?.stream)
+        assertEquals(small, result(state.copy(selectedFilter = "b"), everything).best?.stream)
+        assertEquals(broken, result(state, everything).sortedStreams?.last())
+    }
 }
