@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,11 +26,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_quality
-import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_balanced
-import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_performance
-import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_desc
-import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_title
 import nuvio.composeapp.generated.resources.action_close
 import nuvio.composeapp.generated.resources.player_anime4k_badge_sharpen
 import nuvio.composeapp.generated.resources.player_anime4k_badge_upscale
@@ -38,16 +33,34 @@ import nuvio.composeapp.generated.resources.player_anime4k_status_active
 import nuvio.composeapp.generated.resources.player_anime4k_status_inactive
 import nuvio.composeapp.generated.resources.player_anime4k_status_off
 import nuvio.composeapp.generated.resources.player_anime4k_title
+import nuvio.composeapp.generated.resources.player_anime_mode_a_desc
+import nuvio.composeapp.generated.resources.player_anime_mode_aa_desc
+import nuvio.composeapp.generated.resources.player_anime_mode_b_desc
+import nuvio.composeapp.generated.resources.player_anime_mode_bb_desc
+import nuvio.composeapp.generated.resources.player_anime_mode_c_desc
+import nuvio.composeapp.generated.resources.player_anime_mode_ca_desc
+import nuvio.composeapp.generated.resources.player_anime_mode_title
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_balanced
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_balanced_desc
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_desc
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_performance
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_performance_desc
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_quality
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_quality_desc
+import nuvio.composeapp.generated.resources.player_anime_sharpen_mode_title
 import nuvio.composeapp.generated.resources.settings_playback_anime_line_sharpen
 import nuvio.composeapp.generated.resources.settings_playback_anime_line_sharpen_description
 import nuvio.composeapp.generated.resources.settings_playback_anime_upscale
 import nuvio.composeapp.generated.resources.settings_playback_anime_upscale_description
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.min
 
 @Composable
 internal fun animeEnhancementSummary(status: AnimeEnhancementStatus): String {
     val parts = buildList {
+        val mode = status.modeLabel?.takeIf { it.isNotBlank() }
+        if (mode != null) add(mode)
         if (status.upscale) {
             add(
                 stringResource(
@@ -59,7 +72,7 @@ internal fun animeEnhancementSummary(status: AnimeEnhancementStatus): String {
         }
         if (status.lineSharpen) add(stringResource(Res.string.player_anime4k_badge_sharpen))
     }
-    return parts.joinToString(" · ")
+    return parts.joinToString(" • ")
 }
 
 @Composable
@@ -68,8 +81,14 @@ internal fun AnimeEnhancementBadge(
     modifier: Modifier = Modifier,
 ) {
     if (status == null) return
+    val summary = animeEnhancementSummary(status)
+    val badgeText = if (status.modeLabel.isNullOrBlank()) {
+        "${stringResource(Res.string.player_anime4k_title)} • $summary"
+    } else {
+        summary
+    }
     Text(
-        text = "${stringResource(Res.string.player_anime4k_title)} · ${animeEnhancementSummary(status)}",
+        text = badgeText,
         color = Color.White.copy(alpha = 0.92f),
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
@@ -79,6 +98,112 @@ internal fun AnimeEnhancementBadge(
             .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(4.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
+}
+
+internal fun animeModeDescriptionRes(mode: Int): StringResource = when (mode) {
+    AnimeModeB -> Res.string.player_anime_mode_b_desc
+    AnimeModeC -> Res.string.player_anime_mode_c_desc
+    AnimeModeAA -> Res.string.player_anime_mode_aa_desc
+    AnimeModeBB -> Res.string.player_anime_mode_bb_desc
+    AnimeModeCA -> Res.string.player_anime_mode_ca_desc
+    else -> Res.string.player_anime_mode_a_desc
+}
+
+internal fun animeTierDescriptionRes(tier: Int): StringResource = when (tier) {
+    AnimeSharpenModePerformance -> Res.string.player_anime_sharpen_mode_performance_desc
+    AnimeSharpenModeQuality -> Res.string.player_anime_sharpen_mode_quality_desc
+    else -> Res.string.player_anime_sharpen_mode_balanced_desc
+}
+
+@Composable
+internal fun AnimeModeAndTierSelector(
+    selectedMode: Int,
+    selectedTier: Int,
+    enabled: Boolean = true,
+    onModeSelected: (Int) -> Unit = PlayerSettingsRepository::setAndroidAnimeMode,
+    onTierSelected: (Int) -> Unit = PlayerSettingsRepository::setAndroidAnimeSharpenMode,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.player_anime_mode_title),
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AnimeModeNames.forEachIndexed { index, label ->
+                FilterChip(
+                    selected = selectedMode == index,
+                    enabled = enabled,
+                    onClick = { onModeSelected(index) },
+                    label = { Text(label) },
+                )
+            }
+        }
+        Text(
+            text = stringResource(animeModeDescriptionRes(selectedMode)),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                    RoundedCornerShape(8.dp),
+                )
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        )
+
+        Spacer(Modifier.height(2.dp))
+
+        Text(
+            text = stringResource(Res.string.player_anime_sharpen_mode_title),
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 14.sp,
+        )
+        Text(
+            text = stringResource(Res.string.player_anime_sharpen_mode_desc),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(
+                AnimeSharpenModePerformance to Res.string.player_anime_sharpen_mode_performance,
+                AnimeSharpenModeBalanced to Res.string.player_anime_sharpen_mode_balanced,
+                AnimeSharpenModeQuality to Res.string.player_anime_sharpen_mode_quality,
+            ).forEach { (tier, label) ->
+                FilterChip(
+                    selected = selectedTier == tier,
+                    enabled = enabled,
+                    onClick = { onTierSelected(tier) },
+                    label = { Text(stringResource(label)) },
+                )
+            }
+        }
+        Text(
+            text = stringResource(animeTierDescriptionRes(selectedTier)),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+        )
+    }
 }
 
 @Composable
@@ -142,35 +267,10 @@ internal fun AnimeEnhancementPanel(
                     onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
                 )
                 if (settings.androidAnimeLineSharpenEnabled) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = stringResource(Res.string.player_anime_sharpen_mode_title),
-                            color = MaterialTheme.colorScheme.onSurface,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = stringResource(Res.string.player_anime_sharpen_mode_desc),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 13.sp,
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            listOf(
-                                AnimeSharpenModePerformance to Res.string.player_anime_sharpen_mode_performance,
-                                AnimeSharpenModeBalanced to Res.string.player_anime_sharpen_mode_balanced,
-                                AnimeSharpenModeQuality to Res.string.player_anime_sharpen_mode_quality,
-                            ).forEach { (mode, label) ->
-                                FilterChip(
-                                    selected = settings.androidAnimeSharpenMode == mode,
-                                    onClick = { PlayerSettingsRepository.setAndroidAnimeSharpenMode(mode) },
-                                    label = { Text(stringResource(label)) },
-                                )
-                            }
-                        }
-                    }
+                    AnimeModeAndTierSelector(
+                        selectedMode = settings.androidAnimeMode,
+                        selectedTier = settings.androidAnimeSharpenMode,
+                    )
                 }
             }
         }

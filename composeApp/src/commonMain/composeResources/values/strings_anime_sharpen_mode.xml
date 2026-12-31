@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="player_anime_sharpen_mode_title">Line sharpening mode</string>
-    <string name="player_anime_sharpen_mode_desc">Choose the balance between image quality and playback smoothness.</string>
+    <string name="player_anime_mode_title">Line Sharpener Modes</string>
+    <string name="player_anime_mode_a_desc">Mode A (Restore): Restores sharp, clean ink lines and removes slight blur. Best for clean 1080p anime.</string>
+    <string name="player_anime_mode_b_desc">Mode B (Soft): Gently reconstructs lines with smoother anti-aliasing and less ringing. Best for 720p or soft-line anime.</string>
+    <string name="player_anime_mode_c_desc">Mode C (Denoise): Uses denoising upscaling to clean compression noise and keep edges crisp. Best for grainy or low-bitrate video.</string>
+    <string name="player_anime_mode_aa_desc">Mode A+A (Double Restore): Rebuilds and strengthens lines twice—before and after upscaling—for maximum line sharpness on clean sources.</string>
+    <string name="player_anime_mode_bb_desc">Mode B+B (Double Soft): Applies soft line restoration twice to tighten blurry outlines while keeping smooth curves and no harsh halos.</string>
+    <string name="player_anime_mode_ca_desc">Mode C+A (Denoise + Restore): Cleans video noise during upscaling first, then runs a crisp line-restoration pass to sharpen ink edges.</string>
+
+    <string name="player_anime_sharpen_mode_title">Processing tier</string>
+    <string name="player_anime_sharpen_mode_desc">Choose the balance between line quality and smooth playback.</string>
     <string name="player_anime_sharpen_mode_performance">Performance</string>
+    <string name="player_anime_sharpen_mode_performance_desc">Ultra-fast for phones and tablets. Runs the crisp 1-pass line sharpener and avoids forced 4K upscaling to eliminate lag.</string>
     <string name="player_anime_sharpen_mode_balanced">Balanced</string>
+    <string name="player_anime_sharpen_mode_balanced_desc">Recommended for mid/high devices. Adds CNN restoration with fast line sharpening before upscaling, capped to your screen size.</string>
     <string name="player_anime_sharpen_mode_quality">Quality</string>
+    <string name="player_anime_sharpen_mode_quality_desc">Maximum ink darkening, line sharpening, and double-pass restoration. Best on flagship GPUs and high-resolution displays.</string>
 </resources>

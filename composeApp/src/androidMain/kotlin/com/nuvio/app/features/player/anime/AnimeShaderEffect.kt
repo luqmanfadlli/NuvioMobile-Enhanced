@@ -25,6 +25,8 @@ internal class AnimeShaderEffect(
     private val displayLongSide: Int,
     private val displayShortSide: Int,
     private val statusTracker: AnimeShaderStatusTracker? = null,
+    private val modeLabel: String? = null,
+    private val forceMinimumUpscaleTarget: Boolean = false,
 ) : GlEffect {
 
     override fun toGlShaderProgram(context: Context, useHdr: Boolean): GlShaderProgram =
@@ -36,10 +38,12 @@ internal class AnimeShaderEffect(
             displayShortSide = displayShortSide,
             useHdr = useHdr,
             statusTracker = statusTracker,
+            modeLabel = modeLabel,
+            forceMinimumUpscaleTarget = forceMinimumUpscaleTarget,
         )
 
     override fun isNoOp(inputWidth: Int, inputHeight: Int): Boolean =
-        planFor(passes, inputWidth, inputHeight, displayLongSide, displayShortSide).passes.isEmpty()
+        planFor(passes, inputWidth, inputHeight, displayLongSide, displayShortSide, forceMinimumUpscaleTarget).passes.isEmpty()
 
     companion object {
         fun planFor(
@@ -48,6 +52,7 @@ internal class AnimeShaderEffect(
             inputHeight: Int,
             displayLongSide: Int,
             displayShortSide: Int,
+            forceMinimumUpscaleTarget: Boolean = false,
         ): MpvShaderPlan {
             val input = MpvTextureSize(inputWidth, inputHeight)
             val plan = MpvUserShaderParser.plan(
@@ -55,7 +60,7 @@ internal class AnimeShaderEffect(
                 input = input,
                 output = fitToDisplay(input, displayLongSide, displayShortSide),
             )
-            val target = targetSize(input, displayLongSide, displayShortSide)
+            val target = targetSize(input, displayLongSide, displayShortSide, forceMinimumUpscaleTarget)
             val output = plan.outputSize
             val upscaledPastTarget = output.width > input.width &&
                 (output.width > target.width || output.height > target.height)
@@ -63,8 +68,14 @@ internal class AnimeShaderEffect(
             return plan.copy(outputSize = if (target.width >= input.width) target else input)
         }
 
-        fun targetSize(input: MpvTextureSize, displayLongSide: Int, displayShortSide: Int): MpvTextureSize {
+        fun targetSize(
+            input: MpvTextureSize,
+            displayLongSide: Int,
+            displayShortSide: Int,
+            forceMinimumUpscaleTarget: Boolean = false,
+        ): MpvTextureSize {
             val display = fitToDisplay(input, displayLongSide, displayShortSide)
+            if (!forceMinimumUpscaleTarget) return display
             val minimum = fitToDisplay(input, AnimeShaders.MINIMUM_UPSCALE_LONG_SIDE, AnimeShaders.MINIMUM_UPSCALE_SHORT_SIDE)
             return if (minimum.width.toLong() * minimum.height > display.width.toLong() * display.height) minimum else display
         }
@@ -97,6 +108,8 @@ private class AnimeShaderProgram(
     private val displayShortSide: Int,
     private val useHdr: Boolean,
     private val statusTracker: AnimeShaderStatusTracker?,
+    private val modeLabel: String? = null,
+    private val forceMinimumUpscaleTarget: Boolean = false,
 ) : BaseGlShaderProgram(useHdr, OUTPUT_FRAME_CAPACITY) {
 
     private class CompiledPass(
@@ -122,6 +135,9 @@ private class AnimeShaderProgram(
     private var plan = MpvShaderPlan(emptyList(), MpvTextureSize(0, 0))
     private val compiled = mutableMapOf<MpvUserShaderPass, CompiledPass>()
     private val targets = mutableListOf<Target?>()
+    private val outputFbo = IntArray(1)
+    private val frameTextures = HashMap<String, Pair<Int, MpvTextureSize>>(8)
+    private val frameInputs = ArrayList<Pair<Int, MpvTextureSize>>(4)
     private var copyPass: CompiledPass? = null
     private var inputSize = MpvTextureSize(0, 0)
     private var disabled = false
@@ -138,6 +154,7 @@ private class AnimeShaderProgram(
                     inputHeight = inputHeight,
                     displayLongSide = displayLongSide,
                     displayShortSide = displayShortSide,
+                    forceMinimumUpscaleTarget = forceMinimumUpscaleTarget,
                 )
                 candidate.passes.forEach { planned ->
                     if (planned.pass !in compiled) {
@@ -163,7 +180,7 @@ private class AnimeShaderProgram(
                 plan = MpvShaderPlan(emptyList(), inputSize)
             }
         }
-        statusTracker?.publish(this, plan.toAnimeEnhancementStatus(inputSize, sharpenPasses, upscalePasses))
+        statusTracker?.publish(this, plan.toAnimeEnhancementStatus(inputSize, sharpenPasses, upscalePasses, modeLabel))
         if (copyPass == null) {
             copyPass = try {
                 compile(COPY_VERTEX_SHADER, RESAMPLE_FRAGMENT_SHADER, listOf(MAIN))
@@ -176,10 +193,10 @@ private class AnimeShaderProgram(
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
         try {
-            val outputFbo = IntArray(1)
             GLES20.glGetIntegerv(GLES20.GL_FRAMEBUFFER_BINDING, outputFbo, 0)
             GLES20.glDisable(GLES20.GL_BLEND)
-            val textures = mutableMapOf(MAIN to (inputTexId to inputSize))
+            frameTextures.clear()
+            frameTextures[MAIN] = inputTexId to inputSize
             var mainWrittenToOutput = false
             plan.passes.forEachIndexed { index, planned ->
                 val target = targets[index]
@@ -189,13 +206,17 @@ private class AnimeShaderProgram(
                 } else {
                     GlUtil.focusFramebufferUsingCurrentContext(target.fboId, planned.size.width, planned.size.height)
                 }
-                draw(compiled.getValue(planned.pass), planned.binds.map { textures.getValue(it) })
+                frameInputs.clear()
+                planned.binds.forEach { bind ->
+                    frameInputs.add(frameTextures.getValue(bind))
+                }
+                draw(compiled.getValue(planned.pass), frameInputs)
                 if (target != null) {
-                    textures[planned.target] = target.texId to target.size
+                    frameTextures[planned.target] = target.texId to target.size
                 }
             }
             if (!mainWrittenToOutput) {
-                val main = textures.getValue(MAIN)
+                val main = frameTextures.getValue(MAIN)
                 val output = plan.outputSize
                 GlUtil.focusFramebufferUsingCurrentContext(outputFbo[0], output.width, output.height)
                 val tapOffset = if (main.second == output) {
@@ -203,7 +224,9 @@ private class AnimeShaderProgram(
                 } else {
                     0.25f / output.width.toFloat() to 0.25f / output.height.toFloat()
                 }
-                draw(checkNotNull(copyPass), listOf(main), tapOffset)
+                frameInputs.clear()
+                frameInputs.add(main)
+                draw(checkNotNull(copyPass), frameInputs, tapOffset)
             }
             GlUtil.checkGlError()
         } catch (error: GlUtil.GlException) {

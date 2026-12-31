@@ -88,7 +88,8 @@ data class PlayerSettingsUiState(
     val androidLibmpvYuv420pEnabled: Boolean = false,
     val androidAnimeUpscaleEnabled: Boolean = false,
     val androidAnimeLineSharpenEnabled: Boolean = false,
-    val androidAnimeSharpenMode: Int = AnimeSharpenModeQuality,
+    val androidAnimeSharpenMode: Int = AnimeSharpenModeBalanced,
+    val androidAnimeMode: Int = AnimeModeA,
     val animePresetIndex: Int = 0,
     val animeAllMedia: Boolean = false,
     val androidExoChaptersEnabled: Boolean = false,
@@ -241,7 +242,8 @@ object PlayerSettingsRepository {
     private var androidLibmpvYuv420pEnabled = false
     private var androidAnimeUpscaleEnabled = false
     private var androidAnimeLineSharpenEnabled = false
-    private var androidAnimeSharpenMode = AnimeSharpenModeQuality
+    private var androidAnimeSharpenMode = AnimeSharpenModeBalanced
+    private var androidAnimeMode = AnimeModeA
     private var animePresetIndex = 0
     private var animeAllMedia = false
     private var androidExoChaptersEnabled = false
@@ -380,7 +382,8 @@ object PlayerSettingsRepository {
         androidLibmpvYuv420pEnabled = false
         androidAnimeUpscaleEnabled = false
         androidAnimeLineSharpenEnabled = false
-        androidAnimeSharpenMode = AnimeSharpenModeQuality
+        androidAnimeSharpenMode = AnimeSharpenModeBalanced
+        androidAnimeMode = AnimeModeA
         animePresetIndex = 0
         animeAllMedia = false
         androidExoChaptersEnabled = false
@@ -568,8 +571,10 @@ object PlayerSettingsRepository {
         androidLibmpvYuv420pEnabled = PlayerSettingsStorage.loadAndroidLibmpvYuv420pEnabled() ?: false
         androidAnimeUpscaleEnabled = PlayerSettingsStorage.loadAndroidAnimeUpscaleEnabled() ?: false
         androidAnimeLineSharpenEnabled = PlayerSettingsStorage.loadAndroidAnimeLineSharpenEnabled() ?: false
-        androidAnimeSharpenMode = (PlayerSettingsStorage.loadAndroidAnimeSharpenMode() ?: AnimeSharpenModeQuality)
+        androidAnimeSharpenMode = (PlayerSettingsStorage.loadAndroidAnimeSharpenMode() ?: AnimeSharpenModeBalanced)
             .coerceIn(AnimeSharpenModePerformance, AnimeSharpenModeQuality)
+        androidAnimeMode = (PlayerSettingsStorage.loadAndroidAnimeMode() ?: AnimeModeA)
+            .coerceIn(AnimeModeA, AnimeModeCA)
         animePresetIndex = PlayerSettingsStorage.loadAnimePresetIndex() ?: 0
         animeAllMedia = PlayerSettingsStorage.loadAnimeAllMedia() ?: false
         androidExoChaptersEnabled = PlayerSettingsStorage.loadAndroidExoChaptersEnabled() ?: false
@@ -1176,6 +1181,15 @@ object PlayerSettingsRepository {
         androidAnimeSharpenMode = coerced
         publish()
         PlayerSettingsStorage.saveAndroidAnimeSharpenMode(coerced)
+    }
+
+    fun setAndroidAnimeMode(mode: Int) {
+        ensureLoaded()
+        val coerced = mode.coerceIn(AnimeModeA, AnimeModeCA)
+        if (androidAnimeMode == coerced) return
+        androidAnimeMode = coerced
+        publish()
+        PlayerSettingsStorage.saveAndroidAnimeMode(coerced)
     }
 
     fun setAnimePresetIndex(index: Int) {
@@ -1872,6 +1886,7 @@ object PlayerSettingsRepository {
             androidAnimeUpscaleEnabled = androidAnimeUpscaleEnabled,
             androidAnimeLineSharpenEnabled = androidAnimeLineSharpenEnabled,
             androidAnimeSharpenMode = androidAnimeSharpenMode,
+            androidAnimeMode = androidAnimeMode,
             animePresetIndex = animePresetIndex,
             animeAllMedia = animeAllMedia,
             androidExoChaptersEnabled = androidExoChaptersEnabled,
@@ -1972,6 +1987,14 @@ internal fun normalizePlayerSkipSeconds(seconds: Int?): Int =
 const val AnimeSharpenModePerformance = 0
 const val AnimeSharpenModeBalanced = 1
 const val AnimeSharpenModeQuality = 2
+
+const val AnimeModeA = 0
+const val AnimeModeB = 1
+const val AnimeModeC = 2
+const val AnimeModeAA = 3
+const val AnimeModeBB = 4
+const val AnimeModeCA = 5
+val AnimeModeNames = listOf("A", "B", "C", "A+A", "B+B", "C+A")
 
 const val MinSeekPreviewMakers = 1
 const val MaxSeekPreviewMakers = 6

@@ -2517,7 +2517,7 @@
     <!-- Player iOS video settings modal -->
     <string name="player_video_settings_title">Video</string>
     <string name="player_anime4k_title">Anime4K</string>
-    <string name="player_anime4k_badge_upscale">%1$dp → %2$dp</string>
+    <string name="player_anime4k_badge_upscale">%1$dp &gt; %2$dp</string>
     <string name="player_anime4k_badge_sharpen">Sharpen</string>
     <string name="player_anime4k_status_active">Active: %1$s</string>
     <string name="player_anime4k_status_inactive">Enabled, but not active for this video</string>
