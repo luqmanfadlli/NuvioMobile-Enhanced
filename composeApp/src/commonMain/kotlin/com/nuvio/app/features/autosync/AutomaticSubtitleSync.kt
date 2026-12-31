@@ -259,6 +259,11 @@ internal object AutomaticSubtitleSync {
         }
     }
 
+    internal fun appliedTimeline(sourceKey: String, subtitleUrl: String): AutoSyncTimelineRetimeResult? =
+        synchronized(resolvedCacheLock) {
+            resolvedCache.newest { it.sourceKey == sourceKey && it.subtitleKey.url == subtitleUrl }?.timeline
+        }
+
     internal fun clearCachesForTests() {
         synchronized(resolvedCacheLock) { resolvedCache.clear() }
         synchronized(parsedSubtitleCacheLock) { parsedSubtitleCache.clear() }

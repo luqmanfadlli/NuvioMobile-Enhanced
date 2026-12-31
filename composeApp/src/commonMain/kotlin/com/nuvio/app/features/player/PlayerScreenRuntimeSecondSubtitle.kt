@@ -14,10 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.features.autosync.AutoSyncAnalysisOutcome
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
 import com.nuvio.app.features.autosync.AutoSyncTimelineTimeMapper
 import com.nuvio.app.features.autosync.AutoSyncVia
 import com.nuvio.app.features.autosync.AutomaticSubtitleSync
+import com.nuvio.app.features.autosync.EmbeddedSubtitleTimelineLoader
 import com.nuvio.app.features.autosync.autoSyncCpuDispatcher
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -25,7 +28,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 
-private const val SECOND_SUBTITLE_TICK_MS = 50L
+private const val SECOND_SUBTITLE_TICK_MS = 20L
 private const val SECOND_SUBTITLE_POLL_MS = 100L
 private const val SECOND_SUBTITLE_MATCH_WAIT_MS = 300L
 private const val MAX_POSITION_GUESS_MS = 1_000L
@@ -149,32 +152,63 @@ private fun PlayerScreenRuntime.currentSubtitlePositionMs(): Long {
 private fun PlayerScreenRuntime.subtitleFileHeaders(url: String): Map<String, String> =
     externalSubtitles.firstOrNull { it.url == url }?.headers.orEmpty()
 
-private suspend fun PlayerScreenRuntime.matchSecondSubtitle(second: SecondSubtitleFile): List<SubtitleSyncCue>? {
-    val main = selectedAddonSubtitle.takeIf { useCustomSubtitles }
-    val timeline = (if (main != null) {
-        val file = mainSubtitleFile?.takeIf { it.url == main.url }
-            ?: loadSecondSubtitleFile(main.url, subtitleFileHeaders(main.url), main.language)
-            ?: return null
-        mainSubtitleFile = file
-        withContext(autoSyncCpuDispatcher) {
-            val reference = mainSubtitleRetiming?.takeIf { it.url == main.url }?.retime(file.dialogue) ?: file.dialogue
-            AutomaticSubtitleSync.alignToReference(reference, second.dialogue)
+private val PlayerScreenRuntime.subtitleReferenceSource: String?
+    get() = (if (activeTorrentInfoHash != null) p2pResolvedSourceUrl else activePlaybackSourceUrl)
+        ?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
+
+private suspend fun PlayerScreenRuntime.matchSecondSubtitle(second: SecondSubtitleFile): List<SubtitleSyncCue>? =
+    selectedAddonSubtitle.takeIf { useCustomSubtitles }
+        ?.let { matchToMainFile(second, it) }
+        ?: if (useCustomSubtitles) null else matchToVideoTrack(second)
+
+private suspend fun PlayerScreenRuntime.matchToMainFile(
+    second: SecondSubtitleFile,
+    main: AddonSubtitle,
+): List<SubtitleSyncCue>? {
+    val file = mainSubtitleFile?.takeIf { it.url == main.url }
+        ?: loadSecondSubtitleFile(main.url, subtitleFileHeaders(main.url), main.language)
+        ?: return null
+    mainSubtitleFile = file
+    val retiming = mainSubtitleRetiming?.takeIf { it.url == main.url && it.applied }
+    val applied = retiming?.takeIf { it.via == AutoSyncVia.EMBEDDED }?.let {
+        AutomaticSubtitleSync.appliedTimeline(subtitleReferenceSource.orEmpty(), main.url)
+    }
+    return withContext(autoSyncCpuDispatcher) {
+        val mapper = applied?.let(::AutoSyncTimelineTimeMapper)
+        fun shown(cues: List<SubtitleSyncCue>) = mapper?.retime(cues) ?: retiming?.retime(cues) ?: cues
+        val timeline = AutomaticSubtitleSync.alignToReference(shown(file.dialogue), second.dialogue)
+            ?: return@withContext null
+        snapToMainSubtitle(AutoSyncTimelineTimeMapper(timeline).retime(second.cues), shown(file.cues))
+    }
+}
+
+private suspend fun PlayerScreenRuntime.matchToVideoTrack(second: SecondSubtitleFile): List<SubtitleSyncCue>? {
+    val source = subtitleReferenceSource ?: return null
+    val headers = sanitizePlaybackHeaders(activeSourceHeaders)
+    val mainTrack = subtitleTracks.firstOrNull { it.index == selectedSubtitleIndex }
+    var outcome: AutoSyncAnalysisOutcome? = null
+    val timeline = AutomaticSubtitleSync.findTimelineRetime(
+        sourceKey = source,
+        sourceHeaders = headers,
+        selectedSubtitleUrl = second.url,
+        selectedSubtitleHeaders = subtitleFileHeaders(second.url),
+        selectedSubtitleBodyDeferred = CompletableDeferred(second.body),
+        preferredLanguage = mainTrack?.language,
+        onAnalysisOutcome = { outcome = it },
+        allowLiveReference = false,
+    )?.timeline
+    InAppLogger.info("SecondSubtitle", "Video timing matched=${timeline != null} outcome=${outcome ?: "none"}")
+    if (timeline == null) return null
+    val reference = EmbeddedSubtitleTimelineLoader.load(source, headers)?.tracks.orEmpty()
+        .filter { track ->
+            val language = mainTrack?.language
+            language != null && SubtitleLanguageMatching.matchesLanguageCode(track.language, language)
         }
-    } else {
-        val source = (if (activeTorrentInfoHash != null) p2pResolvedSourceUrl else activePlaybackSourceUrl)
-            ?.takeIf { it.startsWith("http://", true) || it.startsWith("https://", true) }
-            ?: return null
-        AutomaticSubtitleSync.findTimelineRetime(
-            sourceKey = source,
-            sourceHeaders = sanitizePlaybackHeaders(activeSourceHeaders),
-            selectedSubtitleUrl = second.url,
-            selectedSubtitleHeaders = subtitleFileHeaders(second.url),
-            selectedSubtitleBodyDeferred = CompletableDeferred(second.body),
-            preferredLanguage = subtitleTracks.firstOrNull { it.index == selectedSubtitleIndex }?.language,
-            allowLiveReference = playerController?.playbackEngine == AndroidPlaybackEngine.ExoPlayer,
-        )?.timeline
-    }) ?: return null
-    return withContext(autoSyncCpuDispatcher) { AutoSyncTimelineTimeMapper(timeline).retime(second.cues) }
+        .maxByOrNull { it.cues.size }
+    return withContext(autoSyncCpuDispatcher) {
+        val matched = AutoSyncTimelineTimeMapper(timeline).retime(second.cues)
+        if (reference == null) matched else snapToMainSubtitle(matched, reference.cues, reference.estimatedEndStartsMs)
+    }
 }
 
 @Composable
@@ -245,7 +279,7 @@ internal fun PlayerScreenRuntime.BindSecondSubtitleEffects() {
 
     val file = secondSubtitleFile
     val retiming = mainSubtitleRetiming?.takeIf { useCustomSubtitles && mainKey == "addon:${it.url}" }
-    LaunchedEffect(file, mainKey, retiming, activePlaybackSourceUrl, p2pResolvedSourceUrl) {
+    LaunchedEffect(playerController, file, mainKey, retiming, activePlaybackSourceUrl, p2pResolvedSourceUrl) {
         if (file == null || mainKey == null) return@LaunchedEffect
         secondSubtitleStatus = SecondSubtitleStatus.Matching
         delay(SECOND_SUBTITLE_MATCH_WAIT_MS)
@@ -258,7 +292,11 @@ internal fun PlayerScreenRuntime.BindSecondSubtitleEffects() {
         }
         if (matched != null) secondSubtitleOffsetMs = 0
         secondSubtitleCues = fixSubtitleSyncCuesForDisplay(matched ?: file.cues)
-        secondSubtitleStatus = if (matched != null) SecondSubtitleStatus.Matched else SecondSubtitleStatus.NotMatched
+        if (matched != null) {
+            secondSubtitleStatus = SecondSubtitleStatus.Matched
+        } else {
+            secondSubtitleStatus = SecondSubtitleStatus.NotMatched
+        }
     }
 
     val hidesSoundCues = subtitleStyle.stripSdh

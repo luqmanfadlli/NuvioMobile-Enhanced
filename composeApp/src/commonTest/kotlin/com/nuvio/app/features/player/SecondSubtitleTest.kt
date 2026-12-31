@@ -81,6 +81,19 @@ class SecondSubtitleTest {
     }
 
     @Test
+    fun linesStartAndEndWithTheMainOnes() {
+        val main = listOf(cue(1_000, 3_000), cue(5_000, 9_000), cue(20_000, 22_000))
+        val second = listOf(cue(1_180, 2_750), cue(4_900, 6_900), cue(7_000, 9_300), cue(12_000, 13_000), cue(21_000, 21_500))
+        val snapped = snapToMainSubtitle(second, main).map { it.startTimeMs to it.endTimeMs }
+        assertEquals(
+            listOf(1_000L to 3_000L, 5_000L to 6_900L, 7_000L to 9_000L, 12_000L to 13_000L, 21_000L to 22_000L),
+            snapped,
+        )
+        val estimated = snapToMainSubtitle(second.take(1), main, setOf(1_000L)).single()
+        assertEquals(1_000L to 2_750L, estimated.startTimeMs to estimated.endTimeMs)
+    }
+
+    @Test
     fun leavesAnUnrelatedSubtitleAlone() = runTest {
         assertNull(AutomaticSubtitleSync.alignToReference(movie(1), movie(2)))
     }
