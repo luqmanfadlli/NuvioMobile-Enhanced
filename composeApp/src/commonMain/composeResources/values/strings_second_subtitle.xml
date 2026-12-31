@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_slot_main">Main</string>
+    <string name="subtitle_slot_second">Second</string>
+    <string name="subtitle_second_timing">Timing</string>
+    <string name="subtitle_second_loading">Loading this subtitle…</string>
+    <string name="subtitle_second_matching">Matching the timing to the main subtitle…</string>
+    <string name="subtitle_second_matched">Timing matched to the main subtitle.</string>
+    <string name="subtitle_second_not_matched">Couldn\'t match the timing to the main subtitle. If the lines are off, adjust them here.</string>
+    <string name="subtitle_second_unavailable">Couldn\'t load this subtitle. Try another one.</string>
+    <string name="subtitle_second_video_timing">This subtitle is part of the video, so it uses the video\'s timing.</string>
+</resources>

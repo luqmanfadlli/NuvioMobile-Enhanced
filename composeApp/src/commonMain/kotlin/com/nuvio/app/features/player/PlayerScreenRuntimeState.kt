@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.addons.AddonPlayerAction
 import com.nuvio.app.features.addons.AddonPlayerEventTarget
 import com.nuvio.app.features.addons.AddonsUiState
+import com.nuvio.app.features.autosync.AutoSyncDetails
 import com.nuvio.app.features.autosync.AutoSyncOverride
 import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.details.MetaDetailsUiState
@@ -376,6 +377,15 @@ internal class PlayerScreenRuntime(
     var audioAmplificationDb by mutableStateOf(0)
     var centerMixLevelDb by mutableStateOf(0)
     var centerMixAvailable by mutableStateOf(false)
+    var secondSubtitle by mutableStateOf<SecondSubtitle?>(null)
+    var secondSubtitleRestorePending by mutableStateOf(true)
+    var secondSubtitleStatus by mutableStateOf(SecondSubtitleStatus.None)
+    var secondSubtitleOffsetMs by mutableStateOf(0)
+    var secondSubtitleFile by mutableStateOf<SecondSubtitleFile?>(null)
+    var mainSubtitleFile: SecondSubtitleFile? = null
+    var secondSubtitleCues by mutableStateOf<List<SubtitleSyncCue>>(emptyList())
+    var secondSubtitleText by mutableStateOf("")
+    var mainSubtitleRetiming by mutableStateOf<AutoSyncDetails?>(null)
     var subtitleAutoSyncState by mutableStateOf(SubtitleAutoSyncUiState())
     var subtitleSyncPanel by mutableStateOf<SubtitleSyncPanelState?>(null)
     val autoSyncOverrides = mutableMapOf<String, AutoSyncOverride>()

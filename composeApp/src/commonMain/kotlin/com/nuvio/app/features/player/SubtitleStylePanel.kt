@@ -424,7 +424,7 @@ private fun SubtitleSyncByEarAction(
 }
 
 @Composable
-private fun SubtitleHelperText(text: String) {
+internal fun SubtitleHelperText(text: String) {
     Text(
         text = text,
         color = Color.White.copy(alpha = 0.7f),
@@ -432,7 +432,7 @@ private fun SubtitleHelperText(text: String) {
     )
 }
 
-private fun formatSubtitleDelay(delayMs: Int): String {
+internal fun formatSubtitleDelay(delayMs: Int): String {
     val sign = if (delayMs >= 0) "+" else "-"
     val absoluteMs = abs(delayMs)
     val seconds = absoluteMs / 1000

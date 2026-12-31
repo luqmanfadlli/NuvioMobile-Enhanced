@@ -1465,6 +1465,21 @@ internal object AutomaticSubtitleSync {
         return result
     }
 
+    internal suspend fun alignToReference(
+        reference: List<SubtitleSyncCue>,
+        target: List<SubtitleSyncCue>,
+    ): AutoSyncTimelineRetimeResult? = evaluatePair(
+        label = "second subtitle",
+        url = "",
+        target = target,
+        rankedReference = RankedReferenceCandidate(
+            track = ReferenceTrack(key = "main subtitle", language = null, cues = reference),
+            cheapAffinity = 0.0,
+            suitability = 0.0,
+        ),
+        referenceActivityCache = mutableMapOf(),
+    ).match?.timeline?.takeIf { it.confident }
+
     private suspend fun evaluatePair(
         label: String,
         url: String,

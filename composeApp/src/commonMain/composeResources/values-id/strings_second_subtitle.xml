@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_slot_main">Utama</string>
+    <string name="subtitle_slot_second">Kedua</string>
+    <string name="subtitle_second_timing">Waktu</string>
+    <string name="subtitle_second_loading">Memuat subtitle ini…</string>
+    <string name="subtitle_second_matching">Mencocokkan waktu dengan subtitle utama…</string>
+    <string name="subtitle_second_matched">Waktu sudah cocok dengan subtitle utama.</string>
+    <string name="subtitle_second_not_matched">Waktunya tidak bisa dicocokkan dengan subtitle utama. Jika barisnya tidak pas, sesuaikan di sini.</string>
+    <string name="subtitle_second_unavailable">Subtitle ini tidak bisa dimuat. Coba yang lain.</string>
+    <string name="subtitle_second_video_timing">Subtitle ini bawaan video, jadi memakai waktu dari videonya.</string>
+</resources>
