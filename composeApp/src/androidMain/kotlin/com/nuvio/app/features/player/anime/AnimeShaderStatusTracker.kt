@@ -42,6 +42,6 @@ internal fun MpvShaderPlan.toAnimeEnhancementStatus(
         sourceHeight = input.height,
         outputWidth = outputSize.width,
         outputHeight = outputSize.height,
-        modeLabel = modeLabel,
+        modeLabel = modeLabel?.takeIf { upscale || !it.startsWith("C") },
     )
 }

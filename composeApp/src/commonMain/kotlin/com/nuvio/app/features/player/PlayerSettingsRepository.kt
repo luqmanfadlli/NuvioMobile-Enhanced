@@ -1996,6 +1996,23 @@ const val AnimeModeBB = 4
 const val AnimeModeCA = 5
 val AnimeModeNames = listOf("A", "B", "C", "A+A", "B+B", "C+A")
 
+internal fun availableAnimeModes(tier: Int): List<Int> = when (tier) {
+    AnimeSharpenModePerformance -> emptyList()
+    AnimeSharpenModeQuality -> AnimeModeNames.indices.toList()
+    else -> listOf(AnimeModeA, AnimeModeB, AnimeModeC)
+}
+
+internal fun effectiveAnimeMode(mode: Int, tier: Int): Int? {
+    val available = availableAnimeModes(tier)
+    if (available.isEmpty()) return null
+    if (mode in available) return mode
+    return when (mode) {
+        AnimeModeBB -> AnimeModeB
+        AnimeModeCA -> AnimeModeC
+        else -> AnimeModeA
+    }
+}
+
 const val MinSeekPreviewMakers = 1
 const val MaxSeekPreviewMakers = 6
 const val DefaultSeekPreviewMakers = 2

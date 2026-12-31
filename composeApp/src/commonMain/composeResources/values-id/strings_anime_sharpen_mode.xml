@@ -1,8 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="player_anime_sharpen_mode_title">Mode penajaman garis</string>
-    <string name="player_anime_sharpen_mode_desc">Pilih keseimbangan antara kualitas gambar dan kelancaran pemutaran.</string>
+    <string name="player_anime_mode_title">Mode penajaman garis</string>
+    <string name="player_anime_mode_a_desc">Mode A (Restore): Memulihkan garis yang tajam dan bersih serta mengurangi sedikit blur. Paling cocok untuk anime 1080p yang bersih.</string>
+    <string name="player_anime_mode_b_desc">Mode B (Soft): Merekonstruksi garis dengan lembut, tepi lebih halus, dan lebih sedikit ringing. Paling cocok untuk anime 720p atau yang garisnya lembut.</string>
+    <string name="player_anime_mode_c_desc">Mode C (Denoise): Membersihkan noise kompresi saat upscale dan menjaga tepi tetap tajam. Paling cocok untuk video berbintik atau berbitrate rendah.</string>
+    <string name="player_anime_mode_aa_desc">Mode A+A (Restore ganda): Memulihkan garis dua kali, sebelum dan sesudah upscale, untuk ketajaman maksimal pada sumber yang bersih.</string>
+    <string name="player_anime_mode_bb_desc">Mode B+B (Soft ganda): Menerapkan pemulihan garis lembut dua kali untuk merapatkan garis yang blur tanpa halo kasar.</string>
+    <string name="player_anime_mode_ca_desc">Mode C+A (Denoise + Restore): Membersihkan noise saat upscale, lalu memulihkan garis agar tepinya tajam.</string>
+    <string name="player_anime_sharpen_mode_title">Tingkat pemrosesan</string>
+    <string name="player_anime_sharpen_mode_desc">Pilih keseimbangan antara kualitas garis dan kelancaran pemutaran.</string>
     <string name="player_anime_sharpen_mode_performance">Performa</string>
     <string name="player_anime_sharpen_mode_balanced">Seimbang</string>
     <string name="player_anime_sharpen_mode_quality">Kualitas</string>
+    <string name="player_anime_sharpen_mode_performance_desc">Paling ringan, untuk ponsel dan tablet yang tersendat. Menjalankan satu tahap penajaman ringan dan upscale tidak melebihi resolusi layar.</string>
+    <string name="player_anime_sharpen_mode_balanced_desc">Disarankan untuk sebagian besar perangkat. Memulihkan garis sebelum ditajamkan dan upscale hingga minimal 1440p.</string>
+    <string name="player_anime_sharpen_mode_quality_desc">Garis juga digelapkan, dan mode ganda (A+A, B+B, C+A) tersedia. Paling cocok untuk perangkat flagship.</string>
 </resources>

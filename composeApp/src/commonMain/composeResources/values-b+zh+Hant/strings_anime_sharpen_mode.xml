@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="player_anime_sharpen_mode_title">線條銳化模式</string>
+    <string name="player_anime_sharpen_mode_title">處理等級</string>
     <string name="player_anime_sharpen_mode_desc">選擇畫質與播放流暢度之間的平衡。</string>
     <string name="player_anime_sharpen_mode_performance">效能</string>
     <string name="player_anime_sharpen_mode_balanced">平衡</string>

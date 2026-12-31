@@ -3169,7 +3169,7 @@
     <string name="library_watched_filter_unwatched">Belum ditonton</string>
     <string name="library_watched_filter_watched">Sudah ditonton</string>
     <string name="player_anime4k_badge_sharpen">Tajamkan</string>
-    <string name="player_anime4k_badge_upscale">%1$dp → %2$dp</string>
+    <string name="player_anime4k_badge_upscale">%1$dp &gt; %2$dp</string>
     <string name="player_anime4k_status_active">Aktif: %1$s</string>
     <string name="player_anime4k_status_inactive">Diaktifkan, tetapi tidak aktif untuk video ini</string>
     <string name="player_anime4k_status_off">Mati</string>

@@ -15,6 +15,8 @@ import com.nuvio.app.core.ui.NuvioTheme
 import com.nuvio.app.features.player.AnimeEnhancementBadge
 import com.nuvio.app.features.player.AnimeEnhancementPanel
 import com.nuvio.app.features.player.AnimeEnhancementStatus
+import com.nuvio.app.features.player.AnimeSharpenModePerformance
+import com.nuvio.app.features.player.AnimeSharpenModeQuality
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsStorage
 import org.junit.Rule
@@ -105,8 +107,15 @@ class AnimeEnhancementControlsTest {
         switches[1].performClick()
         compose.waitForIdle()
         assertTrue(PlayerSettingsRepository.uiState.value.androidAnimeLineSharpenEnabled)
-        compose.onNodeWithText("A+A").assertIsDisplayed()
-        compose.onNodeWithText("B+B").assertIsDisplayed()
-        compose.onNodeWithText("C+A").assertIsDisplayed()
+        compose.onNodeWithText("C").assertExists()
+        compose.onNodeWithText("A+A").assertDoesNotExist()
+        PlayerSettingsRepository.setAndroidAnimeSharpenMode(AnimeSharpenModeQuality)
+        compose.waitForIdle()
+        compose.onNodeWithText("A+A").assertExists()
+        compose.onNodeWithText("B+B").assertExists()
+        compose.onNodeWithText("C+A").assertExists()
+        PlayerSettingsRepository.setAndroidAnimeSharpenMode(AnimeSharpenModePerformance)
+        compose.waitForIdle()
+        compose.onNodeWithText("A").assertDoesNotExist()
     }
 }

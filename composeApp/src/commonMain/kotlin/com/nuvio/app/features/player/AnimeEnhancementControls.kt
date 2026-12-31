@@ -119,52 +119,57 @@ internal fun animeTierDescriptionRes(tier: Int): StringResource = when (tier) {
 internal fun AnimeModeAndTierSelector(
     selectedMode: Int,
     selectedTier: Int,
+    showModes: Boolean,
     enabled: Boolean = true,
     onModeSelected: (Int) -> Unit = PlayerSettingsRepository::setAndroidAnimeMode,
     onTierSelected: (Int) -> Unit = PlayerSettingsRepository::setAndroidAnimeSharpenMode,
     modifier: Modifier = Modifier,
 ) {
+    val modes = availableAnimeModes(selectedTier)
+    val runningMode = if (showModes) effectiveAnimeMode(selectedMode, selectedTier) else null
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text(
-            text = stringResource(Res.string.player_anime_mode_title),
-            color = MaterialTheme.colorScheme.onSurface,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AnimeModeNames.forEachIndexed { index, label ->
-                FilterChip(
-                    selected = selectedMode == index,
-                    enabled = enabled,
-                    onClick = { onModeSelected(index) },
-                    label = { Text(label) },
-                )
+        if (runningMode != null) {
+            Text(
+                text = stringResource(Res.string.player_anime_mode_title),
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                modes.forEach { mode ->
+                    FilterChip(
+                        selected = runningMode == mode,
+                        enabled = enabled,
+                        onClick = { onModeSelected(mode) },
+                        label = { Text(AnimeModeNames[mode]) },
+                    )
+                }
             }
-        }
-        Text(
-            text = stringResource(animeModeDescriptionRes(selectedMode)),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
-                    RoundedCornerShape(8.dp),
-                )
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-        )
+            Text(
+                text = stringResource(animeModeDescriptionRes(runningMode)),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        RoundedCornerShape(8.dp),
+                    )
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            )
 
-        Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(2.dp))
+        }
 
         Text(
             text = stringResource(Res.string.player_anime_sharpen_mode_title),
@@ -266,10 +271,11 @@ internal fun AnimeEnhancementPanel(
                     checked = settings.androidAnimeLineSharpenEnabled,
                     onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
                 )
-                if (settings.androidAnimeLineSharpenEnabled) {
+                if (enabled) {
                     AnimeModeAndTierSelector(
                         selectedMode = settings.androidAnimeMode,
                         selectedTier = settings.androidAnimeSharpenMode,
+                        showModes = settings.androidAnimeLineSharpenEnabled,
                     )
                 }
             }

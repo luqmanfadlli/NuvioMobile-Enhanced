@@ -11,9 +11,9 @@
     <string name="player_anime_sharpen_mode_title">Processing tier</string>
     <string name="player_anime_sharpen_mode_desc">Choose the balance between line quality and smooth playback.</string>
     <string name="player_anime_sharpen_mode_performance">Performance</string>
-    <string name="player_anime_sharpen_mode_performance_desc">Ultra-fast for phones and tablets. Runs the crisp 1-pass line sharpener and avoids forced 4K upscaling to eliminate lag.</string>
+    <string name="player_anime_sharpen_mode_performance_desc">Fastest, for phones and tablets that lag. Runs one light sharpening pass and upscales no further than your screen resolution.</string>
     <string name="player_anime_sharpen_mode_balanced">Balanced</string>
-    <string name="player_anime_sharpen_mode_balanced_desc">Recommended for mid/high devices. Adds CNN restoration with fast line sharpening before upscaling, capped to your screen size.</string>
+    <string name="player_anime_sharpen_mode_balanced_desc">Recommended for most devices. Restores lines before sharpening and upscales to at least 1440p.</string>
     <string name="player_anime_sharpen_mode_quality">Quality</string>
-    <string name="player_anime_sharpen_mode_quality_desc">Maximum ink darkening, line sharpening, and double-pass restoration. Best on flagship GPUs and high-resolution displays.</string>
+    <string name="player_anime_sharpen_mode_quality_desc">Also darkens lines and adds the double modes (A+A, B+B, C+A). Best on flagship devices.</string>
 </resources>

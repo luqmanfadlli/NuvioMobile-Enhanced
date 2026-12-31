@@ -8,10 +8,16 @@ import androidx.media3.common.Effect
 import androidx.media3.common.util.UnstableApi
 import com.nuvio.app.features.player.AnimeEnhancementStatus
 import com.nuvio.app.features.player.AnimeModeA
+import com.nuvio.app.features.player.AnimeModeAA
+import com.nuvio.app.features.player.AnimeModeB
+import com.nuvio.app.features.player.AnimeModeBB
+import com.nuvio.app.features.player.AnimeModeC
+import com.nuvio.app.features.player.AnimeModeCA
 import com.nuvio.app.features.player.AnimeModeNames
 import com.nuvio.app.features.player.AnimeSharpenModePerformance
 import com.nuvio.app.features.player.AnimeSharpenModeQuality
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.effectiveAnimeMode
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
@@ -19,10 +25,10 @@ import kotlin.math.min
 internal object AnimeShaders {
     private const val TAG = "AnimeShaders"
     private const val ASSET_DIR = "anime4k"
+    private const val MINIMUM_TARGET_DIR = "min1440"
     private const val RESTORE_SHADER = "Anime4K_Restore_CNN_S.glsl"
     private const val RESTORE_SOFT_SHADER = "Anime4K_Restore_CNN_Soft_S.glsl"
     private const val DARKEN_SHADER = "Anime4K_Darken_HQ.glsl"
-    private const val THIN_SHADER = "Anime4K_Thin_HQ.glsl"
     private const val UPSCALE_SHADER = "Anime4K_Upscale_CNN_x2_S.glsl"
     private const val DENOISE_UPSCALE_SHADER = "Anime4K_Upscale_Denoise_CNN_x2_S.glsl"
     private const val FINAL_SHARPEN_SHADER = "Nuvio_Line_Sharpen.glsl"
@@ -30,7 +36,7 @@ internal object AnimeShaders {
     const val MINIMUM_UPSCALE_LONG_SIDE = 2560
     const val MINIMUM_UPSCALE_SHORT_SIDE = 1440
 
-    private class Chain(
+    internal class Chain(
         val before: List<String>,
         val upscale: List<String>,
         val after: List<String>,
@@ -39,99 +45,67 @@ internal object AnimeShaders {
         val names: List<String> get() = before + upscale + after
     }
 
-    private fun effectiveMode(context: Context): Int {
-        val state = PlayerSettingsRepository.uiState.value
-        val requested = state.androidAnimeMode.coerceIn(AnimeModeNames.indices)
-        val neededAsset = when (AnimeModeNames[requested]) {
-            "B", "B+B" -> RESTORE_SOFT_SHADER
-            "C", "C+A" -> DENOISE_UPSCALE_SHADER
-            else -> return requested
-        }
-        val bundled = runCatching {
-            context.assets.list(ASSET_DIR)?.contains(neededAsset) == true
-        }.getOrDefault(false)
-        return if (bundled) requested else AnimeModeA
-    }
+    fun usesMinimumUpscaleTarget(tier: Int): Boolean = tier != AnimeSharpenModePerformance
 
-    private fun useMinimumUpscaleTarget(tier: Int): Boolean =
-        tier == AnimeSharpenModeQuality
-
-    private fun chain(
-        context: Context,
-        upscaleEnabled: Boolean,
-        lineSharpenEnabled: Boolean,
-    ): Chain {
-        val tier = PlayerSettingsRepository.uiState.value.androidAnimeSharpenMode
-        val baseUpscaler = if (upscaleEnabled) listOf(UPSCALE_SHADER) else emptyList()
+    fun chain(mode: Int, tier: Int, upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): Chain {
         if (!lineSharpenEnabled) {
-            return Chain(before = emptyList(), upscale = baseUpscaler, after = emptyList(), modeLabel = null)
-        }
-
-        val modeIndex = effectiveMode(context)
-        val modeName = AnimeModeNames[modeIndex]
-
-        // Performance tier: ultra-fast for mobile/budget GPUs (e.g. Galaxy Tab A9 / Mali-G57).
-        // Runs our crisp 1-pass CAS line sharpener with zero heavy CNN restore/darken/thin stalls.
-        if (tier == AnimeSharpenModePerformance) {
-            val fastUpscale = if (upscaleEnabled && modeName.startsWith("C")) {
-                listOf(DENOISE_UPSCALE_SHADER)
-            } else {
-                baseUpscaler
-            }
             return Chain(
-                before = listOf(FINAL_SHARPEN_SHADER),
-                upscale = fastUpscale,
+                before = emptyList(),
+                upscale = if (upscaleEnabled) listOf(UPSCALE_SHADER) else emptyList(),
                 after = emptyList(),
-                modeLabel = modeName,
+                modeLabel = null,
             )
         }
-
-        val primaryRestore = when (modeName) {
-            "A", "A+A" -> RESTORE_SHADER
-            "B", "B+B" -> RESTORE_SOFT_SHADER
+        val runningMode = effectiveAnimeMode(mode, tier)
+        val restore = when (runningMode) {
+            AnimeModeA, AnimeModeAA -> RESTORE_SHADER
+            AnimeModeB, AnimeModeBB -> RESTORE_SOFT_SHADER
             else -> null
         }
-
-        val upscale = if (upscaleEnabled && modeName.startsWith("C")) {
-            listOf(DENOISE_UPSCALE_SHADER)
-        } else {
-            baseUpscaler
+        val secondRestore = when (runningMode) {
+            AnimeModeAA, AnimeModeCA -> RESTORE_SHADER
+            AnimeModeBB -> RESTORE_SOFT_SHADER
+            else -> null
         }
-
-        // Run sharpen and line-strengthening passes BEFORE x2 upscale so the GPU
-        // processes ~4x fewer pixels and avoids stutter or audio/subtitle desync.
-        val before = buildList {
-            primaryRestore?.let(::add)
-            if (tier == AnimeSharpenModeQuality) {
-                add(DARKEN_SHADER)
-            }
-            add(FINAL_SHARPEN_SHADER)
+        val upscaler = when (runningMode) {
+            AnimeModeC, AnimeModeCA -> DENOISE_UPSCALE_SHADER
+            else -> UPSCALE_SHADER
         }
-
-        // Extra post-upscale restoration only for double-pass modes on Quality tier.
-        val after = buildList {
-            if (tier == AnimeSharpenModeQuality) {
-                when (modeName) {
-                    "A+A", "C+A" -> add(RESTORE_SHADER)
-                    "B+B" -> add(RESTORE_SOFT_SHADER)
-                }
-            }
-        }
-
-        return Chain(before = before, upscale = upscale, after = after, modeLabel = modeName)
+        return Chain(
+            before = listOfNotNull(
+                restore,
+                DARKEN_SHADER.takeIf { tier == AnimeSharpenModeQuality },
+                FINAL_SHARPEN_SHADER,
+            ),
+            upscale = if (upscaleEnabled) listOf(upscaler) else emptyList(),
+            after = listOfNotNull(secondRestore),
+            modeLabel = runningMode?.let(AnimeModeNames::get),
+        )
     }
 
-    fun shaderNames(context: Context, upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): List<String> =
-        chain(context, upscaleEnabled, lineSharpenEnabled).names
+    private fun currentTier(): Int = PlayerSettingsRepository.uiState.value.androidAnimeSharpenMode
+
+    private fun currentChain(upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): Chain =
+        chain(
+            mode = PlayerSettingsRepository.uiState.value.androidAnimeMode,
+            tier = currentTier(),
+            upscaleEnabled = upscaleEnabled,
+            lineSharpenEnabled = lineSharpenEnabled,
+        )
 
     fun mpvShaderPaths(context: Context, upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): List<String> {
-        val names = shaderNames(context, upscaleEnabled, lineSharpenEnabled)
+        val names = currentChain(upscaleEnabled, lineSharpenEnabled).names
         if (names.isEmpty()) return emptyList()
-        val forceMinTarget = useMinimumUpscaleTarget(PlayerSettingsRepository.uiState.value.androidAnimeSharpenMode)
-        val directory = File(context.filesDir, ASSET_DIR)
+        val minimumTarget = usesMinimumUpscaleTarget(currentTier())
+        val shaderDirectory = File(context.filesDir, ASSET_DIR)
         return names.mapNotNull { name ->
             runCatching {
-                val bytes = shaderSource(context, name, forceMinTarget).toByteArray()
+                val bytes = shaderSource(context, name, minimumTarget).toByteArray()
+                val directory = if (minimumTarget && isUpscaler(name)) {
+                    File(shaderDirectory, MINIMUM_TARGET_DIR)
+                } else {
+                    shaderDirectory
+                }
                 directory.mkdirs()
                 val file = File(directory, name)
                 if (!file.exists() || !file.readBytes().contentEquals(bytes)) {
@@ -169,7 +143,7 @@ internal object AnimeShaders {
                     displayShortSide = shortSide,
                     statusTracker = statusTracker,
                     modeLabel = passes.modeLabel,
-                    forceMinimumUpscaleTarget = useMinimumUpscaleTarget(PlayerSettingsRepository.uiState.value.androidAnimeSharpenMode),
+                    forceMinimumUpscaleTarget = usesMinimumUpscaleTarget(currentTier()),
                 ),
             )
         }.onFailure { error ->
@@ -210,9 +184,9 @@ internal object AnimeShaders {
     )
 
     private fun orderedPasses(context: Context, upscaleEnabled: Boolean, lineSharpenEnabled: Boolean): OrderedPasses {
-        val forceMinTarget = useMinimumUpscaleTarget(PlayerSettingsRepository.uiState.value.androidAnimeSharpenMode)
-        val shaderChain = chain(context, upscaleEnabled, lineSharpenEnabled)
-        fun parse(names: List<String>) = names.flatMap { parsedShader(context, it, forceMinTarget) }
+        val minimumTarget = usesMinimumUpscaleTarget(currentTier())
+        val shaderChain = currentChain(upscaleEnabled, lineSharpenEnabled)
+        fun parse(names: List<String>) = names.flatMap { parsedShader(context, it, minimumTarget) }
         val before = parse(shaderChain.before)
         val upscale = parse(shaderChain.upscale)
         val after = parse(shaderChain.after)
@@ -224,27 +198,30 @@ internal object AnimeShaders {
         )
     }
 
+    private fun isUpscaler(name: String): Boolean =
+        name == UPSCALE_SHADER || name == DENOISE_UPSCALE_SHADER
+
     private val parsedShaders = mutableMapOf<String, List<MpvUserShaderPass>>()
 
     @Synchronized
     private fun parsedShader(
         context: Context,
         name: String,
-        forceMinTarget: Boolean,
+        minimumTarget: Boolean,
     ): List<MpvUserShaderPass> {
-        val cacheKey = if (forceMinTarget && (name == UPSCALE_SHADER || name == DENOISE_UPSCALE_SHADER)) {
+        val cacheKey = if (minimumTarget && isUpscaler(name)) {
             "$name#min1440"
         } else {
             name
         }
         return parsedShaders.getOrPut(cacheKey) {
-            MpvUserShaderParser.parse(shaderSource(context, name, forceMinTarget))
+            MpvUserShaderParser.parse(shaderSource(context, name, minimumTarget))
         }
     }
 
-    private fun shaderSource(context: Context, name: String, forceMinTarget: Boolean): String {
+    private fun shaderSource(context: Context, name: String, minimumTarget: Boolean): String {
         val source = context.assets.open("$ASSET_DIR/$name").bufferedReader().use { it.readText() }
-        return if (forceMinTarget && (name == UPSCALE_SHADER || name == DENOISE_UPSCALE_SHADER)) {
+        return if (minimumTarget && isUpscaler(name)) {
             withMinimumUpscaleTarget(source)
         } else {
             source

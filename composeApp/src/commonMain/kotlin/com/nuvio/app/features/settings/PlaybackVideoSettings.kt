@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.player.AnimeModeAndTierSelector
 import com.nuvio.app.features.player.AndroidLibmpvVideoOutput
 import com.nuvio.app.features.player.AndroidPlaybackEngine
 import com.nuvio.app.features.player.IosHardwareDecoderMode
@@ -138,11 +139,12 @@ internal fun PlaybackVideoSettings(
                         isTablet = isTablet,
                         onCheckedChange = PlayerSettingsRepository::setAndroidAnimeLineSharpenEnabled,
                     )
-                    if (settings.androidAnimeLineSharpenEnabled) {
+                    if (settings.androidAnimeUpscaleEnabled || settings.androidAnimeLineSharpenEnabled) {
                         SettingsGroupDivider(isTablet = isTablet)
-                        com.nuvio.app.features.player.AnimeModeAndTierSelector(
+                        AnimeModeAndTierSelector(
                             selectedMode = settings.androidAnimeMode,
                             selectedTier = settings.androidAnimeSharpenMode,
+                            showModes = settings.androidAnimeLineSharpenEnabled,
                             enabled = decoderEnabled,
                             modifier = Modifier.padding(horizontal = if (isTablet) 20.dp else 16.dp, vertical = 12.dp),
                         )
