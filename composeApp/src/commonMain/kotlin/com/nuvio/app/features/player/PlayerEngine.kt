@@ -57,6 +57,9 @@ interface PlayerEngineController {
      */
     fun setKeyboardShortcutHandler(handler: ((PlayerKeyboardShortcut) -> Unit)?) {}
     fun setSubtitleDelayMs(delayMs: Int) {}
+    val supportsSecondSubtitleTrack: Boolean get() = false
+    fun selectSecondSubtitleTrack(index: Int, delayMs: Int) {}
+    suspend fun secondSubtitleText(): String = ""
     val supportsAssStyleCustomization: Boolean get() = false
     val rendersAssNatively: Boolean get() = false
     /** Whether [setAudioDelayMs] has an effect; the player hides the audio delay control otherwise. */

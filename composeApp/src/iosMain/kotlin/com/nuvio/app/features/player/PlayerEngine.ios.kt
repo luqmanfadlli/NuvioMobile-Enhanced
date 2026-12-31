@@ -433,6 +433,17 @@ actual fun PlatformPlayerSurface(
                 bridge.setSubtitleDelayMs(targetMs)
             }
 
+            override val supportsSecondSubtitleTrack = true
+
+            override fun selectSecondSubtitleTrack(index: Int, delayMs: Int) {
+                val trackId = (0 until bridge.getSubtitleTrackCount())
+                    .firstOrNull { bridge.getSubtitleTrackIndex(it) == index }
+                    ?.let { bridge.getSubtitleTrackId(it).toIntOrNull() }
+                bridge.selectSecondSubtitleTrack(trackId = trackId ?: -1, delayMs = delayMs)
+            }
+
+            override suspend fun secondSubtitleText(): String = bridge.getProperty("secondary-sub-text")
+
             override val supportsAssStyleCustomization = true
 
             override val rendersAssNatively = true
