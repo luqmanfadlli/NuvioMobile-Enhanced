@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import com.nuvio.app.features.catalog.CatalogTarget
 import com.nuvio.app.features.details.MetaDetailsScreen
+import com.nuvio.app.features.details.PersonCreditField
 import com.nuvio.app.features.details.PersonDetailScreen
 import com.nuvio.app.features.details.TmdbEntityBrowseScreen
 import com.nuvio.app.features.home.MetaPreview
@@ -130,14 +131,12 @@ internal fun DetailsDestination(
                         personName = person.name,
                         personPhoto = person.photo,
                         castAvatarTransitionKey = avatarTransitionKey,
-                        preferCrew = person.role?.let {
-                            it.equals("Director", ignoreCase = true) ||
-                                it.equals(directorRole, ignoreCase = true) ||
-                                it.equals("Writer", ignoreCase = true) ||
-                                it.equals(writerRole, ignoreCase = true) ||
-                                it.equals("Creator", ignoreCase = true) ||
-                                it.equals(creatorRole, ignoreCase = true)
-                        } ?: false,
+                        creditField = when {
+                            person.role.isRole("Director", directorRole) -> PersonCreditField.Directing
+                            person.role.isRole("Writer", writerRole) -> PersonCreditField.Writing
+                            person.role.isRole("Creator", creatorRole) -> PersonCreditField.Creator
+                            else -> PersonCreditField.Acting
+                        }.name,
                     ),
                 )
             }
@@ -175,7 +174,7 @@ internal fun PersonDestination(
         personName = route.personName,
         initialProfilePhoto = route.personPhoto,
         avatarTransitionKey = route.castAvatarTransitionKey,
-        preferCrew = route.preferCrew,
+        creditField = PersonCreditField.entries.firstOrNull { it.name == route.creditField },
         onBack = onBack,
         onOpenMeta = rememberOpenMeta(navController),
         sharedTransitionScope = sharedTransitionScope,
@@ -200,3 +199,6 @@ internal fun EntityDestination(
         modifier = Modifier.fillMaxSize(),
     )
 }
+
+private fun String?.isRole(name: String, localizedName: String): Boolean =
+    equals(name, ignoreCase = true) || equals(localizedName, ignoreCase = true)

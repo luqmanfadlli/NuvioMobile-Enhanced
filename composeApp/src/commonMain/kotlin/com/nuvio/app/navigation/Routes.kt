@@ -48,7 +48,7 @@ data class PersonDetailRoute(
     val personName: String,
     val personPhoto: String? = null,
     val castAvatarTransitionKey: String? = null,
-    val preferCrew: Boolean = false,
+    val creditField: String? = null,
 ) : AppRoute {
     override val title: String
         get() = personName

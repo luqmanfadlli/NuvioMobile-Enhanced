@@ -189,15 +189,12 @@ fun com.nuvio.app.features.tmdb.TmdbEntityBrowseData.withCustomPosterUrls(
 }
 
 /**
- * Applies custom poster URL overlay to [movieCredits] and [tvCredits]
- * inside a [PersonDetail].
+ * Applies custom poster URL overlay to the credits of a [PersonDetail].
  */
 fun com.nuvio.app.features.details.PersonDetail.withCustomPosterUrls(
     pattern: String
 ): com.nuvio.app.features.details.PersonDetail {
     if (pattern.isBlank()) return this
-    return copy(
-        movieCredits = movieCredits.withCustomPosterUrls(pattern),
-        tvCredits = tvCredits.withCustomPosterUrls(pattern),
-    )
+    val items = credits.map { it.item }.withCustomPosterUrls(pattern)
+    return copy(credits = credits.zip(items) { credit, item -> credit.copy(item = item) })
 }

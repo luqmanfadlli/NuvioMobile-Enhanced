@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="person_credits_known_for">Dikenal lewat</string>
+    <string name="person_credit_as">sebagai %1$s</string>
+    <string name="person_credit_field_acting">Akting</string>
+    <string name="person_credit_field_voice">Pengisi suara</string>
+    <string name="person_credit_field_directing">Penyutradaraan</string>
+    <string name="person_credit_field_writing">Penulisan</string>
+    <string name="person_credit_field_creator">Kreator</string>
+    <string name="person_credit_field_production">Produksi</string>
+    <string name="person_credit_field_sound">Tata suara</string>
+    <string name="person_credit_field_camera">Kamera</string>
+    <string name="person_credit_field_editing">Penyuntingan</string>
+    <string name="person_credit_field_art">Tata artistik</string>
+    <string name="person_credit_field_visual_effects">Efek visual</string>
+    <string name="person_credit_field_lighting">Tata cahaya</string>
+    <string name="person_credit_field_costume">Kostum &amp; rias</string>
+    <string name="person_credit_field_crew">Kru</string>
+    <string name="person_credit_field_appearances">Penampilan</string>
+</resources>
