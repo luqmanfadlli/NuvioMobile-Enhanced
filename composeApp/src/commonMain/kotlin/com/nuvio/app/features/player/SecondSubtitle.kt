@@ -30,6 +30,9 @@ internal data class SecondSubtitleUiState(
     val tracks: List<SubtitleTrack> = emptyList(),
     val addonSubtitles: List<AddonSubtitle> = emptyList(),
     val isAvailable: Boolean = false,
+    val isStacked: Boolean = true,
+    val canBeStacked: Boolean = true,
+    val stripsSdh: Boolean = false,
 )
 
 internal class SecondSubtitleFile(val url: String, val body: String, val cues: List<SubtitleSyncCue>) {

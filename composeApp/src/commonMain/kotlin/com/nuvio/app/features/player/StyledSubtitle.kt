@@ -2,6 +2,7 @@ package com.nuvio.app.features.player
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,11 +11,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
@@ -22,6 +26,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -51,7 +56,10 @@ internal fun StyledSubtitleOverlay(
     videoAspectRatio: Float = 0f,
     videoResizeMode: PlayerResizeMode = PlayerResizeMode.Fit,
     controlsVisible: Boolean = false,
+    drawsText: Boolean = true,
 ) {
+    val stack = LocalSecondSubtitleStack.current
+    if (stack != null) SideEffect { stack.isMainDrawn = drawsText }
     val fontFamily = rememberSubtitleFontFamily(style.appearance.fontId)
     val density = LocalDensity.current
     val animatedControlsLiftState = androidx.compose.animation.core.animateDpAsState(
@@ -59,7 +67,8 @@ internal fun StyledSubtitleOverlay(
         animationSpec = androidx.compose.animation.core.tween(durationMillis = 200),
         label = "subtitleControlsLift",
     )
-    if (cues.isEmpty) return
+    val secondText = stack?.takeIf { it.isOn }?.text
+    if (cues.isEmpty && secondText.isNullOrEmpty()) return
     BoxWithConstraints(modifier.fillMaxSize()) {
         val containerWidthPx = with(density) { maxWidth.toPx() }
         val containerHeightPx = with(density) { maxHeight.toPx() }
@@ -75,7 +84,49 @@ internal fun StyledSubtitleOverlay(
             .coerceAtMost(maxHeight * 0.45f)
         val topInset = maxHeight * TOP_SUBTITLE_INSET_FRACTION
         val sideInset = maxWidth * SIDE_SUBTITLE_INSET_FRACTION
-        cues.blocks.forEach { block ->
+        val (stacked, placed) = cues.blocks.partition {
+            secondText != null && it.vertical == SubtitleVerticalPosition.BOTTOM
+        }
+        if (secondText != null) {
+            val secondStyle = remember(style) { style.forSecondSubtitle() }
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .padding(start = 16.dp * scale, end = 16.dp * scale, bottom = bottomInset),
+            ) {
+                stacked.forEach { block ->
+                    StyledSubtitleText(
+                        text = block.text,
+                        style = style,
+                        modifier = Modifier.padding(
+                            horizontal = if (block.horizontal == SubtitleHorizontalPosition.CENTER) 0.dp else sideInset,
+                        ),
+                        scale = scale,
+                        videoWidthPx = fittedVideoBounds.width.coerceAtMost(containerWidthPx),
+                        videoHeightPx = fittedVideoBounds.height.coerceAtMost(containerHeightPx),
+                        fontFamily = fontFamily,
+                        horizontal = block.horizontal,
+                        joinsLines = true,
+                    )
+                }
+                Box {
+                    listOf(false to "Ag", true to secondText).forEach { (isShown, line) ->
+                        if (line.isNotEmpty()) {
+                            StyledSubtitleText(
+                                text = AnnotatedString(line),
+                                style = secondStyle,
+                                modifier = if (isShown) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+                                scale = scale,
+                                videoWidthPx = fittedVideoBounds.width.coerceAtMost(containerWidthPx),
+                                videoHeightPx = fittedVideoBounds.height.coerceAtMost(containerHeightPx),
+                                fontFamily = fontFamily,
+                                joinsLines = true,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        placed.forEach { block ->
             val horizontalInset = 16.dp * scale + if (block.horizontal == SubtitleHorizontalPosition.CENTER) 0.dp else sideInset
             Box(
                 Modifier.fillMaxSize().padding(
@@ -149,6 +200,7 @@ internal fun StyledSubtitleText(
     videoHeightPx: Float = SUBTITLE_BLUR_REFERENCE_HEIGHT_PX,
     fontFamily: FontFamily = rememberSubtitleFontFamily(style.appearance.fontId),
     horizontal: SubtitleHorizontalPosition = SubtitleHorizontalPosition.CENTER,
+    joinsLines: Boolean = false,
 ) {
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
@@ -194,6 +246,13 @@ internal fun StyledSubtitleText(
         val availableTextWidth = (availableWidth - paddingX * 2 - edgePaddingPx * 2).coerceAtLeast(1f).toInt()
         val textConstraints = Constraints(maxWidth = availableTextWidth)
         val textAlpha = style.textColor.alpha
+        val text = if (joinsLines) {
+            joinedSubtitleLines(text)?.takeIf {
+                measurer.measure(text = it, style = textStyle, constraints = textConstraints).lineCount == 1
+            } ?: text
+        } else {
+            text
+        }
         val layout = measurer.measure(
             text = text.mapColors { subtitleFileColor(it, textAlpha) },
             style = textStyle,

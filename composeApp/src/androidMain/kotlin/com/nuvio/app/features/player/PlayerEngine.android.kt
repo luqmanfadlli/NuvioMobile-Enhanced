@@ -2121,6 +2121,7 @@ private fun ExoPlayerSurface(
             videoAspectRatio = videoAspectRatio,
             videoResizeMode = resizeMode,
             controlsVisible = controlsVisible,
+            drawsText = subtitlePresenter.drawsText,
         )
     }
 }
@@ -2680,6 +2681,7 @@ private fun LibmpvPlayerSurface(
                 videoAspectRatio = view.subtitleVideoAspectRatio,
                 videoResizeMode = resizeMode,
                 controlsVisible = controlsVisible,
+                drawsText = view.drawsSubtitleText,
             )
         }
     }
@@ -2749,6 +2751,8 @@ private class NuvioLibmpvView(
     var subtitleCues by mutableStateOf(StyledSubtitleCues())
         private set
     var subtitleStyle by mutableStateOf(SubtitleStyleState.DEFAULT)
+        private set
+    var drawsSubtitleText by mutableStateOf(false)
         private set
     private var appliedSubtitleStyle = SubtitleStyleState.DEFAULT
     private var styledSubtitleVisible = false
@@ -2828,6 +2832,7 @@ private class NuvioLibmpvView(
                 if (!released.get()) {
                     subtitleCues = cues
                     subtitleStyle = style
+                    drawsSubtitleText = styled
                 }
             }
         }

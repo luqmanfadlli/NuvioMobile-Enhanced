@@ -4,7 +4,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -12,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.nuvio.app.features.autosync.AutoSyncSdhCueFilter
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
 import com.nuvio.app.features.autosync.AutoSyncTimelineTimeMapper
 import com.nuvio.app.features.autosync.AutoSyncVia
@@ -23,9 +24,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
 
-private const val SECOND_SUBTITLE_SCALE = 0.85f
 private const val SECOND_SUBTITLE_TICK_MS = 50L
 private const val SECOND_SUBTITLE_POLL_MS = 100L
 private const val SECOND_SUBTITLE_MATCH_WAIT_MS = 300L
@@ -68,7 +67,26 @@ internal val PlayerScreenRuntime.secondSubtitleUiState: SecondSubtitleUiState
         tracks = secondSubtitleTracks,
         addonSubtitles = secondAddonSubtitles,
         isAvailable = mainSubtitleKey != null,
+        isStacked = subtitleStyle.secondStacked,
+        canBeStacked = isMainSubtitleText,
+        stripsSdh = subtitleStyle.stripSdh,
     )
+
+private val PlayerScreenRuntime.isMainSubtitleText: Boolean
+    get() = when {
+        useCustomSubtitles -> selectedAddonSubtitle?.formatBadge == null
+        hasBurnedInServerSubtitle -> false
+        else -> subtitleTracks.firstOrNull { it.index == selectedSubtitleIndex }?.formatBadge == null
+    }
+
+internal val PlayerScreenRuntime.needsAppDrawnMainSubtitle: Boolean
+    get() = subtitleStyle.secondStacked && isMainSubtitleText && activeSecondSubtitle != null
+
+internal fun PlayerScreenRuntime.setSecondSubtitleStacked(stacked: Boolean) =
+    PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(secondStacked = stacked))
+
+internal fun PlayerScreenRuntime.setSubtitleSdhStripped(stripped: Boolean) =
+    PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(stripSdh = stripped))
 
 internal fun PlayerScreenRuntime.resetSecondSubtitle() {
     secondSubtitle = null
@@ -208,11 +226,11 @@ internal fun PlayerScreenRuntime.BindSecondSubtitleEffects() {
         secondSubtitleStatus = SecondSubtitleStatus.None
         try {
             while (true) {
-                secondSubtitleText = controller.secondSubtitleText().trim()
+                secondSubtitleStack.text = controller.secondSubtitleText().trim()
                 delay(SECOND_SUBTITLE_POLL_MS)
             }
         } finally {
-            secondSubtitleText = ""
+            secondSubtitleStack.text = ""
         }
     }
 
@@ -252,44 +270,56 @@ internal fun PlayerScreenRuntime.BindSecondSubtitleEffects() {
 
     val hidesSoundCues = subtitleStyle.stripSdh
     val cues = remember(secondSubtitleCues, hidesSoundCues) {
-        if (hidesSoundCues) secondSubtitleCues.filterNot { AutoSyncSdhCueFilter.isPureSdhCueText(it.text) } else secondSubtitleCues
+        if (hidesSoundCues) {
+            secondSubtitleCues.mapNotNull { cue -> SubtitleSdhFilter.filter(cue.text)?.let { cue.copy(text = it) } }
+        } else {
+            secondSubtitleCues
+        }
     }
     LaunchedEffect(cues) {
         if (cues.isEmpty()) return@LaunchedEffect
         try {
             while (true) {
                 val positionMs = currentSubtitlePositionMs() - subtitleDelayMs - secondSubtitleOffsetMs
-                secondSubtitleText = shownSecondSubtitleText(cues, positionMs)
+                secondSubtitleStack.text = shownSecondSubtitleText(cues, positionMs)
                 delay(SECOND_SUBTITLE_TICK_MS)
             }
         } finally {
-            secondSubtitleText = ""
+            secondSubtitleStack.text = ""
         }
     }
 }
 
 @Composable
-internal fun PlayerScreenRuntime.SecondSubtitleOverlay(controlsVisible: Boolean, modifier: Modifier = Modifier) {
+internal fun PlayerScreenRuntime.SecondSubtitleOverlay(
+    visible: Boolean,
+    controlsVisible: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val stack = secondSubtitleStack
     val isCasting by remember(this) { derivedStateOf { playbackSnapshot.castDeviceName != null } }
+    val isShown = visible && !isCasting
+    val isStacked = needsAppDrawnMainSubtitle && stack.isMainDrawn
+    SideEffect { stack.isOn = isShown && isStacked }
     val drop by animateDpAsState(
         targetValue = if (controlsVisible) 56.dp else 0.dp,
         animationSpec = tween(durationMillis = 200),
         label = "secondSubtitleDrop",
     )
-    if (isCasting) return
-    val text = secondSubtitleText
+    if (!isShown || isStacked) return
+    val text = stack.text
     val cues = remember(text) {
         StyledSubtitleCues(
             listOf(StyledSubtitleBlock(AnnotatedString(text), vertical = SubtitleVerticalPosition.TOP)),
         )
     }
     val mainStyle = subtitleStyle
-    val style = remember(mainStyle) {
-        mainStyle.copy(fontSizeSp = (mainStyle.fontSizeSp * SECOND_SUBTITLE_SCALE).roundToInt())
+    val style = remember(mainStyle) { mainStyle.forSecondSubtitle() }
+    CompositionLocalProvider(LocalSecondSubtitleStack provides null) {
+        StyledSubtitleOverlay(
+            cues = cues,
+            style = style,
+            modifier = modifier.offset { IntOffset(0, drop.roundToPx()) },
+        )
     }
-    StyledSubtitleOverlay(
-        cues = cues,
-        style = style,
-        modifier = modifier.offset { IntOffset(0, drop.roundToPx()) },
-    )
 }

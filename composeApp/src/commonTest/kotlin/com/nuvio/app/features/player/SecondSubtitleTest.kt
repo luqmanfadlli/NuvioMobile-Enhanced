@@ -1,5 +1,10 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.withStyle
 import com.nuvio.app.features.autosync.AutoSyncDetails
 import com.nuvio.app.features.autosync.AutoSyncSegment
 import com.nuvio.app.features.autosync.AutoSyncTimelineTimeMapper
@@ -106,5 +111,28 @@ class SecondSubtitleTest {
     fun imageSubtitlesCannotBeSecond() {
         assertEquals(false, track("1", "en").copy(formatBadge = SubtitleFormatBadge.PGS).canBeSecondSubtitle())
         assertTrue(track("1", "en").copy(formatBadge = SubtitleFormatBadge.ASS).canBeSecondSubtitle())
+    }
+
+    @Test
+    fun shortLinesAreJoinedButDialogueIsNot() {
+        val text = buildAnnotatedString {
+            append("I told you\n")
+            withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append("not to go.") }
+        }
+        val joined = assertNotNull(joinedSubtitleLines(text))
+        assertEquals("I told you not to go.", joined.text)
+        assertEquals("not to go.", joined.spanStyles.single().let { joined.text.substring(it.start, it.end) })
+        assertNull(joinedSubtitleLines(AnnotatedString("One line")))
+        assertNull(joinedSubtitleLines(AnnotatedString("- Where is he?\n- Outside.")))
+        assertNull(joinedSubtitleLines(AnnotatedString("Look!\n\u2013 What?")))
+    }
+
+    @Test
+    fun positionIsKeptOnTheDeviceOnly() {
+        val style = SubtitleStyleState(secondStacked = false, drawnByApp = true)
+        val saved = assertNotNull(decodeSubtitleDevicePreferences(encodeSubtitleDevicePreferences(style)))
+        assertEquals(false, saved.secondStacked)
+        assertEquals(false, saved.drawnByApp)
+        assertEquals(false, style.resetAppearance().secondStacked)
     }
 }

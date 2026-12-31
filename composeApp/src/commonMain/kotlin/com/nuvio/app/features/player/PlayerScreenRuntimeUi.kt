@@ -434,12 +434,11 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             }
         }
 
-        if (!isMiniPresentation && !isInPip) {
-            SecondSubtitleOverlay(
-                controlsVisible = controlsVisible && !playerControlsLocked && fold == null,
-                modifier = videoModifier,
-            )
-        }
+        SecondSubtitleOverlay(
+            visible = !isMiniPresentation && !isInPip,
+            controlsVisible = controlsVisible && !playerControlsLocked && fold == null,
+            modifier = videoModifier,
+        )
 
         if (!isMiniPresentation) {
         AnimatedVisibility(
@@ -1228,6 +1227,8 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         secondSubtitle = secondSubtitleUiState,
         onSecondSubtitleSelected = { selectSecondSubtitleByUser(it) },
         onSecondSubtitleOffsetChanged = { setSecondSubtitleOffset(it) },
+        onSecondSubtitleStackedChanged = { setSecondSubtitleStacked(it) },
+        onStripSdhChanged = { setSubtitleSdhStripped(it) },
         onBuiltInSubtitleTrackSelected = { index ->
             clearAutoSubtitleState()
             selectBuiltInSubtitleByUser(index)

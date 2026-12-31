@@ -133,6 +133,8 @@ data class SubtitleStyleState(
     val useForcedSubtitles: Boolean = true,
     val showOnlyPreferredLanguages: Boolean = false,
     val appearance: SubtitleAppearance = SubtitleAppearance(),
+    val secondStacked: Boolean = true,
+    val drawnByApp: Boolean = false,
 ) {
     companion object {
         val DEFAULT = SubtitleStyleState()

@@ -161,7 +161,8 @@ internal fun SubtitleStyleState.encodeAssStyle(): String = subtitleAppearanceJso
 )
 
 internal val SubtitleStyleState.requiresComposeStyledOverlay: Boolean
-    get() = appearance.fontId != "default" ||
+    get() = drawnByApp ||
+        appearance.fontId != "default" ||
         backgroundColor.alpha > 0f ||
         appearance.shadowEnabled ||
         (outlineEnabled && outlineWidth != SUBTITLE_OUTLINE_WIDTH_DEFAULT)
@@ -210,4 +211,5 @@ internal fun SubtitleStyleState.resetAppearance(): SubtitleStyleState = Subtitle
     stripSdh = stripSdh,
     useForcedSubtitles = useForcedSubtitles,
     showOnlyPreferredLanguages = showOnlyPreferredLanguages,
+    secondStacked = secondStacked,
 )

@@ -9,4 +9,10 @@
     <string name="subtitle_second_not_matched">Couldn\'t match the timing to the main subtitle. If the lines are off, adjust them here.</string>
     <string name="subtitle_second_unavailable">Couldn\'t load this subtitle. Try another one.</string>
     <string name="subtitle_second_video_timing">This subtitle is part of the video, so it uses the video\'s timing.</string>
+    <string name="subtitle_second_options">Options</string>
+    <string name="subtitle_second_position">Position</string>
+    <string name="subtitle_second_below">Below main</string>
+    <string name="subtitle_second_top">Top</string>
+    <string name="subtitle_second_top_only">Shown at the top for now, because this main subtitle has its own position or is an image.</string>
+    <string name="subtitle_second_strip_sdh_note">For both subtitles.</string>
 </resources>

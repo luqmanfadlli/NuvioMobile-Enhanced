@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import com.nuvio.app.features.autosync.AutoSyncStatusIndicator
 import com.nuvio.app.features.autosync.AutoSyncedChip
@@ -62,6 +63,13 @@ import nuvio.composeapp.generated.resources.compose_player_style
 import nuvio.composeapp.generated.resources.compose_player_subtitles
 import nuvio.composeapp.generated.resources.settings_playback_option_forced
 import nuvio.composeapp.generated.resources.subtitle_language_unknown
+import nuvio.composeapp.generated.resources.settings_playback_subtitle_strip_sdh
+import nuvio.composeapp.generated.resources.subtitle_second_below
+import nuvio.composeapp.generated.resources.subtitle_second_options
+import nuvio.composeapp.generated.resources.subtitle_second_position
+import nuvio.composeapp.generated.resources.subtitle_second_strip_sdh_note
+import nuvio.composeapp.generated.resources.subtitle_second_top
+import nuvio.composeapp.generated.resources.subtitle_second_top_only
 import nuvio.composeapp.generated.resources.subtitle_second_loading
 import nuvio.composeapp.generated.resources.subtitle_second_matched
 import nuvio.composeapp.generated.resources.subtitle_second_matching
@@ -71,6 +79,7 @@ import nuvio.composeapp.generated.resources.subtitle_second_unavailable
 import nuvio.composeapp.generated.resources.subtitle_second_video_timing
 import nuvio.composeapp.generated.resources.subtitle_slot_main
 import nuvio.composeapp.generated.resources.subtitle_slot_second
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -103,6 +112,8 @@ internal fun SubtitleModal(
     secondSubtitle: SecondSubtitleUiState = SecondSubtitleUiState(),
     onSecondSubtitleSelected: (SecondSubtitle?) -> Unit = {},
     onSecondSubtitleOffsetChanged: (Int) -> Unit = {},
+    onSecondSubtitleStackedChanged: (Boolean) -> Unit = {},
+    onStripSdhChanged: (Boolean) -> Unit = {},
 ) {
     var secondTabOpen by remember(visible) { mutableStateOf(false) }
     val isSecond = secondTabOpen && secondSubtitle.isAvailable
@@ -232,7 +243,14 @@ internal fun SubtitleModal(
                         style = MaterialTheme.typography.headlineMedium,
                     )
                     if (secondSubtitle.isAvailable) {
-                        SubtitleSlotTabs(isSecond = isSecond, onSelected = { secondTabOpen = it })
+                        SubtitleSegments(
+                            options = listOf(
+                                false to Res.string.subtitle_slot_main,
+                                true to Res.string.subtitle_slot_second,
+                            ),
+                            selected = isSecond,
+                            onSelected = { secondTabOpen = it },
+                        )
                     }
                 }
 
@@ -356,10 +374,23 @@ internal fun SubtitleModal(
 
                     if (isSecond && secondSubtitle.selected != null) {
                         SubtitleRail(
-                            title = stringResource(Res.string.subtitle_second_timing),
+                            title = stringResource(Res.string.subtitle_second_options),
                             width = 280.dp,
                         ) {
-                            SecondSubtitleTimingPanel(secondSubtitle, onSecondSubtitleOffsetChanged)
+                            Column(
+                                modifier = Modifier
+                                    .heightIn(max = railMaxHeight)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                SecondSubtitlePositionPanel(
+                                    state = secondSubtitle,
+                                    onStackedChanged = onSecondSubtitleStackedChanged,
+                                    onStripSdhChanged = onStripSdhChanged,
+                                )
+                                SecondSubtitleTimingPanel(secondSubtitle, onSecondSubtitleOffsetChanged)
+                            }
                         }
                     }
 
@@ -647,7 +678,11 @@ private fun SubtitleFormatChip(
 }
 
 @Composable
-private fun SubtitleSlotTabs(isSecond: Boolean, onSelected: (Boolean) -> Unit) {
+private fun SubtitleSegments(
+    options: List<Pair<Boolean, StringResource>>,
+    selected: Boolean,
+    onSelected: (Boolean) -> Unit,
+) {
     val tokens = MaterialTheme.nuvio
     val shape = RoundedCornerShape(999.dp)
     Row(
@@ -656,20 +691,59 @@ private fun SubtitleSlotTabs(isSecond: Boolean, onSelected: (Boolean) -> Unit) {
             .background(Color.White.copy(alpha = 0.08f))
             .padding(3.dp),
     ) {
-        listOf(false to Res.string.subtitle_slot_main, true to Res.string.subtitle_slot_second).forEach { (second, label) ->
-            val selected = second == isSecond
+        options.forEach { (value, label) ->
+            val isSelected = value == selected
             Text(
                 text = stringResource(label),
                 modifier = Modifier
                     .clip(shape)
-                    .background(if (selected) tokens.colors.accent else Color.Transparent)
-                    .selectable(selected = selected, role = Role.Tab, onClick = { onSelected(second) })
+                    .background(if (isSelected) tokens.colors.accent else Color.Transparent)
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelected(value) })
                     .padding(horizontal = 14.dp, vertical = 7.dp),
-                color = if (selected) tokens.colors.onAccent else Color.White.copy(alpha = 0.78f),
+                color = if (isSelected) tokens.colors.onAccent else Color.White.copy(alpha = 0.78f),
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
             )
         }
+    }
+}
+
+@Composable
+private fun SecondSubtitlePositionPanel(
+    state: SecondSubtitleUiState,
+    onStackedChanged: (Boolean) -> Unit,
+    onStripSdhChanged: (Boolean) -> Unit,
+) {
+    SubtitleStyleSection(title = stringResource(Res.string.subtitle_second_position)) {
+        SubtitleSegments(
+            options = listOf(
+                true to Res.string.subtitle_second_below,
+                false to Res.string.subtitle_second_top,
+            ),
+            selected = state.isStacked,
+            onSelected = onStackedChanged,
+        )
+        if (state.isStacked && !state.canBeStacked) {
+            SubtitleHelperText(stringResource(Res.string.subtitle_second_top_only))
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.settings_playback_subtitle_strip_sdh),
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            SubtitleHelperText(stringResource(Res.string.subtitle_second_strip_sdh_note))
+        }
+        Switch(checked = state.stripsSdh, onCheckedChange = onStripSdhChanged)
     }
 }
 
@@ -686,10 +760,7 @@ private fun SecondSubtitleTimingPanel(state: SecondSubtitleUiState, onOffsetChan
             SecondSubtitleStatus.Unavailable -> Res.string.subtitle_second_unavailable
         }
     }
-    Column(
-        modifier = Modifier.padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
+    SubtitleStyleSection(title = stringResource(Res.string.subtitle_second_timing)) {
         SubtitleHelperText(stringResource(message))
         if (state.selected is SecondSubtitle.Addon && state.status == SecondSubtitleStatus.NotMatched) {
             SubtitleStyleStepper(

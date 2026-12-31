@@ -90,6 +90,7 @@ actual fun PlatformPlayerSurface(
     var subtitleText by remember { mutableStateOf("") }
     LaunchedEffect(sourceUrl) { subtitleText = "" }
     var subtitleStyle by remember { mutableStateOf(SubtitleStyleState.DEFAULT) }
+    var drawsSubtitleText by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { trimImageMemoryForPlayback() }
     DisposableEffect(Unit) { onDispose { collectAfterPlayback() } }
@@ -653,6 +654,8 @@ actual fun PlatformPlayerSurface(
                 chapters = chapters,
             ).copy(animeEnhancement = animeStatus)
             latestOnSnapshot.value(snapshot)
+            drawsSubtitleText = subtitleStyle.requiresComposeStyledOverlay &&
+                SubtitleRendering.supportsTextOverlay(bridge.getProperty("current-tracks/sub/codec"))
             val errorMessage = bridge.getErrorMessage().ifBlank { null }
             if (errorMessage != lastReportedError) {
                 lastReportedError = errorMessage
@@ -707,6 +710,7 @@ actual fun PlatformPlayerSurface(
             subtitleStyle,
             videoResizeMode = resizeMode,
             controlsVisible = controlsVisible,
+            drawsText = drawsSubtitleText,
         )
         
         if (useNativeController) {

@@ -384,7 +384,7 @@ internal class PlayerScreenRuntime(
     var secondSubtitleFile by mutableStateOf<SecondSubtitleFile?>(null)
     var mainSubtitleFile: SecondSubtitleFile? = null
     var secondSubtitleCues by mutableStateOf<List<SubtitleSyncCue>>(emptyList())
-    var secondSubtitleText by mutableStateOf("")
+    val secondSubtitleStack = SecondSubtitleStack()
     var mainSubtitleRetiming by mutableStateOf<AutoSyncDetails?>(null)
     var subtitleAutoSyncState by mutableStateOf(SubtitleAutoSyncUiState())
     var subtitleSyncPanel by mutableStateOf<SubtitleSyncPanelState?>(null)

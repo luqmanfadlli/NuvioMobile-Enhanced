@@ -9,4 +9,10 @@
     <string name="subtitle_second_not_matched">Waktunya tidak bisa dicocokkan dengan subtitle utama. Jika barisnya tidak pas, sesuaikan di sini.</string>
     <string name="subtitle_second_unavailable">Subtitle ini tidak bisa dimuat. Coba yang lain.</string>
     <string name="subtitle_second_video_timing">Subtitle ini bawaan video, jadi memakai waktu dari videonya.</string>
+    <string name="subtitle_second_options">Opsi</string>
+    <string name="subtitle_second_position">Posisi</string>
+    <string name="subtitle_second_below">Di bawah utama</string>
+    <string name="subtitle_second_top">Atas</string>
+    <string name="subtitle_second_top_only">Untuk saat ini tampil di atas, karena subtitle utama ini punya posisi sendiri atau berupa gambar.</string>
+    <string name="subtitle_second_strip_sdh_note">Berlaku untuk kedua subtitle.</string>
 </resources>
