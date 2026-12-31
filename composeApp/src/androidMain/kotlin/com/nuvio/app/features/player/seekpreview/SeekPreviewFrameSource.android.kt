@@ -12,6 +12,7 @@ import androidx.annotation.OptIn
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.nuvio.app.core.logging.InAppLogger
+import com.nuvio.app.features.player.MislabeledDolbyVisionExtractorsFactory
 import com.nuvio.app.features.player.aiostreams.Thumbnails
 import androidx.media3.common.ColorInfo
 import androidx.media3.common.Effect
@@ -232,7 +233,7 @@ private class ExoFrameGrabber(
             .apply { if (userAgent != null) setUserAgent(userAgent) }
         val mediaSourceFactory = DefaultMediaSourceFactory(
             DefaultDataSource.Factory(context, httpFactory),
-            DefaultExtractorsFactory(),
+            MislabeledDolbyVisionExtractorsFactory(DefaultExtractorsFactory()),
         )
         val renderersFactory = RenderersFactory { _, videoListener, _, _, _ ->
             arrayOf<Renderer>(GrabberVideoRenderer(context, videoListener))

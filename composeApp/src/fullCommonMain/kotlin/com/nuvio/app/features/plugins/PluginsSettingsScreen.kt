@@ -65,6 +65,8 @@ import nuvio.composeapp.generated.resources.plugins_empty_repos_title
 import nuvio.composeapp.generated.resources.plugins_enable_globally_desc
 import nuvio.composeapp.generated.resources.plugins_enable_globally_title
 import nuvio.composeapp.generated.resources.plugins_error_enter_repo_url
+import nuvio.composeapp.generated.resources.plugins_first_desc
+import nuvio.composeapp.generated.resources.plugins_first_title
 import nuvio.composeapp.generated.resources.plugins_group_by_repo_desc
 import nuvio.composeapp.generated.resources.plugins_group_by_repo_title
 import nuvio.composeapp.generated.resources.plugins_input_manifest_placeholder
@@ -90,6 +92,7 @@ fun PluginsSettingsPageContent(
 
     val uiState by PluginRepository.uiState.collectAsStateWithLifecycle()
     val scraperConcurrency by PluginScrapingSettings.concurrencyState.collectAsStateWithLifecycle()
+    val pluginsFirst by PluginScrapingSettings.pluginsFirstState.collectAsStateWithLifecycle()
     val unlimitedLabel = stringResource(Res.string.plugins_scraper_concurrency_unlimited)
     val coroutineScope = rememberCoroutineScope()
 
@@ -191,6 +194,35 @@ fun PluginsSettingsPageContent(
                 Switch(
                     checked = uiState.groupStreamsByRepository,
                     onCheckedChange = { PluginRepository.setGroupStreamsByRepository(it) },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(Res.string.plugins_first_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(Res.string.plugins_first_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(
+                    checked = pluginsFirst,
+                    onCheckedChange = { PluginScrapingSettings.setPluginsFirst(it) },
                 )
             }
 

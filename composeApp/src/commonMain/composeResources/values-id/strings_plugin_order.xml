@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugins_first_title">Tampilkan plugin sebelum addon</string>
+    <string name="plugins_first_desc">Tampilkan sumber dari plugin di atas sumber dari addon. Unduhan dan server pilihan tetap paling atas.</string>
+</resources>
