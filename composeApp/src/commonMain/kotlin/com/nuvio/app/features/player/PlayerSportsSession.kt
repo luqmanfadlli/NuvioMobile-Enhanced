@@ -30,6 +30,9 @@ internal fun PlayerScreenRuntime.sourceSwitchPositionMs(stream: StreamItem): Lon
 internal val PlayerScreenRuntime.isLiveSource: Boolean
     get() = isLiveTvPlayback || sportsSession?.channel(activeVideoId) != null
 
+internal val PlayerScreenRuntime.allowsSeekPreview: Boolean
+    get() = !isLiveSource && sportsSession?.isReplay != false
+
 internal fun PlayerScreenRuntime.leaveSportsChannel() {
     if (!isLiveTvPlayback && sportsSession?.channel(activeVideoId) != null) activeVideoId = parentMetaId
 }

@@ -164,6 +164,7 @@ internal class SeekPreviewController(
         if (isUnavailable || durationMs <= 0L) return
         if (openFeed() != null) {
             scrubbing = true
+            releaseJob?.cancel()
             warmJob?.cancel()
             prefetchJob?.cancel()
             feedWarming = false
@@ -284,7 +285,10 @@ internal class SeekPreviewController(
             feedWanted = null
             feedAskJob?.cancel()
             feedAskJob = null
-            if (hasSucceeded) startPrefetch()
+            when {
+                !preparesPictures -> scheduleFeedRelease()
+                hasSucceeded -> startPrefetch()
+            }
             return
         }
         requests.value = null
@@ -396,7 +400,20 @@ internal class SeekPreviewController(
         return SeekPreviewFrame(key, bitmap)
     }
 
+    private fun scheduleFeedRelease() {
+        releaseJob?.cancel()
+        releaseJob = scope.launch {
+            delay(IdleReleaseMs)
+            if (scrubbing) return@launch
+            feed?.close()
+            feed = null
+            feedOpened = false
+            InAppLogger.debug(LogTag, "thumbnail connection released")
+        }
+    }
+
     private fun startPrefetch() {
+        if (!preparesPictures) return
         if (disposed || scrubbing || feed == null || feedDurationMs <= 0L) return
         if (prefetchJob?.isActive == true) return
         val durationMs = feedDurationMs

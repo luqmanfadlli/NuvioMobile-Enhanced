@@ -535,7 +535,7 @@ private fun PlayerScreenRuntime.RenderPlayerControls(
     val seekPreview = rememberSeekPreviewController(
         url = activePlaybackSourceUrl?.takeIf {
             playerSettingsUiState.seekPreviewEnabled &&
-                !isLiveTvPlayback &&
+                allowsSeekPreview &&
                 activeTorrentInfoHash == null
         },
         headers = activeSourceHeaders,
