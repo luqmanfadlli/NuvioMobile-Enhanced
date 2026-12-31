@@ -5,7 +5,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.text.font.FontFamily
 import com.nuvio.app.features.player.MaxSubtitleFontBytes
 import com.nuvio.app.features.player.SubtitleFontStorage
-import com.nuvio.app.features.player.isSupportedSubtitleFont
+import com.nuvio.app.features.player.subtitleFontName
+import com.nuvio.app.features.player.subtitleFontProblem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -40,13 +41,13 @@ internal object AppFont {
     }.getOrNull()
 
     fun install(fileName: String, bytes: ByteArray) {
-        require(isSupportedSubtitleFont(fileName, bytes)) { "Unsupported font file" }
+        subtitleFontProblem(bytes)?.let { throw IllegalArgumentException(it) }
         val previousFont = SubtitleFontStorage.read(FileId)
         val previousMeta = SubtitleFontStorage.read(MetaId)
         try {
             SubtitleFontStorage.write(FileId, bytes)
             requireNotNull(SubtitleFontStorage.fontFamily(FileId)) { "Font could not be loaded" }
-            val meta = AppFontMeta(fileName.substringBeforeLast('.').take(80))
+            val meta = AppFontMeta(subtitleFontName(fileName))
             SubtitleFontStorage.write(MetaId, Json.encodeToString(meta).encodeToByteArray())
         } catch (error: Throwable) {
             restore(FileId, previousFont)

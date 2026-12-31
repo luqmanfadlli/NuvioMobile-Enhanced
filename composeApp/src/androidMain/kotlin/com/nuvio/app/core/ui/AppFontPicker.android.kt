@@ -1,5 +1,7 @@
 package com.nuvio.app.core.ui
 
+import android.content.Context
+import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,27 +22,31 @@ internal actual fun rememberAppFontFilePicker(onResult: (Result<PickedFontFile>)
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val resolver = context.contentResolver
-                    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                        if (it.moveToFirst()) it.getString(0) else null
-                    } ?: error("Missing font name")
-                    val bytes = requireNotNull(resolver.openInputStream(uri)).use { input ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            require(output.size() + count <= MaxAppFontBytes) { "Font is larger than 10 MB" }
-                            output.write(buffer, 0, count)
-                        }
-                        output.toByteArray()
-                    }
-                    PickedFontFile(name, bytes)
-                }
+                runCatching { readPickedFont(context, uri) }
             }
             latestResult.value(result)
         }
     }
     return { launcher.launch(arrayOf("*/*")) }
+}
+
+internal fun readPickedFont(context: Context, uri: Uri): PickedFontFile {
+    val resolver = context.contentResolver
+    val name = runCatching {
+        resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+    }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+    val bytes = requireNotNull(resolver.openInputStream(uri)) { "Could not open the file" }.use { input ->
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            require(output.size() + count <= MaxAppFontBytes) { "Font is larger than 10 MB" }
+            output.write(buffer, 0, count)
+        }
+        output.toByteArray()
+    }
+    return PickedFontFile(name, bytes)
 }
