@@ -37,6 +37,12 @@ internal sealed interface StreamLoadCompletion {
     ) : StreamLoadCompletion
 }
 
+private const val PLUGIN_GROUP_PREFIX = "plugin:"
+private const val PLUGIN_REPOSITORY_GROUP_PREFIX = "plugin-repo:"
+
+internal val AddonStreamGroup.isPluginGroup: Boolean
+    get() = addonId.startsWith(PLUGIN_GROUP_PREFIX) || addonId.startsWith(PLUGIN_REPOSITORY_GROUP_PREFIX)
+
 internal fun List<PluginScraper>.toPluginProviderGroups(
     repositories: List<PluginRepositoryItem>,
     groupByRepository: Boolean,
@@ -44,7 +50,7 @@ internal fun List<PluginScraper>.toPluginProviderGroups(
     if (!groupByRepository) {
         return map { scraper ->
             PluginProviderGroup(
-                addonId = "plugin:${scraper.id}",
+                addonId = "$PLUGIN_GROUP_PREFIX${scraper.id}",
                 addonName = scraper.name,
                 scrapers = listOf(scraper),
             )
@@ -55,7 +61,7 @@ internal fun List<PluginScraper>.toPluginProviderGroups(
     return groupBy { it.repositoryUrl }
         .map { (repositoryUrl, scrapers) ->
             PluginProviderGroup(
-                addonId = "plugin-repo:${repositoryUrl.lowercase()}",
+                addonId = "$PLUGIN_REPOSITORY_GROUP_PREFIX${repositoryUrl.lowercase()}",
                 addonName = repoNameByUrl[repositoryUrl].orEmpty().ifBlank { repositoryUrl.fallbackRepositoryLabel() },
                 scrapers = scrapers.sortedBy { it.name.lowercase() },
             )

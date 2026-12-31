@@ -10,6 +10,52 @@ import kotlin.test.assertTrue
 
 class StreamAutoPlaySelectorTest {
 
+    @Test
+    fun `plugins are listed after addons unless they come first`() {
+        fun group(id: String, name: String) = AddonStreamGroup(addonName = name, addonId = id, streams = emptyList())
+        val groups = listOf(
+            group("addon:b", "AddonB"),
+            group("plugin:one", "PluginOne"),
+            group("addon:a", "AddonA"),
+            group("plugin-repo:two", "PluginTwo"),
+            group("server:home", "Server"),
+            group(DOWNLOADED_ADDON_ID, "Downloaded"),
+        )
+        fun names(pluginsFirst: Boolean) = StreamAutoPlaySelector.orderAddonStreams(
+            groups = groups,
+            installedOrder = listOf("AddonA", "AddonB"),
+            preferredGroupIds = setOf("server:home"),
+            pluginsFirst = pluginsFirst,
+        ).map { it.addonName }
+
+        assertEquals(
+            listOf("Downloaded", "Server", "AddonA", "AddonB", "PluginOne", "PluginTwo"),
+            names(pluginsFirst = false),
+        )
+        assertEquals(
+            listOf("Downloaded", "Server", "PluginOne", "PluginTwo", "AddonA", "AddonB"),
+            names(pluginsFirst = true),
+        )
+    }
+
+    @Test
+    fun `plugins that come first stay above direct debrid addons`() {
+        val debrid = AddonStreamGroup(
+            addonName = "Debrid",
+            addonId = "debrid:torbox",
+            streams = emptyList(),
+        )
+        val plugin = AddonStreamGroup(addonName = "Plugin", addonId = "plugin:one", streams = emptyList())
+
+        assertEquals(
+            listOf("Plugin", "Debrid"),
+            StreamAutoPlaySelector.orderAddonStreams(
+                groups = listOf(debrid, plugin),
+                installedOrder = emptyList(),
+                pluginsFirst = true,
+            ).map { it.addonName },
+        )
+    }
 
     @Test
     fun `allowed addons can include built-in Usenet like an addon`() {

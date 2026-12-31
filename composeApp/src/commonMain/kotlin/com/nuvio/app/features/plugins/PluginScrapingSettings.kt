@@ -9,6 +9,8 @@ import kotlinx.coroutines.sync.withPermit
 internal expect object PluginScrapingStorage {
     fun loadConcurrency(): Int?
     fun saveConcurrency(value: Int)
+    fun loadPluginsFirst(): Boolean?
+    fun savePluginsFirst(enabled: Boolean)
 }
 
 object PluginScrapingSettings {
@@ -17,12 +19,19 @@ object PluginScrapingSettings {
     val concurrencyOptions: List<Int> = listOf(1, 2, 3, 5, 10, UNLIMITED)
 
     private val _concurrency = MutableStateFlow(DEFAULT_CONCURRENCY)
+    private val _pluginsFirst = MutableStateFlow(false)
     private var loaded = false
 
     val concurrencyState: StateFlow<Int>
         get() {
             ensureLoaded()
             return _concurrency.asStateFlow()
+        }
+
+    val pluginsFirstState: StateFlow<Boolean>
+        get() {
+            ensureLoaded()
+            return _pluginsFirst.asStateFlow()
         }
 
     fun concurrency(): Int {
@@ -37,12 +46,24 @@ object PluginScrapingSettings {
         PluginScrapingStorage.saveConcurrency(sanitized)
     }
 
+    fun pluginsFirst(): Boolean {
+        ensureLoaded()
+        return _pluginsFirst.value
+    }
+
+    fun setPluginsFirst(enabled: Boolean) {
+        ensureLoaded()
+        _pluginsFirst.value = enabled
+        PluginScrapingStorage.savePluginsFirst(enabled)
+    }
+
     private fun ensureLoaded() {
         if (loaded) return
         loaded = true
         PluginScrapingStorage.loadConcurrency()
             ?.takeIf { it >= UNLIMITED }
             ?.let { _concurrency.value = it }
+        PluginScrapingStorage.loadPluginsFirst()?.let { _pluginsFirst.value = it }
     }
 }
 

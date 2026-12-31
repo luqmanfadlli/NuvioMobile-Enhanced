@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="plugins_first_title">Show plugins before addons</string>
+    <string name="plugins_first_desc">List sources from plugins above sources from addons. Downloads and preferred servers stay on top.</string>
+</resources>

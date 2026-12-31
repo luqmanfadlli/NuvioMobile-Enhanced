@@ -1,6 +1,7 @@
 package com.nuvio.app.features.streams
 
 import com.nuvio.app.core.build.AppFeaturePolicy
+import com.nuvio.app.features.plugins.PluginScrapingSettings
 import com.nuvio.app.features.usenet.UsenetPlayback
 import com.nuvio.app.features.usenet.UsenetRepository
 
@@ -10,12 +11,21 @@ object StreamAutoPlaySelector {
         groups: List<AddonStreamGroup>,
         installedOrder: List<String>,
         preferredGroupIds: Set<String> = emptySet(),
+        pluginsFirst: Boolean = PluginScrapingSettings.pluginsFirst(),
     ): List<AddonStreamGroup> {
         if (groups.isEmpty()) return groups
         val (downloadedEntries, nonDownloadedGroups) = groups.partition { it.isLocalDownload }
         if (preferredGroupIds.isNotEmpty()) {
             val (preferred, rest) = nonDownloadedGroups.partition { it.addonId in preferredGroupIds }
-            return downloadedEntries + preferred + orderAddonStreams(rest, installedOrder)
+            return downloadedEntries + preferred +
+                orderAddonStreams(rest, installedOrder, pluginsFirst = pluginsFirst)
+        }
+        if (pluginsFirst) {
+            val (plugins, others) = nonDownloadedGroups.partition { it.isPluginGroup }
+            if (plugins.isNotEmpty()) {
+                return downloadedEntries + plugins +
+                    orderAddonStreams(others, installedOrder, pluginsFirst = false)
+            }
         }
 
         val addonRankByName = HashMap<String, Int>(installedOrder.size)
