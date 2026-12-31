@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smart_streams_quality_title">Profil kualitas</string>
+    <string name="smart_streams_quality_efficiency">Hemat</string>
+    <string name="smart_streams_quality_balanced">Seimbang</string>
+    <string name="smart_streams_quality_maximum">Maksimal</string>
+    <string name="smart_streams_quality_efficiency_description">File lebih kecil yang tetap terlihat bagus di layar ini.</string>
+    <string name="smart_streams_quality_balanced_description">Kualitas gambar bagus tanpa file yang terlalu besar. Disarankan.</string>
+    <string name="smart_streams_quality_maximum_description">Kualitas tertinggi yang sanggup diputar perangkat ini. File bisa sangat besar dan tersendat di internet lambat.</string>
+</resources>

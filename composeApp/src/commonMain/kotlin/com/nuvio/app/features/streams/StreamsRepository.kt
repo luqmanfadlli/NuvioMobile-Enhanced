@@ -359,13 +359,14 @@ object StreamsRepository {
             val autoPlayAddonIds = installedAddonIds + listOfNotNull(usenetSource?.addonId)
             var autoSelectTriggered = false
             var timeoutElapsed = false
+            val smartRuntime = smartRuntimeSeconds(type, parentMetaId, videoId, season, episode)
             fun smartRanking(): SmartAutoPlayRanking? = smartDevice?.let { device ->
                 SmartStreamRanking.rankForAutoPlay(
                     streams = _uiState.value.groups.flatMap { it.streams },
                     settings = smartSettings,
                     device = device,
                     debridEnabled = debridSettings.canResolvePlayableLinks,
-                    isEpisode = season != null && episode != null,
+                    runtimeSeconds = smartRuntime,
                     preferredBingeGroup = persistedBingeGroup,
                 )
             }

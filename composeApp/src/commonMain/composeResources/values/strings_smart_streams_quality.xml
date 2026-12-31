@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smart_streams_quality_title">Quality profile</string>
+    <string name="smart_streams_quality_efficiency">Efficiency</string>
+    <string name="smart_streams_quality_balanced">Balanced</string>
+    <string name="smart_streams_quality_maximum">Maximum</string>
+    <string name="smart_streams_quality_efficiency_description">Smaller files that still look good on this screen.</string>
+    <string name="smart_streams_quality_balanced_description">Good picture quality without oversized files. Recommended.</string>
+    <string name="smart_streams_quality_maximum_description">The highest quality this device can handle. Files can be very large and may buffer on slow internet.</string>
+</resources>

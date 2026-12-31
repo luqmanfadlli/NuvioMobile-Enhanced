@@ -61,6 +61,7 @@ import com.nuvio.app.core.i18n.localizedEpisodeTitle
 @Composable
 internal fun TabletStreamsLayout(
     isEpisode: Boolean,
+    runtimeSeconds: Int,
     showSearchField: Boolean,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
@@ -219,7 +220,7 @@ internal fun TabletStreamsLayout(
                                     listState = rememberStreamSearchResult(uiState, searchQuery, showSearchField).uiState,
                                     allState = uiState,
                                     debridEnabled = debridEnabled,
-                                    isEpisode = isEpisode,
+                                    runtimeSeconds = runtimeSeconds,
                                 )
                             } else {
                                 null
