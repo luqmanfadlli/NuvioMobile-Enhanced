@@ -1997,6 +1997,8 @@ private fun ExoPlayerSurface(
                     }
                 }
 
+                override suspend fun mainSubtitleStartMs(): Long? = cueNormalizingOutputRef.get()?.shownLineStartMs
+
                 override val rendersAssNatively: Boolean
                     get() = exoPlayer.getAssHandlerCompat() != null
 
@@ -3683,6 +3685,14 @@ private class NuvioLibmpvView(
                         mpv.setPropertyInt("secondary-sid", trackId)
                     }
                     latestSubtitleTracks = extractLibmpvTracks(context, type = "sub")
+                }
+            }
+
+            override suspend fun mainSubtitleStartMs(): Long? {
+                if (released.get()) return null
+                return withContext(mpvDispatcher) {
+                    if (released.get()) return@withContext null
+                    runCatching { mpv.getPropertyDouble("sub-start") }.getOrNull()?.let { (it * 1000.0).toLong() }
                 }
             }
 
@@ -5507,6 +5517,10 @@ private class CueNormalizingTextOutput(
 ) : TextOutput {
     private var lastRawCueGroup: CueGroup? = null
 
+    @Volatile
+    var shownLineStartMs: Long? = null
+        private set
+
     fun reapplyCurrentCues() {
         val current = lastRawCueGroup ?: return
         if (current.cues.none { it.bitmap != null }) return
@@ -5516,6 +5530,7 @@ private class CueNormalizingTextOutput(
 
     override fun onCues(cueGroup: CueGroup) {
         lastRawCueGroup = cueGroup
+        shownLineStartMs = if (cueGroup.cues.isEmpty()) null else cueGroup.presentationTimeUs / 1_000L
         val processed = cueGroup.cues.mapNotNull(::processCue)
         delegate.onCues(CueGroup(presentCues(processed), cueGroup.presentationTimeUs))
     }

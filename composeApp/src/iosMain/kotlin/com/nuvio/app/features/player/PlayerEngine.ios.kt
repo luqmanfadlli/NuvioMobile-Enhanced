@@ -445,6 +445,9 @@ actual fun PlatformPlayerSurface(
 
             override suspend fun secondSubtitleText(): String = bridge.getProperty("secondary-sub-text")
 
+            override suspend fun mainSubtitleStartMs(): Long? =
+                bridge.getProperty("sub-start").toDoubleOrNull()?.let { (it * 1000.0).toLong() }
+
             override val supportsAssStyleCustomization = true
 
             override val rendersAssNatively = true

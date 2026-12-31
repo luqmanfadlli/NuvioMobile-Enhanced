@@ -21,7 +21,7 @@ internal sealed interface SecondSubtitle {
     data class Addon(val subtitle: AddonSubtitle) : SecondSubtitle
 }
 
-internal enum class SecondSubtitleStatus { None, Loading, Matching, Matched, NotMatched, Unavailable }
+internal enum class SecondSubtitleStatus { None, Loading, Matching, Matched, Learning, NotMatched, Unavailable }
 
 internal data class SecondSubtitleUiState(
     val selected: SecondSubtitle? = null,

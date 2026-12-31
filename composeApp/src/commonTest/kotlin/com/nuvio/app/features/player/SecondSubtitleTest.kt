@@ -94,6 +94,48 @@ class SecondSubtitleTest {
     }
 
     @Test
+    fun learnsTheTimingFromTheLinesShown() {
+        repeat(40) { seed ->
+            val random = Random(seed + 100)
+            val main = movie(seed)
+            val second = main.map { it.copy(startTimeMs = it.startTimeMs + 7_300 + random.nextLong(-120, 120)) }
+            val from = random.nextInt(0, 400)
+            val lines = ShownLines()
+            main.subList(from, from + 10).forEach { assertTrue(lines.add(it.startTimeMs)) }
+            val timing = assertNotNull(matchShownLines(lines.recent, second), "seed $seed")
+            assertTrue(abs(timing.shiftMs + 7_300) <= 150, "seed $seed ${timing.shiftMs}")
+        }
+    }
+
+    @Test
+    fun doesNotLearnFromAnUnrelatedSubtitle() {
+        val wrong = (0 until 60).count { seed ->
+            val lines = ShownLines()
+            movie(seed).subList(50, 66).forEach { lines.add(it.startTimeMs) }
+            matchShownLines(lines.recent, movie(seed + 1_000)) != null
+        }
+        assertEquals(0, wrong)
+    }
+
+    @Test
+    fun learnsAnotherPlaybackSpeed() {
+        val main = movie(3)
+        val second = main.map { it.copy(startTimeMs = (it.startTimeMs * 23.976 / 25.0).toLong()) }
+        val timing = assertNotNull(matchShownLines(main.subList(10, 26).map { it.startTimeMs }, second))
+        assertEquals(25.0 / 23.976, timing.scale)
+    }
+
+    @Test
+    fun aLineIsCountedOnce() {
+        val lines = ShownLines()
+        assertTrue(lines.add(1_000))
+        assertEquals(false, lines.add(1_010))
+        assertTrue(lines.add(5_000))
+        assertTrue(lines.add(1_000))
+        assertEquals(listOf(5_000L, 1_000L), lines.recent)
+    }
+
+    @Test
     fun leavesAnUnrelatedSubtitleAlone() = runTest {
         assertNull(AutomaticSubtitleSync.alignToReference(movie(1), movie(2)))
     }

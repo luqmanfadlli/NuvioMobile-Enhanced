@@ -31,6 +31,7 @@ import kotlinx.coroutines.withContext
 private const val SECOND_SUBTITLE_TICK_MS = 20L
 private const val SECOND_SUBTITLE_POLL_MS = 100L
 private const val SECOND_SUBTITLE_MATCH_WAIT_MS = 300L
+private const val SHOWN_LINE_POLL_MS = 200L
 private const val MAX_POSITION_GUESS_MS = 1_000L
 
 private val PlayerScreenRuntime.mainSubtitleKey: String?
@@ -211,6 +212,39 @@ private suspend fun PlayerScreenRuntime.matchToVideoTrack(second: SecondSubtitle
     }
 }
 
+private suspend fun PlayerScreenRuntime.followShownLines(second: SecondSubtitleFile, mainKey: String) {
+    val controller = playerController ?: return
+    if (shownMainLinesKey != mainKey) {
+        shownMainLinesKey = mainKey
+        shownMainLines = ShownLines()
+    }
+    val lines = shownMainLines
+    var applied: LineTiming? = null
+    var isFirstCheck = true
+    while (true) {
+        val startMs = controller.mainSubtitleStartMs()
+        val isNewLine = startMs != null && lines.add(startMs)
+        if ((isNewLine || isFirstCheck) && secondSubtitleOffsetMs == 0) {
+            val matched = withContext(autoSyncCpuDispatcher) {
+                matchShownLines(lines.recent, second.dialogue)?.let { timing ->
+                    timing.takeUnless { it.isCloseTo(applied) }?.let { it to it.retime(second.cues) }
+                }
+            }
+            if (matched != null && secondSubtitleOffsetMs == 0) {
+                applied = matched.first
+                secondSubtitleCues = fixSubtitleSyncCuesForDisplay(matched.second)
+                secondSubtitleStatus = SecondSubtitleStatus.Matched
+                InAppLogger.info(
+                    "SecondSubtitle",
+                    "Matched to shown lines shiftMs=${matched.first.shiftMs} scale=${matched.first.scale}",
+                )
+            }
+        }
+        isFirstCheck = false
+        delay(SHOWN_LINE_POLL_MS)
+    }
+}
+
 @Composable
 internal fun PlayerScreenRuntime.BindSecondSubtitleEffects() {
     LaunchedEffect(Unit) {
@@ -294,6 +328,9 @@ internal fun PlayerScreenRuntime.BindSecondSubtitleEffects() {
         secondSubtitleCues = fixSubtitleSyncCuesForDisplay(matched ?: file.cues)
         if (matched != null) {
             secondSubtitleStatus = SecondSubtitleStatus.Matched
+        } else if (mainKey.startsWith("video:")) {
+            secondSubtitleStatus = SecondSubtitleStatus.Learning
+            followShownLines(file, mainKey)
         } else {
             secondSubtitleStatus = SecondSubtitleStatus.NotMatched
         }

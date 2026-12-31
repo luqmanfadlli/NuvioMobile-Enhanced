@@ -74,6 +74,7 @@ import nuvio.composeapp.generated.resources.subtitle_second_position
 import nuvio.composeapp.generated.resources.subtitle_second_strip_sdh_note
 import nuvio.composeapp.generated.resources.subtitle_second_top
 import nuvio.composeapp.generated.resources.subtitle_second_top_only
+import nuvio.composeapp.generated.resources.subtitle_second_learning
 import nuvio.composeapp.generated.resources.subtitle_second_loading
 import nuvio.composeapp.generated.resources.subtitle_second_matched
 import nuvio.composeapp.generated.resources.subtitle_second_matching
@@ -785,13 +786,15 @@ private fun SecondSubtitleTimingPanel(state: SecondSubtitleUiState, onOffsetChan
             SecondSubtitleStatus.None, SecondSubtitleStatus.Loading -> Res.string.subtitle_second_loading
             SecondSubtitleStatus.Matching -> Res.string.subtitle_second_matching
             SecondSubtitleStatus.Matched -> Res.string.subtitle_second_matched
+            SecondSubtitleStatus.Learning -> Res.string.subtitle_second_learning
             SecondSubtitleStatus.NotMatched -> Res.string.subtitle_second_not_matched
             SecondSubtitleStatus.Unavailable -> Res.string.subtitle_second_unavailable
         }
     }
     SubtitleStyleSection(title = stringResource(Res.string.subtitle_second_timing)) {
         SubtitleHelperText(stringResource(message))
-        if (state.selected is SecondSubtitle.Addon && state.status == SecondSubtitleStatus.NotMatched) {
+        val canBeAdjusted = state.status == SecondSubtitleStatus.NotMatched || state.status == SecondSubtitleStatus.Learning
+        if (state.selected is SecondSubtitle.Addon && canBeAdjusted) {
             SubtitleStyleStepper(
                 value = formatSubtitleDelay(state.offsetMs),
                 onDecrease = { onOffsetChanged(state.offsetMs - SUBTITLE_DELAY_STEP_MS) },
