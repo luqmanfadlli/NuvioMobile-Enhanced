@@ -17,4 +17,9 @@
     <string name="subtitle_second_strip_sdh_note">Berlaku untuk kedua subtitle.</string>
     <string name="subtitle_second_match_main">Samakan warna dengan utama</string>
     <string name="subtitle_second_default_colors">Pakai warna terpisah</string>
+    <string name="subtitle_second_settings_title">Subtitle kedua</string>
+    <string name="subtitle_second_settings_hint">Aktifkan subtitle kedua di pemutar, di bagian Subtitle. Font, ukuran, dan latar belakang mengikuti subtitle utama.</string>
+    <string name="subtitle_second_stacked">Tampilkan di bawah subtitle utama</string>
+    <string name="subtitle_second_stacked_description">Jika dimatikan, subtitle ini tampil di atas video. Posisi itu juga dipakai kalau subtitle utama punya posisi sendiri atau berupa gambar.</string>
+    <string name="subtitle_second_preview_text">Dan ini subtitle kedua</string>
 </resources>

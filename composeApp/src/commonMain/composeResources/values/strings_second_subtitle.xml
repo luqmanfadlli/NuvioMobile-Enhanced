@@ -17,4 +17,9 @@
     <string name="subtitle_second_strip_sdh_note">For both subtitles.</string>
     <string name="subtitle_second_match_main">Match the main colors</string>
     <string name="subtitle_second_default_colors">Use separate colors</string>
+    <string name="subtitle_second_settings_title">Second subtitle</string>
+    <string name="subtitle_second_settings_hint">Turn on a second subtitle in the player, under Subtitles. Font, size and background follow the main one.</string>
+    <string name="subtitle_second_stacked">Show below the main subtitle</string>
+    <string name="subtitle_second_stacked_description">When off, it is shown at the top of the video. It also goes there when the main subtitle has its own position or is an image.</string>
+    <string name="subtitle_second_preview_text">And this is the second one</string>
 </resources>
