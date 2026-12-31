@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="person_credits_known_for">Known for</string>
+    <string name="person_credit_as">as %1$s</string>
+    <string name="person_credit_field_acting">Acting</string>
+    <string name="person_credit_field_voice">Voice</string>
+    <string name="person_credit_field_directing">Directing</string>
+    <string name="person_credit_field_writing">Writing</string>
+    <string name="person_credit_field_creator">Creator</string>
+    <string name="person_credit_field_production">Production</string>
+    <string name="person_credit_field_sound">Sound</string>
+    <string name="person_credit_field_camera">Camera</string>
+    <string name="person_credit_field_editing">Editing</string>
+    <string name="person_credit_field_art">Art</string>
+    <string name="person_credit_field_visual_effects">Visual effects</string>
+    <string name="person_credit_field_lighting">Lighting</string>
+    <string name="person_credit_field_costume">Costume &amp; make-up</string>
+    <string name="person_credit_field_crew">Crew</string>
+    <string name="person_credit_field_appearances">Appearances</string>
+</resources>

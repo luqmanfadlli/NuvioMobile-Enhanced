@@ -11,18 +11,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -67,9 +73,14 @@ import com.nuvio.app.core.ui.landscapePosterHeightForWidth
 import com.nuvio.app.core.ui.landscapePosterWidth
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.core.ui.skeleton
-import com.nuvio.app.features.details.components.DetailPosterRailSection
 import com.nuvio.app.features.details.components.ExpandableDescription
+import com.nuvio.app.features.details.components.PersonCreditsState
+import com.nuvio.app.features.details.components.labelRes
+import com.nuvio.app.features.details.components.personCreditColumns
+import com.nuvio.app.features.details.components.personCreditsSections
+import com.nuvio.app.features.details.components.rememberPersonCreditsState
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.tmdb.TmdbMetadataService
 import com.nuvio.app.core.poster.withCustomPosterUrls
 import com.nuvio.app.features.watched.WatchedRepository
@@ -92,7 +103,7 @@ fun PersonDetailScreen(
     personName: String,
     initialProfilePhoto: String? = null,
     avatarTransitionKey: String? = null,
-    preferCrew: Boolean = false,
+    creditField: PersonCreditField? = null,
     onBack: () -> Unit,
     onOpenMeta: (MetaPreview) -> Unit,
     sharedTransitionScope: SharedTransitionScope? = null,
@@ -107,12 +118,10 @@ fun PersonDetailScreen(
     val fullyWatchedSeriesKeys by WatchedRepository.fullyWatchedSeriesKeys.collectAsStateWithLifecycle()
     val resolvedAvatarTransitionKey = avatarTransitionKey ?: castAvatarSharedTransitionKey(personId)
 
-    LaunchedEffect(personId) {
+    var loadAttempt by remember(personId) { mutableStateOf(0) }
+    LaunchedEffect(personId, loadAttempt) {
         uiState = PersonDetailUiState.Loading
-        val detail = TmdbMetadataService.fetchPersonDetail(
-            personId = personId,
-            preferCrewCredits = preferCrew,
-        )
+        val detail = TmdbMetadataService.fetchPersonDetail(personId)
         uiState = if (detail != null) {
             val pattern = com.nuvio.app.core.poster.CustomPosterUrlRepository.let { repo ->
                 repo.ensureLoaded()
@@ -140,13 +149,11 @@ fun PersonDetailScreen(
             )
             is PersonDetailUiState.Error -> PersonDetailError(
                 message = state.message,
-                onRetry = {
-                    uiState = PersonDetailUiState.Loading
-                    // Retry will be triggered by the LaunchedEffect above if we reset
-                },
+                onRetry = { loadAttempt++ },
             )
             is PersonDetailUiState.Success -> PersonDetailContent(
                 person = state.personDetail,
+                creditField = creditField,
                 watchedKeys = watchedUiState.watchedKeys,
                 fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                 onOpenMeta = onOpenMeta,
@@ -179,6 +186,7 @@ fun PersonDetailScreen(
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun PersonDetailContent(
     person: PersonDetail,
+    creditField: PersonCreditField?,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onOpenMeta: (MetaPreview) -> Unit,
@@ -187,62 +195,27 @@ private fun PersonDetailContent(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
-    val posterCardStyle = rememberPosterCardStyleUiState()
-    val isLandscapeShelfMode = posterCardStyle.catalogLandscapeModeEnabled
-    val skeletonPosterWidth = if (isLandscapeShelfMode) {
-        landscapePosterWidth(posterCardStyle.widthDp)
-    } else {
-        posterCardStyle.widthDp.dp
-    }
-    val skeletonPosterHeight = if (isLandscapeShelfMode) {
-        landscapePosterHeightForWidth(skeletonPosterWidth)
-    } else {
-        posterCardStyle.heightDp.dp
-    }
     val accentColor = MaterialTheme.colorScheme.primary
-
-    val allCredits = remember(person.movieCredits, person.tvCredits) {
-        (person.movieCredits + person.tvCredits)
-            .distinctBy { it.id }
-    }
-
-    val todayDate = remember { CurrentDateProvider.todayIsoDate() }
-
-    val popularCredits = remember(allCredits) {
-        allCredits
-            .sortedByDescending { it.popularity ?: 0.0 }
-    }
-
-    val latestCredits = remember(allCredits, todayDate) {
-        allCredits
-            .filter { credit ->
-                val date = credit.rawReleaseDate
-                date != null && date <= todayDate
-            }
-            .sortedByDescending { it.rawReleaseDate ?: "" }
-    }
-
-    val upcomingCredits = remember(allCredits, todayDate) {
-        allCredits
-            .filter { credit ->
-                val date = credit.rawReleaseDate
-                date != null && date > todayDate
-            }
-            .sortedBy { it.rawReleaseDate ?: "" }
-    }
-
-    val scrollState = rememberScrollState()
+    val creditsState = rememberPersonCreditsState(person, creditField)
+    val listState = rememberLazyListState()
     val haptic = LocalHapticFeedback.current
 
     // Hero collapse: 0 = fully expanded, 1 = fully collapsed
     val collapseProgress by remember {
         derivedStateOf {
-            (scrollState.value / HERO_COLLAPSE_SCROLL_RANGE).coerceIn(0f, 1f)
+            if (listState.firstVisibleItemIndex > 0) {
+                1f
+            } else {
+                (listState.firstVisibleItemScrollOffset / HERO_COLLAPSE_SCROLL_RANGE).coerceIn(0f, 1f)
+            }
         }
     }
 
     val shouldTriggerCatalogHaptic by remember {
-        derivedStateOf { scrollState.value >= HAPTIC_TRIGGER_SCROLL_THRESHOLD_PX }
+        derivedStateOf {
+            listState.firstVisibleItemIndex > 0 ||
+                listState.firstVisibleItemScrollOffset >= HAPTIC_TRIGGER_SCROLL_THRESHOLD_PX
+        }
     }
     var didTriggerCatalogHaptic by remember(person.tmdbId) { mutableStateOf(false) }
     LaunchedEffect(shouldTriggerCatalogHaptic, didTriggerCatalogHaptic) {
@@ -283,9 +256,8 @@ private fun PersonDetailContent(
                 if (useWideLayout) {
                     WidePersonDetailContent(
                         person = person,
-                        popularCredits = popularCredits,
-                        latestCredits = latestCredits,
-                        upcomingCredits = upcomingCredits,
+                        creditsState = creditsState,
+                        listState = listState,
                         watchedKeys = watchedKeys,
                         fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
                         onOpenMeta = onOpenMeta,
@@ -295,59 +267,34 @@ private fun PersonDetailContent(
                         animatedVisibilityScope = animatedVisibilityScope,
                     )
                 } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(scrollState)
-                            .windowInsetsPadding(WindowInsets.statusBars)
-                            .padding(top = 48.dp),
+                    val columns = personCreditColumns(maxWidth - PERSON_DETAIL_HORIZONTAL_PADDING * 2)
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 48.dp,
+                            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 32.dp,
+                        ),
                     ) {
-                        HeroSection(
-                            person = person,
-                            collapseProgress = collapseProgress,
-                            fallbackProfilePhoto = initialProfilePhoto,
-                            avatarTransitionKey = avatarTransitionKey,
-                            sharedTransitionScope = sharedTransitionScope,
-                            animatedVisibilityScope = animatedVisibilityScope,
+                        item(key = "hero", contentType = "hero") {
+                            HeroSection(
+                                person = person,
+                                collapseProgress = collapseProgress,
+                                fallbackProfilePhoto = initialProfilePhoto,
+                                avatarTransitionKey = avatarTransitionKey,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope,
+                            )
+                        }
+                        personCreditsSections(
+                            state = creditsState,
+                            columns = columns,
+                            startPadding = PERSON_DETAIL_HORIZONTAL_PADDING,
+                            endPadding = PERSON_DETAIL_HORIZONTAL_PADDING,
+                            watchedKeys = watchedKeys,
+                            fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
+                            onOpenMeta = onOpenMeta,
                         )
-
-                        if (popularCredits.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(24.dp))
-                            DetailPosterRailSection(
-                                title = stringResource(Res.string.person_popular),
-                                items = popularCredits,
-                                watchedKeys = watchedKeys,
-                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                headerHorizontalPadding = 20.dp,
-                                onPosterClick = onOpenMeta,
-                            )
-                        }
-
-                        if (latestCredits.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(24.dp))
-                            DetailPosterRailSection(
-                                title = stringResource(Res.string.person_latest),
-                                items = latestCredits,
-                                watchedKeys = watchedKeys,
-                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                headerHorizontalPadding = 20.dp,
-                                onPosterClick = onOpenMeta,
-                            )
-                        }
-
-                        if (upcomingCredits.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(24.dp))
-                            DetailPosterRailSection(
-                                title = stringResource(Res.string.person_upcoming),
-                                items = upcomingCredits,
-                                watchedKeys = watchedKeys,
-                                fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                                headerHorizontalPadding = 20.dp,
-                                onPosterClick = onOpenMeta,
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(32.dp))
                     }
                 }
             }
@@ -355,6 +302,8 @@ private fun PersonDetailContent(
     }
 }
 
+private val PERSON_DETAIL_HORIZONTAL_PADDING = 20.dp
+private val PERSON_DETAIL_WIDE_PADDING = 40.dp
 private val PERSON_DETAIL_WIDE_LAYOUT_MIN_WIDTH = 900.dp
 private val PERSON_DETAIL_WIDE_SIDEBAR_WIDTH = 392.dp
 
@@ -365,9 +314,8 @@ private const val HAPTIC_TRIGGER_SCROLL_THRESHOLD_PX = 56
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun WidePersonDetailContent(
     person: PersonDetail,
-    popularCredits: List<MetaPreview>,
-    latestCredits: List<MetaPreview>,
-    upcomingCredits: List<MetaPreview>,
+    creditsState: PersonCreditsState,
+    listState: LazyListState,
     watchedKeys: Set<String>,
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onOpenMeta: (MetaPreview) -> Unit,
@@ -399,44 +347,25 @@ private fun WidePersonDetailContent(
                 .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.30f)),
         )
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
-                .fillMaxHeight()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 40.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(34.dp),
+                .fillMaxHeight(),
         ) {
-            if (popularCredits.isNotEmpty()) {
-                DetailPosterRailSection(
-                    title = stringResource(Res.string.person_popular),
-                    items = popularCredits,
+            val columns = personCreditColumns(maxWidth - PERSON_DETAIL_WIDE_PADDING * 2)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 40.dp),
+            ) {
+                personCreditsSections(
+                    state = creditsState,
+                    columns = columns,
+                    startPadding = PERSON_DETAIL_WIDE_PADDING,
+                    endPadding = PERSON_DETAIL_WIDE_PADDING,
                     watchedKeys = watchedKeys,
                     fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    headerHorizontalPadding = 0.dp,
-                    onPosterClick = onOpenMeta,
-                )
-            }
-
-            if (latestCredits.isNotEmpty()) {
-                DetailPosterRailSection(
-                    title = stringResource(Res.string.person_latest),
-                    items = latestCredits,
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    headerHorizontalPadding = 0.dp,
-                    onPosterClick = onOpenMeta,
-                )
-            }
-
-            if (upcomingCredits.isNotEmpty()) {
-                DetailPosterRailSection(
-                    title = stringResource(Res.string.person_upcoming),
-                    items = upcomingCredits,
-                    watchedKeys = watchedKeys,
-                    fullyWatchedSeriesKeys = fullyWatchedSeriesKeys,
-                    headerHorizontalPadding = 0.dp,
-                    onPosterClick = onOpenMeta,
+                    onOpenMeta = onOpenMeta,
                 )
             }
         }
@@ -478,8 +407,8 @@ private fun PersonIdentitySidebar(
     } else {
         Modifier
     }
-    val credits = remember(person.movieCredits, person.tvCredits) {
-        (person.movieCredits + person.tvCredits).distinctBy { it.id }
+    val credits = remember(person.credits) {
+        person.credits.map { it.item }.distinctBy { it.stableKey() }
     }
     val creditSummary = remember(credits) {
         buildCreditSummary(credits)
@@ -721,7 +650,9 @@ private fun HeroSection(
                 add(line)
             }
             person.placeOfBirth?.let { add(it) }
-            person.knownFor?.let { add(stringResource(Res.string.person_known_for, it)) }
+            personCreditField(person.knownFor)?.let { field ->
+                add(stringResource(Res.string.person_known_for, stringResource(field.labelRes)))
+            }
         }
         if (infoItems.isNotEmpty()) {
             infoItems.forEach { info ->
@@ -1199,21 +1130,9 @@ private fun calculateAge(birthday: String, deathday: String?): Int? {
     val birthMonth = birthParts[1]
     val birthDay = birthParts[2]
 
-    val endParts = deathday?.split("-")?.mapNotNull { it.toIntOrNull() }
-    // Use a rough current date approximation for KMP compatibility
-    val endYear: Int
-    val endMonth: Int
-    val endDay: Int
-    if (endParts != null && endParts.size >= 3) {
-        endYear = endParts[0]
-        endMonth = endParts[1]
-        endDay = endParts[2]
-    } else {
-        // Approximate current date — this is good enough for age display
-        endYear = 2026
-        endMonth = 4
-        endDay = 3
-    }
+    val endParts = (deathday ?: CurrentDateProvider.todayIsoDate()).split("-").mapNotNull { it.toIntOrNull() }
+    if (endParts.size < 3) return null
+    val (endYear, endMonth, endDay) = endParts
 
     var age = endYear - birthYear
     if (endMonth < birthMonth || (endMonth == birthMonth && endDay < birthDay)) {

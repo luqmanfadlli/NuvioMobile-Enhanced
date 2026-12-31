@@ -72,6 +72,7 @@ internal fun PosterGridRow(
     fullyWatchedSeriesKeys: Set<String> = emptySet(),
     onPosterClick: ((MetaPreview) -> Unit)? = null,
     onPosterLongClick: ((MetaPreview) -> Unit)? = null,
+    extraLabel: (@Composable (MetaPreview) -> String?)? = null,
     cellOverride: (@Composable (index: Int, modifier: Modifier) -> (@Composable () -> Unit)?)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
@@ -91,6 +92,7 @@ internal fun PosterGridRow(
                 cornerRadiusDp = posterCardStyle.cornerRadiusDp,
                 hideLabels = posterCardStyle.hideLabelsEnabled,
                 modifier = cellModifier,
+                extraLabel = extraLabel?.invoke(item),
                 isWatched = WatchingState.isPosterWatched(
                     watchedKeys = watchedKeys,
                     item = item,
@@ -134,6 +136,7 @@ private fun PosterGridTile(
     cornerRadiusDp: Int,
     hideLabels: Boolean,
     modifier: Modifier = Modifier,
+    extraLabel: String? = null,
     isWatched: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -205,6 +208,15 @@ private fun PosterGridTile(
                 )
             } else {
                 Spacer(modifier = Modifier.height(8.dp))
+            }
+            if (extraLabel != null) {
+                Text(
+                    text = extraLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
