@@ -212,4 +212,6 @@ internal fun SubtitleStyleState.resetAppearance(): SubtitleStyleState = Subtitle
     useForcedSubtitles = useForcedSubtitles,
     showOnlyPreferredLanguages = showOnlyPreferredLanguages,
     secondStacked = secondStacked,
+    secondTextColor = secondTextColor,
+    secondOutlineColor = secondOutlineColor,
 )

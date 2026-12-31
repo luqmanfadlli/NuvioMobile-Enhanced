@@ -67,9 +67,8 @@ internal val PlayerScreenRuntime.secondSubtitleUiState: SecondSubtitleUiState
         tracks = secondSubtitleTracks,
         addonSubtitles = secondAddonSubtitles,
         isAvailable = mainSubtitleKey != null,
-        isStacked = subtitleStyle.secondStacked,
         canBeStacked = isMainSubtitleText,
-        stripsSdh = subtitleStyle.stripSdh,
+        style = subtitleStyle,
     )
 
 private val PlayerScreenRuntime.isMainSubtitleText: Boolean
@@ -81,12 +80,6 @@ private val PlayerScreenRuntime.isMainSubtitleText: Boolean
 
 internal val PlayerScreenRuntime.needsAppDrawnMainSubtitle: Boolean
     get() = subtitleStyle.secondStacked && isMainSubtitleText && activeSecondSubtitle != null
-
-internal fun PlayerScreenRuntime.setSecondSubtitleStacked(stacked: Boolean) =
-    PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(secondStacked = stacked))
-
-internal fun PlayerScreenRuntime.setSubtitleSdhStripped(stripped: Boolean) =
-    PlayerSettingsRepository.setSubtitleStyle(subtitleStyle.copy(stripSdh = stripped))
 
 internal fun PlayerScreenRuntime.resetSecondSubtitle() {
     secondSubtitle = null

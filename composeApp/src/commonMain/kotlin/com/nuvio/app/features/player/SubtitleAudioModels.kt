@@ -134,6 +134,8 @@ data class SubtitleStyleState(
     val showOnlyPreferredLanguages: Boolean = false,
     val appearance: SubtitleAppearance = SubtitleAppearance(),
     val secondStacked: Boolean = true,
+    val secondTextColor: Color? = SecondSubtitleTextColor,
+    val secondOutlineColor: Color? = SecondSubtitleOutlineColor,
     val drawnByApp: Boolean = false,
 ) {
     companion object {

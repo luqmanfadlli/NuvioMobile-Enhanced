@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.buildAnnotatedString
 import kotlin.math.roundToInt
@@ -19,8 +20,15 @@ internal class SecondSubtitleStack {
 
 internal val LocalSecondSubtitleStack = staticCompositionLocalOf<SecondSubtitleStack?> { null }
 
-internal fun SubtitleStyleState.forSecondSubtitle(): SubtitleStyleState =
-    copy(fontSizeSp = (fontSizeSp * SECOND_SUBTITLE_SCALE).roundToInt())
+internal val SecondSubtitleTextColor = Color(0xFF8CF29A)
+internal val SecondSubtitleOutlineColor = Color.Black
+internal val SecondSubtitleTextSwatches = (listOf(SecondSubtitleTextColor) + SubtitleColorSwatches).distinct()
+
+internal fun SubtitleStyleState.forSecondSubtitle(): SubtitleStyleState = copy(
+    fontSizeSp = (fontSizeSp * SECOND_SUBTITLE_SCALE).roundToInt(),
+    textColor = secondTextColor?.copy(alpha = textColor.alpha) ?: textColor,
+    outlineColor = secondOutlineColor ?: outlineColor,
+)
 
 internal fun joinedSubtitleLines(text: AnnotatedString): AnnotatedString? {
     val lines = text.text.split('\n')

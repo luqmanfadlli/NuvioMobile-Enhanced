@@ -1227,8 +1227,7 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         secondSubtitle = secondSubtitleUiState,
         onSecondSubtitleSelected = { selectSecondSubtitleByUser(it) },
         onSecondSubtitleOffsetChanged = { setSecondSubtitleOffset(it) },
-        onSecondSubtitleStackedChanged = { setSecondSubtitleStacked(it) },
-        onStripSdhChanged = { setSubtitleSdhStripped(it) },
+        onSecondSubtitleStyleChanged = { PlayerSettingsRepository.setSubtitleStyle(it) },
         onBuiltInSubtitleTrackSelected = { index ->
             clearAutoSubtitleState()
             selectBuiltInSubtitleByUser(index)

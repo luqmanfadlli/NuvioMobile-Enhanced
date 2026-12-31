@@ -15,4 +15,6 @@
     <string name="subtitle_second_top">Atas</string>
     <string name="subtitle_second_top_only">Untuk saat ini tampil di atas, karena subtitle utama ini punya posisi sendiri atau berupa gambar.</string>
     <string name="subtitle_second_strip_sdh_note">Berlaku untuk kedua subtitle.</string>
+    <string name="subtitle_second_match_main">Samakan warna dengan utama</string>
+    <string name="subtitle_second_default_colors">Pakai warna terpisah</string>
 </resources>

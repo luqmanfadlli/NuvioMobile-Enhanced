@@ -15,4 +15,6 @@
     <string name="subtitle_second_top">Top</string>
     <string name="subtitle_second_top_only">Shown at the top for now, because this main subtitle has its own position or is an image.</string>
     <string name="subtitle_second_strip_sdh_note">For both subtitles.</string>
+    <string name="subtitle_second_match_main">Match the main colors</string>
+    <string name="subtitle_second_default_colors">Use separate colors</string>
 </resources>

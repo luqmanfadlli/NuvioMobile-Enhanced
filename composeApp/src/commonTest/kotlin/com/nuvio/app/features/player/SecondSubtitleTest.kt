@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -134,5 +135,24 @@ class SecondSubtitleTest {
         assertEquals(false, saved.secondStacked)
         assertEquals(false, saved.drawnByApp)
         assertEquals(false, style.resetAppearance().secondStacked)
+    }
+
+    @Test
+    fun colorsAreSeparateUnlessTheyFollowTheMainOnes() {
+        val main = SubtitleStyleState(textColor = Color.Yellow.copy(alpha = 0.5f), outlineColor = Color.Blue)
+        val separate = main.forSecondSubtitle()
+        assertEquals(SecondSubtitleTextColor.copy(alpha = 0.5f), separate.textColor)
+        assertEquals(SecondSubtitleOutlineColor, separate.outlineColor)
+
+        val following = main.copy(secondTextColor = null, secondOutlineColor = null)
+        assertEquals(main.textColor, following.forSecondSubtitle().textColor)
+        assertEquals(main.outlineColor, following.forSecondSubtitle().outlineColor)
+
+        val saved = assertNotNull(decodeSubtitleDevicePreferences(encodeSubtitleDevicePreferences(following)))
+        assertNull(saved.secondTextColor)
+        assertNull(saved.secondOutlineColor)
+        val older = assertNotNull(decodeSubtitleDevicePreferences("{\"version\":1}"))
+        assertEquals(SecondSubtitleTextColor, older.secondTextColor)
+        assertEquals(SecondSubtitleOutlineColor, older.secondOutlineColor)
     }
 }
