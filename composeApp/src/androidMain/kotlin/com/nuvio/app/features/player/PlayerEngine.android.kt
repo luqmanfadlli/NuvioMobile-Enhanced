@@ -1997,6 +1997,8 @@ private fun ExoPlayerSurface(
                     }
                 }
 
+                override suspend fun mainSubtitleStartMs(): Long? = cueNormalizingOutputRef.get()?.shownLineStartMs
+
                 override val rendersAssNatively: Boolean
                     get() = exoPlayer.getAssHandlerCompat() != null
 
@@ -2121,6 +2123,7 @@ private fun ExoPlayerSurface(
             videoAspectRatio = videoAspectRatio,
             videoResizeMode = resizeMode,
             controlsVisible = controlsVisible,
+            drawsText = subtitlePresenter.drawsText,
         )
     }
 }
@@ -2680,6 +2683,7 @@ private fun LibmpvPlayerSurface(
                 videoAspectRatio = view.subtitleVideoAspectRatio,
                 videoResizeMode = resizeMode,
                 controlsVisible = controlsVisible,
+                drawsText = view.drawsSubtitleText,
             )
         }
     }
@@ -2743,10 +2747,14 @@ private class NuvioLibmpvView(
     private var latestAudioTracks: List<LibmpvTrack> = emptyList()
     @Volatile
     private var latestSubtitleTracks: List<LibmpvTrack> = emptyList()
+    @Volatile
+    private var secondSubtitleTrackId: Int? = null
 
     var subtitleCues by mutableStateOf(StyledSubtitleCues())
         private set
     var subtitleStyle by mutableStateOf(SubtitleStyleState.DEFAULT)
+        private set
+    var drawsSubtitleText by mutableStateOf(false)
         private set
     private var appliedSubtitleStyle = SubtitleStyleState.DEFAULT
     private var styledSubtitleVisible = false
@@ -2826,6 +2834,7 @@ private class NuvioLibmpvView(
                 if (!released.get()) {
                     subtitleCues = cues
                     subtitleStyle = style
+                    drawsSubtitleText = styled
                 }
             }
         }
@@ -3661,6 +3670,40 @@ private class NuvioLibmpvView(
                 }
             }
 
+            override val supportsSecondSubtitleTrack = true
+
+            override fun selectSecondSubtitleTrack(index: Int, delayMs: Int) {
+                val trackId = latestSubtitleTracks.getOrNull(index)?.id
+                if (trackId == null && secondSubtitleTrackId == null) return
+                secondSubtitleTrackId = trackId
+                executeMpv {
+                    mpv.setPropertyBoolean("secondary-sub-visibility", false)
+                    mpv.setPropertyDouble("secondary-sub-delay", delayMs / 1000.0)
+                    if (trackId == null) {
+                        mpv.setPropertyString("secondary-sid", "no")
+                    } else {
+                        mpv.setPropertyInt("secondary-sid", trackId)
+                    }
+                    latestSubtitleTracks = extractLibmpvTracks(context, type = "sub")
+                }
+            }
+
+            override suspend fun mainSubtitleStartMs(): Long? {
+                if (released.get()) return null
+                return withContext(mpvDispatcher) {
+                    if (released.get()) return@withContext null
+                    runCatching { mpv.getPropertyDouble("sub-start") }.getOrNull()?.let { (it * 1000.0).toLong() }
+                }
+            }
+
+            override suspend fun secondSubtitleText(): String {
+                if (released.get()) return ""
+                return withContext(mpvDispatcher) {
+                    if (released.get()) return@withContext ""
+                    runCatching { mpv.getPropertyString("secondary-sub-text") }.getOrNull().orEmpty()
+                }
+            }
+
             override val supportsAssStyleCustomization = true
 
             override val rendersAssNatively = true
@@ -3872,7 +3915,7 @@ private class NuvioLibmpvView(
                     id = id,
                     label = label,
                     language = language,
-                    isSelected = node.nodeBoolean("selected") ?: false,
+                    isSelected = node.nodeBoolean("selected") == true && !(isSubtitle && id == secondSubtitleTrackId),
                     isForced = inferForcedSubtitleTrack(
                         label = label,
                         language = language,
@@ -5474,6 +5517,10 @@ private class CueNormalizingTextOutput(
 ) : TextOutput {
     private var lastRawCueGroup: CueGroup? = null
 
+    @Volatile
+    var shownLineStartMs: Long? = null
+        private set
+
     fun reapplyCurrentCues() {
         val current = lastRawCueGroup ?: return
         if (current.cues.none { it.bitmap != null }) return
@@ -5483,6 +5530,7 @@ private class CueNormalizingTextOutput(
 
     override fun onCues(cueGroup: CueGroup) {
         lastRawCueGroup = cueGroup
+        shownLineStartMs = if (cueGroup.cues.isEmpty()) null else cueGroup.presentationTimeUs / 1_000L
         val processed = cueGroup.cues.mapNotNull(::processCue)
         delegate.onCues(CueGroup(presentCues(processed), cueGroup.presentationTimeUs))
     }

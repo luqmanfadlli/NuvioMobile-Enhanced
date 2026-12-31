@@ -90,6 +90,7 @@ actual fun PlatformPlayerSurface(
     var subtitleText by remember { mutableStateOf("") }
     LaunchedEffect(sourceUrl) { subtitleText = "" }
     var subtitleStyle by remember { mutableStateOf(SubtitleStyleState.DEFAULT) }
+    var drawsSubtitleText by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { trimImageMemoryForPlayback() }
     DisposableEffect(Unit) { onDispose { collectAfterPlayback() } }
@@ -433,6 +434,20 @@ actual fun PlatformPlayerSurface(
                 bridge.setSubtitleDelayMs(targetMs)
             }
 
+            override val supportsSecondSubtitleTrack = true
+
+            override fun selectSecondSubtitleTrack(index: Int, delayMs: Int) {
+                val trackId = (0 until bridge.getSubtitleTrackCount())
+                    .firstOrNull { bridge.getSubtitleTrackIndex(it) == index }
+                    ?.let { bridge.getSubtitleTrackId(it).toIntOrNull() }
+                bridge.selectSecondSubtitleTrack(trackId = trackId ?: -1, delayMs = delayMs)
+            }
+
+            override suspend fun secondSubtitleText(): String = bridge.getProperty("secondary-sub-text")
+
+            override suspend fun mainSubtitleStartMs(): Long? =
+                bridge.getProperty("sub-start").toDoubleOrNull()?.let { (it * 1000.0).toLong() }
+
             override val supportsAssStyleCustomization = true
 
             override val rendersAssNatively = true
@@ -642,6 +657,8 @@ actual fun PlatformPlayerSurface(
                 chapters = chapters,
             ).copy(animeEnhancement = animeStatus)
             latestOnSnapshot.value(snapshot)
+            drawsSubtitleText = subtitleStyle.requiresComposeStyledOverlay &&
+                SubtitleRendering.supportsTextOverlay(bridge.getProperty("current-tracks/sub/codec"))
             val errorMessage = bridge.getErrorMessage().ifBlank { null }
             if (errorMessage != lastReportedError) {
                 lastReportedError = errorMessage
@@ -696,6 +713,7 @@ actual fun PlatformPlayerSurface(
             subtitleStyle,
             videoResizeMode = resizeMode,
             controlsVisible = controlsVisible,
+            drawsText = drawsSubtitleText,
         )
         
         if (useNativeController) {

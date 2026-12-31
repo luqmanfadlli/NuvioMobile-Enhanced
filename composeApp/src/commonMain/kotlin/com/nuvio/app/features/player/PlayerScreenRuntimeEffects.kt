@@ -156,6 +156,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         selectedSubtitleIndex = -1
         selectedAddonSubtitleId = null
         useCustomSubtitles = false
+        resetSecondSubtitle()
         showSourcesPanel = false
         showEpisodesPanel = false
         showChaptersPanel = false
@@ -267,7 +268,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         subtitleAutoSyncState = SubtitleAutoSyncUiState()
     }
 
-    val activeStyle = activeSubtitleStyle
+    val activeStyle = activeSubtitleStyle.copy(drawnByApp = needsAppDrawnMainSubtitle)
     LaunchedEffect(playerController, activeStyle) {
         playerController?.applySubtitleStyle(activeStyle)
     }

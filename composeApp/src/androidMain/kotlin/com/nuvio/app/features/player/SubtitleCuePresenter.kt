@@ -22,17 +22,23 @@ import androidx.media3.common.text.Cue
 internal class SubtitleCuePresenter(private val style: () -> SubtitleStyleState) {
     var cues by mutableStateOf(StyledSubtitleCues())
         private set
+    var drawsText by mutableStateOf(false)
+        private set
+    private var hasImages = false
     private var lastCues = emptyList<Cue>()
     private var canStyle = true
 
     fun present(cues: List<Cue>, canStyle: Boolean = this.canStyle): List<Cue> {
         this.lastCues = cues
         this.canStyle = canStyle
+        if (cues.isNotEmpty()) hasImages = cues.any { it.text == null }
         return refresh()
     }
 
     fun refresh(): List<Cue> {
-        if (!canStyle || !style().usesStyledOverlay) {
+        val isStyled = canStyle && style().usesStyledOverlay
+        drawsText = isStyled && !hasImages
+        if (!isStyled) {
             cues = StyledSubtitleCues()
             return lastCues
         }

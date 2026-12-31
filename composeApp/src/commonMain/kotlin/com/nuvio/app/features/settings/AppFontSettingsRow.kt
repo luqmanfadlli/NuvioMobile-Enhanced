@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.logging.InAppLogger
 import com.nuvio.app.core.ui.AppFont
 import com.nuvio.app.core.ui.rememberAppFontFilePicker
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +34,10 @@ import nuvio.composeapp.generated.resources.settings_appearance_custom_font_erro
 import nuvio.composeapp.generated.resources.settings_appearance_custom_font_hint
 import nuvio.composeapp.generated.resources.settings_appearance_custom_font_remove
 import org.jetbrains.compose.resources.stringResource
+
+private fun logFontFailure(error: Throwable) {
+    InAppLogger.warn("Fonts", "app font import failed: ${error.message ?: error::class.simpleName}")
+}
 
 @Composable
 internal fun AppFontSettingsRow(isTablet: Boolean) {
@@ -49,12 +54,14 @@ internal fun AppFontSettingsRow(isTablet: Boolean) {
         val picked = result.getOrNull()
         if (picked == null) {
             failed = true
+            result.exceptionOrNull()?.let(::logFontFailure)
         } else {
             scope.launch {
                 val installed = withContext(Dispatchers.Default) {
                     runCatching { AppFont.install(picked.name, picked.bytes) }
                 }
                 failed = installed.isFailure
+                installed.exceptionOrNull()?.let(::logFontFailure)
             }
         }
     }

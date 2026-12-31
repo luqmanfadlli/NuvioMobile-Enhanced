@@ -12,6 +12,11 @@ data class PersistedPlayerTrackPreference(
     val audioName: String? = null,
     val audioTrackId: String? = null,
     val subtitleIsForced: Boolean? = null,
+    val secondSubtitleType: String? = null,
+    val secondSubtitleLanguage: String? = null,
+    val secondSubtitleName: String? = null,
+    val secondSubtitleAddonName: String? = null,
+    val secondSubtitleUrl: String? = null,
 )
 
 object PersistedSubtitleSelectionType {

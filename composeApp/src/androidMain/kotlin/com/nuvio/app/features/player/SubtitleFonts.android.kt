@@ -2,7 +2,6 @@ package com.nuvio.app.features.player
 
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -10,10 +9,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import com.nuvio.app.core.ui.readPickedFont
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.io.File
 
 internal actual object SubtitleFontStorage {
@@ -68,22 +67,8 @@ internal actual fun rememberSubtitleFontImporter(onResult: (Result<SubtitleFont>
         if (uri != null) scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val resolver = context.contentResolver
-                    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                        if (it.moveToFirst()) it.getString(0) else null
-                    } ?: error("Missing font name")
-                    val bytes = requireNotNull(resolver.openInputStream(uri)).use { input ->
-                        val output = ByteArrayOutputStream()
-                        val buffer = ByteArray(8192)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            require(output.size() + count <= MaxSubtitleFontBytes)
-                            output.write(buffer, 0, count)
-                        }
-                        output.toByteArray()
-                    }
-                    SubtitleFonts.import(name, bytes)
+                    val picked = readPickedFont(context, uri)
+                    SubtitleFonts.import(picked.name, picked.bytes)
                 }
             }
             latestResult.value(result)

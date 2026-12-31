@@ -185,13 +185,18 @@ private fun SubtitleToggleControl(title: String, checked: Boolean, onCheckedChan
 }
 
 @Composable
-private fun SubtitleColorControl(title: String, color: Color, onColorSelected: (Color) -> Unit) {
+internal fun SubtitleColorControl(
+    title: String,
+    color: Color,
+    swatches: List<Color> = SubtitleColorSwatches,
+    onColorSelected: (Color) -> Unit,
+) {
     SubtitleStyleSection(title) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SubtitleColorSwatches.forEach { swatch ->
+            swatches.forEach { swatch ->
                 val selected = swatch.copy(alpha = 1f) == color.copy(alpha = 1f)
                 Box(
                     Modifier.size(32.dp).clip(CircleShape).background(swatch)

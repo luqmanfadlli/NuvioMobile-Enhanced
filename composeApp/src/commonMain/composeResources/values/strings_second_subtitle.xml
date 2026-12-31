@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_slot_main">Main</string>
+    <string name="subtitle_slot_second">Second</string>
+    <string name="subtitle_second_timing">Timing</string>
+    <string name="subtitle_second_loading">Loading this subtitle…</string>
+    <string name="subtitle_second_matching">Matching the timing to the main subtitle…</string>
+    <string name="subtitle_second_matched">Timing matched to the main subtitle.</string>
+    <string name="subtitle_second_learning">The timing isn\'t matched yet. Nuvio keeps trying from the lines shown while the video plays. You can also adjust it here.</string>
+    <string name="subtitle_second_not_matched">Couldn\'t match the timing to the main subtitle. If the lines are off, adjust them here.</string>
+    <string name="subtitle_second_unavailable">Couldn\'t load this subtitle. Try another one.</string>
+    <string name="subtitle_second_video_timing">This subtitle is part of the video, so it uses the video\'s timing.</string>
+    <string name="subtitle_second_options">Options</string>
+    <string name="subtitle_second_position">Position</string>
+    <string name="subtitle_second_below">Below main</string>
+    <string name="subtitle_second_top">Top</string>
+    <string name="subtitle_second_top_only">Shown at the top for now, because this main subtitle has its own position or is an image.</string>
+    <string name="subtitle_second_strip_sdh_note">For both subtitles.</string>
+    <string name="subtitle_second_match_main">Match the main colors</string>
+    <string name="subtitle_second_default_colors">Use separate colors</string>
+    <string name="subtitle_second_settings_title">Second subtitle</string>
+    <string name="subtitle_second_settings_hint">Turn on a second subtitle in the player, under Subtitles. Font, size and background follow the main one.</string>
+    <string name="subtitle_second_stacked">Show below the main subtitle</string>
+    <string name="subtitle_second_stacked_description">When off, it is shown at the top of the video. It also goes there when the main subtitle has its own position or is an image.</string>
+    <string name="subtitle_second_preview_text">And this is the second one</string>
+</resources>

@@ -232,6 +232,7 @@ internal fun PlayerScreenContent(args: PlayerScreenArgs) {
             LocalPlayerControlGlassEnabled provides playerSettingsUiState.playerControlGlassEnabled,
             LocalPlayerAvoidDisplayCutout provides playerSettingsUiState.avoidDisplayCutout,
             LocalAppGlass provides null,
+            LocalSecondSubtitleStack provides runtime.secondSubtitleStack,
         ) {
             runtime.RenderPlayerRuntimeUi(
                 partyPanelWidth = partyPanelWidth,

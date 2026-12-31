@@ -258,6 +258,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
     }
 
     BindAutoSyncRuntimeEffects() // AutoSync hook
+    BindSecondSubtitleEffects()
 
     Box(
         modifier = Modifier
@@ -432,6 +433,12 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
                 )
             }
         }
+
+        SecondSubtitleOverlay(
+            visible = !isMiniPresentation && !isInPip,
+            controlsVisible = controlsVisible && !playerControlsLocked && fold == null,
+            modifier = videoModifier,
+        )
 
         if (!isMiniPresentation) {
         AnimatedVisibility(
@@ -1217,6 +1224,10 @@ private fun PlayerScreenRuntime.RenderPlayerModals() {
         subtitleDelayMs = subtitleDelayMs,
         selectedAddonSubtitle = selectedAddonSubtitle,
         subtitleAutoSyncState = subtitleAutoSyncState,
+        secondSubtitle = secondSubtitleUiState,
+        onSecondSubtitleSelected = { selectSecondSubtitleByUser(it) },
+        onSecondSubtitleOffsetChanged = { setSecondSubtitleOffset(it) },
+        onSecondSubtitleStyleChanged = { PlayerSettingsRepository.setSubtitleStyle(it) },
         onBuiltInSubtitleTrackSelected = { index ->
             clearAutoSubtitleState()
             selectBuiltInSubtitleByUser(index)

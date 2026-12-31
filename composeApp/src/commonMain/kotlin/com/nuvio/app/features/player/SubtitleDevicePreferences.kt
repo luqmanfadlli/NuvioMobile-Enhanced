@@ -28,6 +28,9 @@ private data class SubtitleDevicePreferencesRecord(
     val useForcedSubtitles: Boolean = SubtitleStyleState.DEFAULT.useForcedSubtitles,
     val showOnlyPreferredLanguages: Boolean = SubtitleStyleState.DEFAULT.showOnlyPreferredLanguages,
     val appearance: SubtitleAppearance = SubtitleAppearance(),
+    val secondStacked: Boolean = SubtitleStyleState.DEFAULT.secondStacked,
+    val secondTextColor: String? = SecondSubtitleTextColor.toStorageHexString(),
+    val secondOutlineColor: String? = SecondSubtitleOutlineColor.toStorageHexString(),
 )
 
 private val subtitleDevicePreferencesJson = Json {
@@ -48,6 +51,9 @@ private fun SubtitleStyleState.toDevicePreferencesRecord() = SubtitleDevicePrefe
     useForcedSubtitles = useForcedSubtitles,
     showOnlyPreferredLanguages = showOnlyPreferredLanguages,
     appearance = appearance.normalized(),
+    secondStacked = secondStacked,
+    secondTextColor = secondTextColor?.toStorageHexString(),
+    secondOutlineColor = secondOutlineColor?.toStorageHexString(),
 )
 
 private fun SubtitleDevicePreferencesRecord.toSubtitleStyleState(): SubtitleStyleState {
@@ -65,6 +71,9 @@ private fun SubtitleDevicePreferencesRecord.toSubtitleStyleState(): SubtitleStyl
         useForcedSubtitles = useForcedSubtitles,
         showOnlyPreferredLanguages = showOnlyPreferredLanguages,
         appearance = appearance.normalized(),
+        secondStacked = secondStacked,
+        secondTextColor = secondTextColor?.let { subtitleColorFromStorage(it) ?: defaults.secondTextColor },
+        secondOutlineColor = secondOutlineColor?.let { subtitleColorFromStorage(it) ?: defaults.secondOutlineColor },
     )
 }
 

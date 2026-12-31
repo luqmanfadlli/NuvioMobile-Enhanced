@@ -3,6 +3,8 @@ package com.nuvio.app.features.player
 import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -149,10 +151,20 @@ class SubtitleAppearanceTest {
     @Test
     fun fontImportRejectsTruncatedTablesAndUnsupportedContainers() {
         val truncated = byteArrayOf(0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0)
-        assertFalse(isSupportedSubtitleFont("font.ttf", truncated))
-        assertFalse(isSupportedSubtitleFont("font.otf", "this is not a font".encodeToByteArray()))
-        assertFalse(isSupportedSubtitleFont("font.woff", truncated))
-        val overflowing = truncated + ByteArray(16) { -1 }
-        assertFalse(isSupportedSubtitleFont("font.ttf", overflowing))
+        assertNotNull(subtitleFontProblem(truncated))
+        assertNotNull(subtitleFontProblem("this is not a font".encodeToByteArray()))
+        assertNotNull(subtitleFontProblem("wOF2".encodeToByteArray() + truncated))
+        assertNotNull(subtitleFontProblem(truncated + ByteArray(16) { -1 }))
+    }
+
+    @Test
+    fun fontImportDoesNotNeedAFileExtension() {
+        val table = ByteArray(16)
+        listOf(byteArrayOf(0, 1, 0, 0), "OTTO".encodeToByteArray(), "true".encodeToByteArray()).forEach { signature ->
+            assertNull(subtitleFontProblem(signature + byteArrayOf(0, 1, 0, 0, 0, 0, 0, 0) + table))
+        }
+        assertEquals("HelveticaNeuBold", subtitleFontName("HelveticaNeuBold.TTF"))
+        assertEquals("Inter v4.1", subtitleFontName("primary:Fonts/Inter v4.1"))
+        assertEquals("Custom", subtitleFontName(""))
     }
 }

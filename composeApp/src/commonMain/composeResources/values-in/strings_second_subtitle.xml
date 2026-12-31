@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="subtitle_slot_main">Utama</string>
+    <string name="subtitle_slot_second">Kedua</string>
+    <string name="subtitle_second_timing">Waktu</string>
+    <string name="subtitle_second_loading">Memuat subtitle ini…</string>
+    <string name="subtitle_second_matching">Mencocokkan waktu dengan subtitle utama…</string>
+    <string name="subtitle_second_matched">Waktu sudah cocok dengan subtitle utama.</string>
+    <string name="subtitle_second_learning">Waktunya belum bisa dicocokkan. Nuvio terus mencoba dari baris yang tampil selama video diputar. Anda juga bisa menyesuaikannya di sini.</string>
+    <string name="subtitle_second_not_matched">Waktunya tidak bisa dicocokkan dengan subtitle utama. Jika barisnya tidak pas, sesuaikan di sini.</string>
+    <string name="subtitle_second_unavailable">Subtitle ini tidak bisa dimuat. Coba yang lain.</string>
+    <string name="subtitle_second_video_timing">Subtitle ini bawaan video, jadi memakai waktu dari videonya.</string>
+    <string name="subtitle_second_options">Opsi</string>
+    <string name="subtitle_second_position">Posisi</string>
+    <string name="subtitle_second_below">Di bawah utama</string>
+    <string name="subtitle_second_top">Atas</string>
+    <string name="subtitle_second_top_only">Untuk saat ini tampil di atas, karena subtitle utama ini punya posisi sendiri atau berupa gambar.</string>
+    <string name="subtitle_second_strip_sdh_note">Berlaku untuk kedua subtitle.</string>
+    <string name="subtitle_second_match_main">Samakan warna dengan utama</string>
+    <string name="subtitle_second_default_colors">Pakai warna terpisah</string>
+    <string name="subtitle_second_settings_title">Subtitle kedua</string>
+    <string name="subtitle_second_settings_hint">Aktifkan subtitle kedua di pemutar, di bagian Subtitle. Font, ukuran, dan latar belakang mengikuti subtitle utama.</string>
+    <string name="subtitle_second_stacked">Tampilkan di bawah subtitle utama</string>
+    <string name="subtitle_second_stacked_description">Jika dimatikan, subtitle ini tampil di atas video. Posisi itu juga dipakai kalau subtitle utama punya posisi sendiri atau berupa gambar.</string>
+    <string name="subtitle_second_preview_text">Dan ini subtitle kedua</string>
+</resources>
