@@ -2,4 +2,5 @@
 <resources>
     <string name="live_tv_sports_hub_score_at">Skor per %1$s</string>
     <string name="live_tv_sports_hub_paused">ESPN sedang membatasi permintaan. Skor akan diperbarui lagi secara otomatis.</string>
+    <string name="live_tv_sports_hub_refused">ESPN sedang menolak koneksi ini. Nuvio akan mencoba lagi secara otomatis. Jaringan lain mungkin bisa.</string>
 </resources>

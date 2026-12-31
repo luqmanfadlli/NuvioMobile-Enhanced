@@ -86,4 +86,19 @@ class LiveTvSportsUpdatesTest {
         assertTrue(feed.shownEvents(now + 13 * hour).isEmpty())
         assertTrue(decodeLiveTvSportsSnapshot(encodeLiveTvSportsSnapshot(snapshot), now + 30 * hour).days.isEmpty())
     }
+
+    @Test
+    fun aRefusedConnectionIsNotCalledALimit() {
+        val refused = LiveTvSportsPause().after(403, null, now).after(403, null, now).after(403, null, now)
+        assertTrue(refused.isActive(now) && refused.isRefused)
+        assertEquals(false, LiveTvSportsPause().after(429, null, now).isRefused)
+    }
+
+    @Test
+    fun leaguesThatFailedAreTriedAgainAfterARestart() {
+        val failed = LiveTvSportsLoaded(emptyList(), now, day = 42, failures = 5, error = "HTTP 403")
+        val back = decodeLiveTvSportsSnapshot(encodeLiveTvSportsSnapshot(LiveTvSportsSnapshot(mapOf(league.id to failed))), now + minute)
+        val feed = back.feeds.getValue(league.id)
+        assertTrue(liveTvSportsNextCheckMillis(league, feed.events, feed.fetchedAtMillis, feed.failures) <= now)
+    }
 }
