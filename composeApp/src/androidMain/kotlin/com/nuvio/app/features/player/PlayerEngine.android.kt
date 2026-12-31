@@ -475,6 +475,7 @@ private fun ExoPlayerSurface(
                 DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS or liveTsExtractorFlags(liveStream),
             )
             .setTsExtractorTimestampSearchBytes(1500 * TsExtractor.TS_PACKET_SIZE)
+            .let(::MislabeledDolbyVisionExtractorsFactory)
             .let { factory -> // AutoSync hook: no observation while disabled.
                 AutoSyncPreferencesRepository.ensureLoaded()
                 if (AutoSyncPreferencesRepository.preferredSubtitleAutoSyncOnStart.value) {
