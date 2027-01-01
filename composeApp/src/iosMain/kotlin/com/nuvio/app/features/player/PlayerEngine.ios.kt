@@ -445,6 +445,8 @@ actual fun PlatformPlayerSurface(
 
             override suspend fun secondSubtitleText(): String = bridge.getProperty("secondary-sub-text")
 
+            override fun livePositionMs(): Long = bridge.getLivePositionMs()
+
             override suspend fun mainSubtitleStartMs(): Long? =
                 bridge.getProperty("sub-start").toDoubleOrNull()?.let { (it * 1000.0).toLong() }
 
