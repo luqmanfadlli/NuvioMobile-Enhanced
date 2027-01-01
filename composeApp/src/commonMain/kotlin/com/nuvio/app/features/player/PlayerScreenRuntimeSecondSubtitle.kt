@@ -144,6 +144,7 @@ private fun PlayerScreenRuntime.restoreSecondSubtitle() {
 }
 
 private fun PlayerScreenRuntime.currentSubtitlePositionMs(): Long {
+    playerController?.livePositionMs()?.let { return it }
     val snapshot = playbackSnapshot
     if (!snapshot.isPlaying || snapshot.isLoading) return snapshot.positionMs
     val elapsedMs = playbackSnapshotMark?.elapsedNow()?.inWholeMilliseconds ?: 0L

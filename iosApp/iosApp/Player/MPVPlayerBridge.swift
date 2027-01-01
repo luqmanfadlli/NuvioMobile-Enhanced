@@ -275,6 +275,7 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
     func getIsEnded() -> Bool { return playerVC?.isPlayerEnded ?? false }
     func getDurationMs() -> Int64 { return playerVC?.durationMs ?? 0 }
     func getPositionMs() -> Int64 { return playerVC?.positionMs ?? 0 }
+    func getLivePositionMs() -> Int64 { Int64((playerVC?.interpolatedPositionSeconds ?? 0) * 1000) }
     func networkSpeedBytesPerSecond() -> Int64 { return playerVC?.networkSpeedBytesPerSecond ?? -1 }
     func getBufferedMs() -> Int64 { return playerVC?.bufferedMs ?? 0 }
     func getPlaybackSpeed() -> Float { playerVC?.currentSpeed ?? 1.0 }
@@ -2423,6 +2424,7 @@ final class MPVPlayerViewController: UIViewController {
         let isEnded: Bool
         let durationMs: Int64
         let positionMs: Int64
+        let positionSampledAt: CFTimeInterval
         let bufferedMs: Int64
         let speed: Float
         let networkSpeedBytesPerSecond: Int64
@@ -2461,6 +2463,7 @@ final class MPVPlayerViewController: UIViewController {
         guard mpv != nil else { return nil }
         let duration = getDouble("duration")
         let position = getDouble("time-pos")
+        let positionSampledAt = CACurrentMediaTime()
         let cached = getDouble("demuxer-cache-time")
         let speed = getDouble("speed")
         let paused = getFlag("pause")
@@ -2476,6 +2479,7 @@ final class MPVPlayerViewController: UIViewController {
             isEnded: eofReached,
             durationMs: Int64(duration * 1000),
             positionMs: Int64(max(position, 0) * 1000),
+            positionSampledAt: positionSampledAt,
             bufferedMs: Int64(max(position + cached, 0) * 1000),
             speed: Float(speed > 0 ? speed : 1.0),
             networkSpeedBytesPerSecond: cacheSpeed
@@ -2504,7 +2508,7 @@ final class MPVPlayerViewController: UIViewController {
 
         positionSampleLock.lock()
         positionSampleMs = snapshot.positionMs
-        positionSampleTime = CACurrentMediaTime()
+        positionSampleTime = snapshot.positionSampledAt
         positionSampleRate = snapshot.isPlaying ? Double(snapshot.speed) : 0.0
         positionSampleLock.unlock()
 
