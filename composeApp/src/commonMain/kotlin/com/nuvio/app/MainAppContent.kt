@@ -13,7 +13,6 @@ import com.nuvio.app.core.ui.background.OpaqueAppSurfaces
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -58,11 +57,13 @@ import com.nuvio.app.features.simkl.SimklMutationRepository
 import com.nuvio.app.features.simkl.activeRewatchSessionId
 import com.nuvio.app.features.simkl.mediaReference
 import com.nuvio.app.core.ui.LocalPosterClickAnchor
+import com.nuvio.app.core.ui.LocalNavigationSideInset
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.PosterCardStyleRepository
 import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.navigation.PosterNavigationState
+import com.nuvio.app.navigation.sideInsetNavEntry
 import com.nuvio.app.navigation.posterNavigationEntry
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -1773,14 +1774,14 @@ internal fun MainAppContent(
                     LocalUseNativeNavigation provides useNativeNavigation,
                     LocalNativeNavigationBarHidden provides (currentRoute?.hidesNavigationBar == true),
                     LocalVerticalBarPadding provides if (drawsUnderVerticalBar) verticalBarPadding else PaddingValues(),
+                    LocalNavigationSideInset provides if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding,
                     LocalLibraryMembershipLookup provides libraryMembershipLookup,
                 ) {
                 NavDisplay(
                     backStack = navBackStack,
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (settingsRouteBarVisible) Modifier.nuvioBackdropSource(settingsRouteBarBackdrop) else Modifier)
-                        .padding(if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding),
+                        .then(if (settingsRouteBarVisible) Modifier.nuvioBackdropSource(settingsRouteBarBackdrop) else Modifier),
                     onBack = { navController.popBackStack() },
                     entryDecorators = listOf(
                         rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
@@ -2252,12 +2253,13 @@ internal fun MainAppContent(
                 }
                     }.let { provider ->
                         { key ->
+                            val entry = if (key is TabsRoute) provider(key) else sideInsetNavEntry(key, provider(key))
                             routeDisposalDecorator.register(
                                 key = key,
                                 entry = if (posterNavigationEnabled) {
-                                    posterNavigationEntry(key, provider(key), posterNavigation)
+                                    posterNavigationEntry(key, entry, posterNavigation)
                                 } else {
-                                    provider(key)
+                                    entry
                                 },
                             )
                         }
