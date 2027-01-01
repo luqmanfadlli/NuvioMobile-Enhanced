@@ -3,12 +3,9 @@ package com.nuvio.app.features.player.aiostreams
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
-import androidx.media3.common.DataReader
 import androidx.media3.common.Format
-import androidx.media3.common.ParserException
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.util.Util
-import androidx.media3.extractor.DefaultExtractorInput
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorInput
 import androidx.media3.extractor.ExtractorOutput
@@ -20,10 +17,7 @@ import androidx.media3.extractor.mkv.EbmlProcessor
 import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.extractor.text.SubtitleTranscodingExtractorOutput
-import java.io.ByteArrayOutputStream
 import java.io.EOFException
-import java.util.zip.DataFormatException
-import java.util.zip.Inflater
 
 /** Skips the cache serves without fetching. */
 private const val LARGE_SKIP = 1 shl 20
@@ -111,8 +105,7 @@ internal class MatroskaReader(
 
 /**
  * Matroska's extractor, which also reads where its index puts the subtitle
- * lines, skips the attachments for [attachments] to read, and inflates the
- * zlib-compressed tracks Media3 rejects.
+ * lines and skips the attachments for [attachments] to read.
  */
 @OptIn(UnstableApi::class)
 private class Matroska(private val attachments: (position: Long, length: Long?) -> Unit) :
@@ -135,10 +128,7 @@ private class Matroska(private val attachments: (position: Long, length: Long?) 
     private var readingBack = false
     private val varint = ByteArray(8)
 
-    private val zlibTracks = HashSet<Long>()
     private var entryNumber = -1L
-    private var entryZlib = false
-    private var algorithm = ZLIB
 
     /** Each track's DefaultDuration, which Media3 makes no frame rate of. */
     private val frameDurations = HashMap<Long, Long>()
@@ -148,11 +138,7 @@ private class Matroska(private val attachments: (position: Long, length: Long?) 
 
     // A read error can stop a block part way, and the next read carries on in it.
     private var inMedia3Block = false
-    private var takeSize = -1
-    private var taken = 0
-
-    /** The block being read here to inflate, or null while skipping one. */
-    private var takeData: ByteArray? = null
+    private var skipLeft = 0
 
     fun readBack(until: Long, track: String?) {
         readBackUntil = until
@@ -162,8 +148,7 @@ private class Matroska(private val attachments: (position: Long, length: Long?) 
 
     override fun seek(position: Long, timeUs: Long) {
         inMedia3Block = false
-        takeSize = -1
-        takeData = null
+        skipLeft = 0
         super.seek(position, timeUs)
     }
 
@@ -194,11 +179,8 @@ private class Matroska(private val attachments: (position: Long, length: Long?) 
             }
             TRACK_ENTRY -> {
                 entryNumber = -1
-                entryZlib = false
                 entryDuration = -1
             }
-            // Matroska's default when the file leaves it out, which Media3 then takes as no compression.
-            CONTENT_COMPRESSION -> algorithm = ZLIB
             CLUSTER -> readingBack = contentPosition < readBackUntil
             CUE_POINT -> cueTime = -1
             CUE_TRACK_POSITIONS -> {
@@ -221,11 +203,7 @@ private class Matroska(private val attachments: (position: Long, length: Long?) 
                 attachmentsFound = true
                 attachments(segment + seekPosition, null)
             }
-            CONTENT_COMPRESSION -> if (algorithm == ZLIB) entryZlib = true
-            TRACK_ENTRY -> if (entryNumber >= 0) {
-                if (entryZlib) zlibTracks += entryNumber
-                if (entryDuration > 0) frameDurations[entryNumber] = entryDuration
-            }
+            TRACK_ENTRY -> if (entryNumber >= 0 && entryDuration > 0) frameDurations[entryNumber] = entryDuration
         }
         super.endMasterElement(id)
     }
@@ -235,11 +213,6 @@ private class Matroska(private val attachments: (position: Long, length: Long?) 
             TIMECODE_SCALE -> timecodeScale = value
             TRACK_NUMBER -> entryNumber = value
             DEFAULT_DURATION -> entryDuration = value
-            CONTENT_COMPRESSION_ALGORITHM -> {
-                algorithm = value
-                // Media3 rejects it.
-                if (value == ZLIB) return
-            }
             CUE_TIME -> cueTime = value
             CUE_TRACK -> cueTrack = value
             CUE_CLUSTER_POSITION -> cuePosition = value
@@ -255,73 +228,22 @@ private class Matroska(private val attachments: (position: Long, length: Long?) 
             input.resetPeekPosition()
             seekId = (0 until contentSize).fold(0L) { value, i -> (value shl 8) or (varint[i].toLong() and 0xFF) }
         }
-        // zlib takes no settings; Media3 would take them as stripped header bytes.
-        if (id == CONTENT_COMPRESSION_SETTINGS && entryZlib) return input.skipFully(contentSize)
         if (id != SIMPLE_BLOCK && id != BLOCK) return super.binaryElement(id, contentSize, input)
-        if (!inMedia3Block && takeSize < 0 && (readingBack || zlibTracks.isNotEmpty())) {
+        if (!inMedia3Block && skipLeft == 0 && readingBack) {
             val track = trackOf(input)
-            when {
-                track == null -> {}
-                readingBack && !readsBack(track) -> startTaking(contentSize, keep = false)
-                track in zlibTracks -> startTaking(contentSize, keep = true)
-            }
+            if (track != null && !readsBack(track)) skipLeft = contentSize
         }
-        if (takeSize < 0) {
-            inMedia3Block = true
-            super.binaryElement(id, contentSize, input)
-            inMedia3Block = false
-            return
-        }
-        val block = take(input) ?: return
-        super.binaryElement(id, block.size, DefaultExtractorInput(Bytes(block), 0, block.size.toLong()))
+        if (skipLeft > 0) return skipBlock(input)
+        inMedia3Block = true
+        super.binaryElement(id, contentSize, input)
+        inMedia3Block = false
     }
 
-    private fun startTaking(size: Int, keep: Boolean) {
-        takeSize = size
-        taken = 0
-        takeData = if (keep) ByteArray(size) else null
-    }
-
-    /** The rest of the block being taken, inflated, or null once a skipped one is past. */
-    private fun take(input: ExtractorInput): ByteArray? {
-        val data = takeData
-        while (taken < takeSize) {
-            val read = if (data == null) input.skip(takeSize - taken) else input.read(data, taken, takeSize - taken)
-            if (read == C.RESULT_END_OF_INPUT) throw EOFException()
-            taken += read
-        }
-        takeSize = -1
-        takeData = null
-        return data?.let(::inflated)
-    }
-
-    /** The block with its frame inflated: its track number, timecode and flags, then the frame. */
-    private fun inflated(block: ByteArray): ByteArray {
-        val header = varintLength(block[0]) + 3
-        if (header !in 4..11 || block.size < header) {
-            throw ParserException.createForMalformedContainer("Bad block header", null)
-        }
-        if (block[header - 1].toInt() and LACING != 0) {
-            throw ParserException.createForMalformedContainer("Laced zlib-compressed blocks not supported", null)
-        }
-        val inflater = Inflater()
-        try {
-            inflater.setInput(block, header, block.size - header)
-            val out = ByteArrayOutputStream(block.size * 4)
-            out.write(block, 0, header)
-            val chunk = ByteArray(8192)
-            while (!inflater.finished()) {
-                val read = inflater.inflate(chunk)
-                if (read == 0 && (inflater.needsInput() || inflater.needsDictionary())) {
-                    throw ParserException.createForMalformedContainer("Truncated zlib frame", null)
-                }
-                out.write(chunk, 0, read)
-            }
-            return out.toByteArray()
-        } catch (e: DataFormatException) {
-            throw ParserException.createForMalformedContainer("Bad zlib frame", e)
-        } finally {
-            inflater.end()
+    private fun skipBlock(input: ExtractorInput) {
+        while (skipLeft > 0) {
+            val skipped = input.skip(skipLeft)
+            if (skipped == C.RESULT_END_OF_INPUT) throw EOFException()
+            skipLeft -= skipped
         }
     }
 
@@ -353,11 +275,6 @@ private class Matroska(private val attachments: (position: Long, length: Long?) 
         const val TRACK_ENTRY = 0xAE
         const val TRACK_NUMBER = 0xD7
         const val DEFAULT_DURATION = 0x23E383
-        const val CONTENT_COMPRESSION = 0x5034
-        const val CONTENT_COMPRESSION_ALGORITHM = 0x4254
-        const val CONTENT_COMPRESSION_SETTINGS = 0x4255
-        const val ZLIB = 0L
-        const val LACING = 0x06
         const val CLUSTER = 0x1F43B675
         const val SIMPLE_BLOCK = 0xA3
         const val BLOCK = 0xA1
@@ -372,19 +289,6 @@ private class Matroska(private val attachments: (position: Long, length: Long?) 
         const val SEEK = 0x4DBB
         const val SEEK_ID = 0x53AB
         const val SEEK_POSITION = 0x53AC
-    }
-}
-
-@OptIn(UnstableApi::class)
-private class Bytes(private val data: ByteArray) : DataReader {
-    private var at = 0
-
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        if (at == data.size) return C.RESULT_END_OF_INPUT
-        val read = minOf(length, data.size - at)
-        System.arraycopy(data, at, buffer, offset, read)
-        at += read
-        return read
     }
 }
 
