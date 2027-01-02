@@ -47,6 +47,8 @@ internal class AutoSyncLruCache<K, V>(private val maxEntries: Int) {
         }
     }
 
+    fun newest(matches: (K) -> Boolean): V? = map.entries.lastOrNull { matches(it.key) }?.value
+
     fun remove(key: K): V? = map.remove(key)
 
     fun clear() {

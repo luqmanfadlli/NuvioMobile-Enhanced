@@ -25,12 +25,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import com.nuvio.app.features.autosync.AutoSyncStatusIndicator
 import com.nuvio.app.features.autosync.AutoSyncedChip
@@ -44,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,14 +58,37 @@ import nuvio.composeapp.generated.resources.compose_player_built_in
 import nuvio.composeapp.generated.resources.compose_player_no_subtitles_found
 import nuvio.composeapp.generated.resources.compose_player_languages
 import nuvio.composeapp.generated.resources.compose_player_none
+import nuvio.composeapp.generated.resources.compose_player_outline_color
+import nuvio.composeapp.generated.resources.compose_player_reset
 import nuvio.composeapp.generated.resources.compose_player_style
 import nuvio.composeapp.generated.resources.compose_player_subtitles
 import nuvio.composeapp.generated.resources.settings_playback_option_forced
 import nuvio.composeapp.generated.resources.subtitle_language_unknown
+import nuvio.composeapp.generated.resources.settings_playback_subtitle_strip_sdh
+import nuvio.composeapp.generated.resources.settings_playback_subtitle_text_color
+import nuvio.composeapp.generated.resources.subtitle_second_below
+import nuvio.composeapp.generated.resources.subtitle_second_default_colors
+import nuvio.composeapp.generated.resources.subtitle_second_match_main
+import nuvio.composeapp.generated.resources.subtitle_second_options
+import nuvio.composeapp.generated.resources.subtitle_second_position
+import nuvio.composeapp.generated.resources.subtitle_second_strip_sdh_note
+import nuvio.composeapp.generated.resources.subtitle_second_top
+import nuvio.composeapp.generated.resources.subtitle_second_top_only
+import nuvio.composeapp.generated.resources.subtitle_second_learning
+import nuvio.composeapp.generated.resources.subtitle_second_loading
+import nuvio.composeapp.generated.resources.subtitle_second_matched
+import nuvio.composeapp.generated.resources.subtitle_second_matching
+import nuvio.composeapp.generated.resources.subtitle_second_not_matched
+import nuvio.composeapp.generated.resources.subtitle_second_timing
+import nuvio.composeapp.generated.resources.subtitle_second_unavailable
+import nuvio.composeapp.generated.resources.subtitle_second_video_timing
+import nuvio.composeapp.generated.resources.subtitle_slot_main
+import nuvio.composeapp.generated.resources.subtitle_slot_second
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-fun SubtitleModal(
+internal fun SubtitleModal(
     visible: Boolean,
     subtitleTracks: List<SubtitleTrack>,
     selectedSubtitleIndex: Int,
@@ -88,9 +114,37 @@ fun SubtitleModal(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     supportsAssStyleCustomization: Boolean = false,
+    secondSubtitle: SecondSubtitleUiState = SecondSubtitleUiState(),
+    onSecondSubtitleSelected: (SecondSubtitle?) -> Unit = {},
+    onSecondSubtitleOffsetChanged: (Int) -> Unit = {},
+    onSecondSubtitleStyleChanged: (SubtitleStyleState) -> Unit = {},
 ) {
-    val effectiveSelectedAddonSubtitle = selectedAddonSubtitle
-        ?: addonSubtitles.findSelectedAddon(selectedAddonSubtitleId)
+    var secondTabOpen by remember(visible) { mutableStateOf(false) }
+    val isSecond = secondTabOpen && secondSubtitle.isAvailable
+    val mainTracks = subtitleTracks
+    val mainAddonSubtitles = addonSubtitles
+    val mainAddonSubtitle = selectedAddonSubtitle ?: addonSubtitles.findSelectedAddon(selectedAddonSubtitleId)
+    val secondOptionId = when (val second = secondSubtitle.selected) {
+        is SecondSubtitle.Addon -> SubtitleSelectionOption.Addon(second.subtitle).id
+        is SecondSubtitle.BuiltIn -> mainTracks.firstOrNull { it.id == second.trackId }
+            ?.let { SubtitleSelectionOption.BuiltIn(it).id }
+        null -> null
+    }
+    val subtitleTracks = remember(isSecond, mainTracks, secondSubtitle.tracks) {
+        if (isSecond) secondSubtitle.tracks.map { it.copy(isSelected = false) } else mainTracks
+    }
+    val addonSubtitles = if (isSecond) secondSubtitle.addonSubtitles else mainAddonSubtitles
+    val selectedSubtitleIndex = if (isSecond) {
+        val trackId = (secondSubtitle.selected as? SecondSubtitle.BuiltIn)?.trackId
+        subtitleTracks.firstOrNull { it.id == trackId }?.index ?: -1
+    } else {
+        selectedSubtitleIndex
+    }
+    val effectiveSelectedAddonSubtitle = if (isSecond) {
+        (secondSubtitle.selected as? SecondSubtitle.Addon)?.subtitle
+    } else {
+        mainAddonSubtitle
+    }
     val playbackLanguageKey = selectedSubtitleLanguageKey(
         subtitleTracks = subtitleTracks,
         selectedSubtitleIndex = selectedSubtitleIndex,
@@ -104,7 +158,8 @@ fun SubtitleModal(
     val preferredLanguages = remember(preferredSubtitleLanguage, secondaryPreferredSubtitleLanguage) {
         preferredSubtitleTargets(preferredSubtitleLanguage, secondaryPreferredSubtitleLanguage)
     }
-    val filtersToPreferredLanguages = subtitleStyle.showOnlyPreferredLanguages && preferredLanguages.isNotEmpty()
+    val filtersToPreferredLanguages = !isSecond && subtitleStyle.showOnlyPreferredLanguages &&
+        preferredLanguages.isNotEmpty()
     val subtitleStructureKey = subtitleTracksStructureKey(subtitleTracks)
     val addonStructureKey = addonSubtitlesStructureKey(addonSubtitles)
     val languageItems = remember(
@@ -122,14 +177,14 @@ fun SubtitleModal(
             selectedLanguageKey = playbackLanguageKey,
         )
     }
-    var activeLanguageKey by remember(visible) {
+    var activeLanguageKey by remember(visible, isSecond) {
         mutableStateOf(
             playbackLanguageKey.takeIf { key -> languageItems.any { it.key == key } }
                 ?: languageItems.firstOrNull { it.key != SubtitleOffLanguageKey }?.key
                 ?: SubtitleOffLanguageKey,
         )
     }
-    var pendingOptionId by remember(visible) { mutableStateOf<String?>(playbackOptionId) }
+    var pendingOptionId by remember(visible, isSecond) { mutableStateOf<String?>(playbackOptionId) }
     val options = remember(activeLanguageKey, subtitleStructureKey, addonStructureKey) {
         buildSubtitleSelectionOptions(activeLanguageKey, subtitleTracks, addonSubtitles)
     }
@@ -140,7 +195,7 @@ fun SubtitleModal(
     val styleVisible = activeLanguageKey != SubtitleOffLanguageKey &&
         selectedOptionId != null && options.any { it.id == selectedOptionId }
 
-    LaunchedEffect(visible) {
+    LaunchedEffect(visible, isSecond) {
         if (!visible) return@LaunchedEffect
         val languageIndex = languageItems.indexOfFirst { it.key == activeLanguageKey }
         if (languageIndex >= 0) {
@@ -181,12 +236,27 @@ fun SubtitleModal(
                 modifier = Modifier.align(Alignment.TopStart),
                 verticalArrangement = Arrangement.Top,
             ) {
-                Text(
-                    text = stringResource(Res.string.compose_player_subtitles),
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium,
+                Row(
                     modifier = Modifier.padding(bottom = 12.dp),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(Res.string.compose_player_subtitles),
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineMedium,
+                    )
+                    if (secondSubtitle.isAvailable) {
+                        SubtitleSegments(
+                            options = listOf(
+                                false to Res.string.subtitle_slot_main,
+                                true to Res.string.subtitle_slot_second,
+                            ),
+                            selected = isSecond,
+                            onSelected = { secondTabOpen = it },
+                        )
+                    }
+                }
 
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -218,7 +288,7 @@ fun SubtitleModal(
                                             availableOptions.any { it.id == id }
                                         }
                                         if (item.key == SubtitleOffLanguageKey) {
-                                            onBuiltInTrackSelected(-1)
+                                            if (isSecond) onSecondSubtitleSelected(null) else onBuiltInTrackSelected(-1)
                                         }
                                     },
                                 )
@@ -269,18 +339,33 @@ fun SubtitleModal(
                                         SubtitleOptionRow(
                                             option = option,
                                             selected = option.id == selectedOptionId,
+                                            slotNumber = when {
+                                                secondOptionId == null -> null
+                                                isSecond -> 2.takeIf { option.id == selectedOptionId }
+                                                option.id == selectedOptionId -> 1
+                                                option.id == secondOptionId -> 2
+                                                else -> null
+                                            },
                                             onLongClick = (option as? SubtitleSelectionOption.Addon)
-                                                ?.takeIf { option.id == selectedOptionId }
+                                                ?.takeIf { !isSecond && option.id == selectedOptionId }
                                                 ?.let { addon -> { onAddonSubtitleLongPress(addon.subtitle) } },
                                             onClick = {
                                                 pendingOptionId = option.id
                                                 when (option) {
                                                     is SubtitleSelectionOption.BuiltIn -> {
-                                                        onBuiltInTrackSelected(option.track.index)
+                                                        if (isSecond) {
+                                                            onSecondSubtitleSelected(SecondSubtitle.BuiltIn(option.track.id))
+                                                        } else {
+                                                            onBuiltInTrackSelected(option.track.index)
+                                                        }
                                                     }
 
                                                     is SubtitleSelectionOption.Addon -> {
-                                                        onAddonSubtitleSelected(option.subtitle)
+                                                        if (isSecond) {
+                                                            onSecondSubtitleSelected(SecondSubtitle.Addon(option.subtitle))
+                                                        } else {
+                                                            onAddonSubtitleSelected(option.subtitle)
+                                                        }
                                                     }
                                                 }
                                             },
@@ -291,8 +376,30 @@ fun SubtitleModal(
                         }
                     }
 
+                    if (isSecond && secondSubtitle.selected != null) {
+                        SubtitleRail(
+                            title = stringResource(Res.string.subtitle_second_options),
+                            width = 280.dp,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .heightIn(max = railMaxHeight)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                SecondSubtitleStylePanel(
+                                    style = secondSubtitle.style,
+                                    canBeStacked = secondSubtitle.canBeStacked,
+                                    onStyleChanged = onSecondSubtitleStyleChanged,
+                                )
+                                SecondSubtitleTimingPanel(secondSubtitle, onSecondSubtitleOffsetChanged)
+                            }
+                        }
+                    }
+
                     AnimatedVisibility(
-                        visible = styleVisible,
+                        visible = styleVisible && !isSecond,
                         enter = fadeIn(),
                         exit = fadeOut(),
                     ) {
@@ -328,7 +435,7 @@ fun SubtitleModal(
             }
 
             AutoSyncStatusIndicator(
-                subtitleUrl = effectiveSelectedAddonSubtitle?.url,
+                subtitleUrl = effectiveSelectedAddonSubtitle?.url?.takeUnless { isSecond },
                 modifier = Modifier
                     .align(Alignment.BottomStart)
                     .offset(y = 40.dp),
@@ -415,6 +522,7 @@ private fun SubtitleOptionRow(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    slotNumber: Int? = null,
 ) {
     val tokens = MaterialTheme.nuvio
     val sourceLabel: String
@@ -469,6 +577,7 @@ private fun SubtitleOptionRow(
                     selected = selected,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                slotNumber?.let { SubtitleFormatChip(label = it.toString(), selected = selected) }
                 (option as? SubtitleSelectionOption.Addon)?.let {
                     AutoSyncedChip(it.subtitle.url, selected) // AutoSync hook
                 }
@@ -569,6 +678,133 @@ private fun SubtitleFormatChip(
             style = MaterialTheme.typography.labelSmall,
             maxLines = 1,
         )
+    }
+}
+
+@Composable
+private fun SubtitleSegments(
+    options: List<Pair<Boolean, StringResource>>,
+    selected: Boolean,
+    onSelected: (Boolean) -> Unit,
+) {
+    val tokens = MaterialTheme.nuvio
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.08f))
+            .padding(3.dp),
+    ) {
+        options.forEach { (value, label) ->
+            val isSelected = value == selected
+            Text(
+                text = stringResource(label),
+                modifier = Modifier
+                    .clip(shape)
+                    .background(if (isSelected) tokens.colors.accent else Color.Transparent)
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelected(value) })
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                color = if (isSelected) tokens.colors.onAccent else Color.White.copy(alpha = 0.78f),
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SecondSubtitleStylePanel(
+    style: SubtitleStyleState,
+    canBeStacked: Boolean,
+    onStyleChanged: (SubtitleStyleState) -> Unit,
+) {
+    SubtitleStyleSection(title = stringResource(Res.string.subtitle_second_position)) {
+        SubtitleSegments(
+            options = listOf(
+                true to Res.string.subtitle_second_below,
+                false to Res.string.subtitle_second_top,
+            ),
+            selected = style.secondStacked,
+            onSelected = { onStyleChanged(style.copy(secondStacked = it)) },
+        )
+        if (style.secondStacked && !canBeStacked) {
+            SubtitleHelperText(stringResource(Res.string.subtitle_second_top_only))
+        }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = stringResource(Res.string.settings_playback_subtitle_strip_sdh),
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            SubtitleHelperText(stringResource(Res.string.subtitle_second_strip_sdh_note))
+        }
+        Switch(checked = style.stripSdh, onCheckedChange = { onStyleChanged(style.copy(stripSdh = it)) })
+    }
+    val shown = style.forSecondSubtitle()
+    SubtitleColorControl(
+        title = stringResource(Res.string.settings_playback_subtitle_text_color),
+        color = shown.textColor,
+        swatches = SecondSubtitleTextSwatches,
+    ) { onStyleChanged(style.copy(secondTextColor = it)) }
+    if (style.outlineEnabled) {
+        SubtitleColorControl(
+            title = stringResource(Res.string.compose_player_outline_color),
+            color = shown.outlineColor,
+        ) { onStyleChanged(style.copy(secondOutlineColor = it)) }
+    }
+    val followsMain = style.secondTextColor == null && style.secondOutlineColor == null
+    SubtitleTextAction(
+        label = stringResource(
+            if (followsMain) Res.string.subtitle_second_default_colors else Res.string.subtitle_second_match_main,
+        ),
+        onClick = {
+            onStyleChanged(
+                style.copy(
+                    secondTextColor = SecondSubtitleTextColor.takeIf { followsMain },
+                    secondOutlineColor = SecondSubtitleOutlineColor.takeIf { followsMain },
+                ),
+            )
+        },
+    )
+}
+
+@Composable
+private fun SecondSubtitleTimingPanel(state: SecondSubtitleUiState, onOffsetChanged: (Int) -> Unit) {
+    val message = if (state.selected is SecondSubtitle.BuiltIn) {
+        Res.string.subtitle_second_video_timing
+    } else {
+        when (state.status) {
+            SecondSubtitleStatus.None, SecondSubtitleStatus.Loading -> Res.string.subtitle_second_loading
+            SecondSubtitleStatus.Matching -> Res.string.subtitle_second_matching
+            SecondSubtitleStatus.Matched -> Res.string.subtitle_second_matched
+            SecondSubtitleStatus.Learning -> Res.string.subtitle_second_learning
+            SecondSubtitleStatus.NotMatched -> Res.string.subtitle_second_not_matched
+            SecondSubtitleStatus.Unavailable -> Res.string.subtitle_second_unavailable
+        }
+    }
+    SubtitleStyleSection(title = stringResource(Res.string.subtitle_second_timing)) {
+        SubtitleHelperText(stringResource(message))
+        val canBeAdjusted = state.status == SecondSubtitleStatus.NotMatched || state.status == SecondSubtitleStatus.Learning
+        if (state.selected is SecondSubtitle.Addon && canBeAdjusted) {
+            SubtitleStyleStepper(
+                value = formatSubtitleDelay(state.offsetMs),
+                onDecrease = { onOffsetChanged(state.offsetMs - SUBTITLE_DELAY_STEP_MS) },
+                onIncrease = { onOffsetChanged(state.offsetMs + SUBTITLE_DELAY_STEP_MS) },
+            )
+            SubtitleTextAction(
+                label = stringResource(Res.string.compose_player_reset),
+                onClick = { onOffsetChanged(0) },
+            )
+        }
     }
 }
 

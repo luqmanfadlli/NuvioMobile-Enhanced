@@ -216,6 +216,18 @@ internal fun PlaybackSubtitleSettings(
                 }
             }
         }
+
+        SettingsSection(
+            title = stringResource(Res.string.subtitle_second_settings_title),
+            isTablet = isTablet,
+        ) {
+            SecondSubtitleSettings(
+                style = settings.subtitleStyle,
+                isTablet = isTablet,
+                enabled = !settings.externalPlayerEnabled,
+                onStyleChanged = PlayerSettingsRepository::setSubtitleStyle,
+            )
+        }
     }
 
     if (showPreferredSubtitleDialog) {

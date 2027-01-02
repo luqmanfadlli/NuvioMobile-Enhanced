@@ -17,6 +17,11 @@ internal actual object PlayerTrackPreferenceStorage {
     private const val audioNameKey = "audio_name"
     private const val audioTrackIdKey = "audio_track_id"
     private const val subtitleIsForcedKey = "subtitle_is_forced"
+    private const val secondSubtitleTypeKey = "second_subtitle_type"
+    private const val secondSubtitleLanguageKey = "second_subtitle_language"
+    private const val secondSubtitleNameKey = "second_subtitle_name"
+    private const val secondSubtitleAddonNameKey = "second_subtitle_addon_name"
+    private const val secondSubtitleUrlKey = "second_subtitle_url"
     private const val subtitleDelayMsKey = "subtitle_delay_ms"
     private const val audioDelayMsKey = "audio_delay_ms"
 
@@ -40,6 +45,11 @@ internal actual object PlayerTrackPreferenceStorage {
             audioName = loadString(audioNameKey, id),
             audioTrackId = loadString(audioTrackIdKey, id),
             subtitleIsForced = loadBoolean(subtitleIsForcedKey, id),
+            secondSubtitleType = loadString(secondSubtitleTypeKey, id),
+            secondSubtitleLanguage = loadString(secondSubtitleLanguageKey, id),
+            secondSubtitleName = loadString(secondSubtitleNameKey, id),
+            secondSubtitleAddonName = loadString(secondSubtitleAddonNameKey, id),
+            secondSubtitleUrl = loadString(secondSubtitleUrlKey, id),
         )
         return preference.takeIf {
             listOf(
@@ -53,6 +63,7 @@ internal actual object PlayerTrackPreferenceStorage {
                 it.audioLanguage,
                 it.audioName,
                 it.audioTrackId,
+                it.secondSubtitleType,
             ).any { value -> !value.isNullOrBlank() } || it.subtitleIsForced != null
         }
     }
@@ -70,6 +81,11 @@ internal actual object PlayerTrackPreferenceStorage {
             putOptionalString(audioLanguageKey, id, preference.audioLanguage)
             putOptionalString(audioNameKey, id, preference.audioName)
             putOptionalString(audioTrackIdKey, id, preference.audioTrackId)
+            putOptionalString(secondSubtitleTypeKey, id, preference.secondSubtitleType)
+            putOptionalString(secondSubtitleLanguageKey, id, preference.secondSubtitleLanguage)
+            putOptionalString(secondSubtitleNameKey, id, preference.secondSubtitleName)
+            putOptionalString(secondSubtitleAddonNameKey, id, preference.secondSubtitleAddonName)
+            putOptionalString(secondSubtitleUrlKey, id, preference.secondSubtitleUrl)
             putOptionalBoolean(subtitleIsForcedKey, id, preference.subtitleIsForced)
         }?.apply()
     }

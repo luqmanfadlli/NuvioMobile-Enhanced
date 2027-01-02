@@ -231,6 +231,9 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
     func clearExternalSubtitle() { playerVC?.removeExternalSubtitles() }
     func clearExternalSubtitleAndSelect(trackId: Int32) { playerVC?.removeExternalSubtitlesAndSelect(Int(trackId)) }
     func setSubtitleDelayMs(delayMs: Int32) { playerVC?.setSubtitleDelayMs(Int(delayMs)) }
+    func selectSecondSubtitleTrack(trackId: Int32, delayMs: Int32) {
+        playerVC?.selectSecondSubtitle(Int(trackId), delayMs: Int(delayMs))
+    }
     func setSubtitleTextHandler(handler: SubtitleTextHandler?) {
         ensurePlayerViewController().subtitleTextHandler = handler
     }
@@ -272,6 +275,7 @@ final class MPVPlayerBridgeImpl: NSObject, NuvioPlayerBridge {
     func getIsEnded() -> Bool { return playerVC?.isPlayerEnded ?? false }
     func getDurationMs() -> Int64 { return playerVC?.durationMs ?? 0 }
     func getPositionMs() -> Int64 { return playerVC?.positionMs ?? 0 }
+    func getLivePositionMs() -> Int64 { Int64((playerVC?.interpolatedPositionSeconds ?? 0) * 1000) }
     func networkSpeedBytesPerSecond() -> Int64 { return playerVC?.networkSpeedBytesPerSecond ?? -1 }
     func getBufferedMs() -> Int64 { return playerVC?.bufferedMs ?? 0 }
     func getPlaybackSpeed() -> Float { playerVC?.currentSpeed ?? 1.0 }
@@ -520,6 +524,7 @@ final class MPVPlayerViewController: UIViewController {
     private var lastMuted: Bool?
     private var lastSelectedAudioTrackId: Int?
     private var lastSelectedSubtitleTrackId: Int?
+    private var secondSubtitle: (trackId: Int, delayMs: Int)?
     private var isRecoveringFromDeviceLoss = false
     private var isDeviceLossRecoveryPending = false
     private var hasGivenUpOnDeviceLossRecovery = false
@@ -1703,6 +1708,7 @@ final class MPVPlayerViewController: UIViewController {
         if let muted = lastMuted { setMuted(muted) }
         if let audioTrack = lastSelectedAudioTrackId { selectAudio(audioTrack) }
         if let subtitleTrack = lastSelectedSubtitleTrackId { selectSubtitle(subtitleTrack) }
+        if let second = secondSubtitle { selectSecondSubtitle(second.trackId, delayMs: second.delayMs) }
     }
 
     func retryPlayback() {
@@ -1940,6 +1946,20 @@ final class MPVPlayerViewController: UIViewController {
         } else {
             setIntProperty("sid", Int64(trackId))
         }
+    }
+
+    func selectSecondSubtitle(_ trackId: Int, delayMs: Int) {
+        let wasSelected = secondSubtitle != nil
+        secondSubtitle = trackId >= 0 ? (trackId: trackId, delayMs: delayMs) : nil
+        guard mpv != nil, wasSelected || trackId >= 0 else { return }
+        setStringProperty("secondary-sub-visibility", "no")
+        setDoubleProperty("secondary-sub-delay", Double(delayMs) / 1000.0)
+        if trackId < 0 {
+            setStringProperty("secondary-sid", "no")
+        } else {
+            setIntProperty("secondary-sid", Int64(trackId))
+        }
+        refreshTracks()
     }
 
     func addSubtitleUrl(_ url: String) {
@@ -2404,6 +2424,7 @@ final class MPVPlayerViewController: UIViewController {
         let isEnded: Bool
         let durationMs: Int64
         let positionMs: Int64
+        let positionSampledAt: CFTimeInterval
         let bufferedMs: Int64
         let speed: Float
         let networkSpeedBytesPerSecond: Int64
@@ -2442,6 +2463,7 @@ final class MPVPlayerViewController: UIViewController {
         guard mpv != nil else { return nil }
         let duration = getDouble("duration")
         let position = getDouble("time-pos")
+        let positionSampledAt = CACurrentMediaTime()
         let cached = getDouble("demuxer-cache-time")
         let speed = getDouble("speed")
         let paused = getFlag("pause")
@@ -2457,6 +2479,7 @@ final class MPVPlayerViewController: UIViewController {
             isEnded: eofReached,
             durationMs: Int64(duration * 1000),
             positionMs: Int64(max(position, 0) * 1000),
+            positionSampledAt: positionSampledAt,
             bufferedMs: Int64(max(position + cached, 0) * 1000),
             speed: Float(speed > 0 ? speed : 1.0),
             networkSpeedBytesPerSecond: cacheSpeed
@@ -2485,7 +2508,7 @@ final class MPVPlayerViewController: UIViewController {
 
         positionSampleLock.lock()
         positionSampleMs = snapshot.positionMs
-        positionSampleTime = CACurrentMediaTime()
+        positionSampleTime = snapshot.positionSampledAt
         positionSampleRate = snapshot.isPlaying ? Double(snapshot.speed) : 0.0
         positionSampleLock.unlock()
 
@@ -2568,7 +2591,8 @@ final class MPVPlayerViewController: UIViewController {
             let decoderDescription = getTrackString(i, "decoder-desc")
             let channels = getTrackString(i, "demux-channels")
             let channelCount = getInt("track-list/\(i)/demux-channel-count")
-            let selected = getFlag("track-list/\(i)/selected")
+            let isSecond = getFlag("track-list/\(i)/selected") && getInt("track-list/\(i)/main-selection") == 1
+            let selected = getFlag("track-list/\(i)/selected") && !(type == "sub" && isSecond)
             let displayTitle = formatTrackTitle(
                 type: type,
                 index: type == "audio" ? audioIdx : subIdx,
