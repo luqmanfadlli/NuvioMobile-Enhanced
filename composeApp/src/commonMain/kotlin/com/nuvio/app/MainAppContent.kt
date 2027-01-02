@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +42,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
@@ -267,25 +269,29 @@ internal fun MainAppContent(
 ) {
         val navBackStack = rememberNavBackStack(navigationSavedStateConfiguration, initialRoute)
         val posterNavigation = remember { PosterNavigationState() }
+        val rootTabsStage = remember { RootTabsStage() }
         val posterTransitionEnabled by remember {
             MetaScreenSettingsRepository.ensureLoaded()
             MetaScreenSettingsRepository.uiState
         }.collectMappedAsState { it.posterTransitionEnabled }
         val posterNavigationEnabled = supportsPosterNavigationMotion &&
             posterTransitionEnabled && onNavigate == null
+        val nativeZoomEnabled = isIos && useNativeNavigation && posterTransitionEnabled
+        val posterDensity = LocalDensity.current.density
+        SideEffect { posterNavigation.enabled = posterNavigationEnabled }
         val routeDisposalDecorator = remember {
             RouteDisposalNavEntryDecorator<NavKey> { key ->
                 if (key is AppRoute) disposeRoute(key)
             }
         }
-        val navController = remember(navBackStack, onNavigate, onGoBack, onReplace, posterNavigationEnabled) {
+        val navController = remember(navBackStack, onNavigate, onGoBack, onReplace) {
             NuvioNavigator(
                 backStack = navBackStack,
                 onExternalNavigate = onNavigate,
                 onExternalBack = onGoBack,
                 onExternalReplace = onReplace,
-                onLocalNavigate = if (posterNavigationEnabled) posterNavigation::navigate else null,
-                onLocalPop = if (posterNavigationEnabled) posterNavigation::clear else null,
+                onLocalNavigate = posterNavigation::navigate,
+                onLocalPop = posterNavigation::pop,
             )
         }
         val appUpdaterController = rememberAppUpdaterController()
@@ -315,11 +321,11 @@ internal fun MainAppContent(
         val settingsRootActionRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
         val currentRoute = navBackStack.lastOrNull() as? AppRoute
         LaunchedEffect(currentRoute, posterNavigationEnabled) {
-            val request = posterNavigation.active
+            val request = posterNavigation.opening
             if (!posterNavigationEnabled || (request != null && currentRoute != request.to)) posterNavigation.clear()
         }
-        LaunchedEffect(posterNavigation.active?.to) {
-            posterNavigation.active?.to?.let { route ->
+        LaunchedEffect(posterNavigation.opening?.to) {
+            posterNavigation.opening?.to?.let { route ->
                 MetaDetailsRepository.load(route.type, route.id)
             }
         }
@@ -1767,29 +1773,24 @@ internal fun MainAppContent(
             ) {
             val verticalBarPadding = LocalVerticalBarPadding.current
             val drawsUnderVerticalBar = currentRoute.drawsUnderVerticalBar(selectedTab)
+            val nativeZoomAnchor = remember(posterDensity) {
+                { anchor: PosterZoomAnchor -> NativeZoomTransition.prepare(anchor, posterDensity) }
+            }
             SharedTransitionLayout {
                 CompositionLocalProvider(
                     LocalNuvioBottomNavigationOverlayPadding provides settingsRouteBottomOverlay,
-                    LocalPosterClickAnchor provides if (posterNavigationEnabled) posterNavigation::prepare else null,
+                    LocalPosterClickAnchor provides when {
+                        posterNavigationEnabled -> posterNavigation::prepare
+                        nativeZoomEnabled -> nativeZoomAnchor
+                        else -> null
+                    },
                     LocalUseNativeNavigation provides useNativeNavigation,
                     LocalNativeNavigationBarHidden provides (currentRoute?.hidesNavigationBar == true),
                     LocalVerticalBarPadding provides if (drawsUnderVerticalBar) verticalBarPadding else PaddingValues(),
                     LocalNavigationSideInset provides if (drawsUnderVerticalBar) PaddingValues() else verticalBarPadding,
                     LocalLibraryMembershipLookup provides libraryMembershipLookup,
                 ) {
-                NavDisplay(
-                    backStack = navBackStack,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (settingsRouteBarVisible) Modifier.nuvioBackdropSource(settingsRouteBarBackdrop) else Modifier),
-                    onBack = { navController.popBackStack() },
-                    entryDecorators = listOf(
-                        rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
-                        routeDisposalDecorator,
-                    ),
-                    sharedTransitionScope = this@SharedTransitionLayout,
-                    entryProvider = entryProvider<NavKey> {
-                entry<TabsRoute> {
+                val rootTabs: @Composable () -> Unit = {
                     MainTabsDestination(
                         selectedTab = selectedTab,
                         initialHomeReady = initialHomeReady,
@@ -2010,7 +2011,30 @@ internal fun MainAppContent(
                         onAddProfileRequested = onSwitchProfile,
                     )
                 }
-                entry<DetailRoute> { route ->
+                if (!isIos && navBackStack.firstOrNull() is TabsRoute) {
+                    RootTabsHost(
+                        stage = rootTabsStage,
+                        posterNavigation = posterNavigation,
+                        tabsActive = currentRoute is TabsRoute,
+                        content = rootTabs,
+                    )
+                }
+                NavDisplay(
+                    backStack = navBackStack,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(if (settingsRouteBarVisible) Modifier.nuvioBackdropSource(settingsRouteBarBackdrop) else Modifier),
+                    onBack = { navController.popBackStack() },
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator<NavKey>(),
+                        routeDisposalDecorator,
+                    ),
+                    sharedTransitionScope = this@SharedTransitionLayout,
+                    entryProvider = entryProvider<NavKey> {
+                entry<TabsRoute> {
+                    if (isIos) rootTabs() else RootTabsEntry(rootTabsStage, posterNavigation)
+                }
+                entry<DetailRoute>(metadata = coveringPageTransition) { route ->
                     OpaqueAppSurfaces {
                         DetailsDestination(
                             route = route,
@@ -2024,14 +2048,18 @@ internal fun MainAppContent(
                         )
                     }
                 }
-                entry<PersonDetailRoute> { route ->
+                entry<PersonDetailRoute>(metadata = coveringPageTransition) { route ->
                     OpaqueAppSurfaces {
-                        PersonDestination(
-                            route = route,
-                            navController = navController,
-                            sharedTransitionScope = this@SharedTransitionLayout,
-                            animatedVisibilityScope = LocalNavAnimatedContentScope.current,
-                        )
+                        CompositionLocalProvider(
+                            LocalPersonAvatarTarget provides rememberPersonAvatarTarget(route.personId),
+                        ) {
+                            PersonDestination(
+                                route = route,
+                                navController = navController,
+                                sharedTransitionScope = this@SharedTransitionLayout,
+                                animatedVisibilityScope = LocalNavAnimatedContentScope.current,
+                            )
+                        }
                     }
                 }
                 entry<EntityBrowseRoute> { route ->
@@ -2257,7 +2285,7 @@ internal fun MainAppContent(
                             routeDisposalDecorator.register(
                                 key = key,
                                 entry = if (posterNavigationEnabled) {
-                                    posterNavigationEntry(key, entry, posterNavigation)
+                                    posterNavigationEntry(key, entry, posterNavigation, ::awaitDetailsContent)
                                 } else {
                                     entry
                                 },
@@ -2713,6 +2741,12 @@ internal fun MainAppContent(
 
             }
         }
+}
+
+private suspend fun awaitDetailsContent(route: DetailRoute) {
+    MetaDetailsRepository.uiState.first { state ->
+        MetaDetailsRepository.peek(route.type, route.id) != null || state.errorMessage != null
+    }
 }
 
 private fun AppRoute?.drawsUnderVerticalBar(selectedTab: AppScreenTab): Boolean =

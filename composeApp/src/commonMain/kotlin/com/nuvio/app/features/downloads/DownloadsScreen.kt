@@ -40,6 +40,7 @@ import com.nuvio.app.core.ui.NuvioSectionLabel
 import com.nuvio.app.core.ui.NuvioStatusModal
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.core.ui.NuvioTokens
+import com.nuvio.app.core.ui.LocalRootTabsCovered
 import com.nuvio.app.core.ui.PlatformBackHandler
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.core.ui.nuvioTypeScale
@@ -131,7 +132,7 @@ fun DownloadsScreen(
         },
     )
 
-    PlatformBackHandler(enabled = selectedShowId != null && onBackFromShow == null) {
+    PlatformBackHandler(enabled = !LocalRootTabsCovered.current && selectedShowId != null && onBackFromShow == null) {
         selectedShowId = null
     }
 

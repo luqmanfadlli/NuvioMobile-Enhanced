@@ -9,3 +9,6 @@ expect fun getPlatform(): Platform
 internal expect val isIos: Boolean
 
 internal expect val supportsPosterNavigationMotion: Boolean
+
+internal val supportsPosterTransitionSetting: Boolean
+    get() = supportsPosterNavigationMotion || isIos

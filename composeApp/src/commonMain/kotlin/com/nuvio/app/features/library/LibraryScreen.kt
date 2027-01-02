@@ -138,6 +138,7 @@ import com.nuvio.app.core.ui.NuvioShelfSection
 import com.nuvio.app.core.ui.NuvioViewAllPillSize
 import com.nuvio.app.core.ui.ScopedDisintegrationTracker
 import com.nuvio.app.core.ui.nuvioConsumePointerEvents
+import com.nuvio.app.core.ui.LocalRootTabsCovered
 import com.nuvio.app.core.ui.LocalVerticalBarPadding
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.features.cloud.CloudLibraryFile
@@ -930,7 +931,7 @@ fun LibraryScreen(
     }
     }
 
-    if (showReleaseCalendar) {
+    if (showReleaseCalendar && !LocalRootTabsCovered.current) {
         LibraryReleaseCalendarPanel(
             events = releaseCalendarEvents,
             isLoading = releaseCalendarLoading,

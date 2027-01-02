@@ -88,6 +88,7 @@ import com.nuvio.app.features.watchprogress.CurrentDateProvider
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
+import com.nuvio.app.navigation.LocalPersonAvatarTarget
 import com.nuvio.app.navigation.LocalUseNativeNavigation
 
 private sealed interface PersonDetailUiState {
@@ -433,6 +434,7 @@ private fun PersonIdentitySidebar(
             Box(
                 modifier = Modifier
                     .then(avatarSharedElementModifier)
+                    .then(LocalPersonAvatarTarget.current)
                     .size(148.dp)
                     .clip(CircleShape)
                     .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.40f), CircleShape)
@@ -593,6 +595,7 @@ private fun HeroSection(
         Box(
             modifier = Modifier
                 .then(avatarSharedElementModifier)
+                .then(LocalPersonAvatarTarget.current)
                 .size(avatarSize)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -786,6 +789,7 @@ private fun PersonDetailSkeleton(
                         Box(
                             modifier = Modifier
                                 .then(avatarSharedElementModifier)
+                                .then(LocalPersonAvatarTarget.current)
                                 .size(140.dp)
                                 .skeleton(CircleShape),
                             contentAlignment = Alignment.Center,
@@ -916,6 +920,7 @@ private fun WidePersonDetailSkeleton(
                 Box(
                     modifier = Modifier
                         .then(avatarSharedElementModifier)
+                        .then(LocalPersonAvatarTarget.current)
                         .size(148.dp)
                         .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.40f), CircleShape)
                         .skeleton(CircleShape),

@@ -23,7 +23,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,10 +34,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import com.nuvio.app.core.ui.LocalPosterClickAnchor
 import com.nuvio.app.core.ui.NuvioCardDepthSurface
+import com.nuvio.app.core.ui.PosterZoomAnchor
 import com.nuvio.app.core.ui.nuvioHorizontalScrollBleed
 import com.nuvio.app.core.ui.nuvioCardDepth
 import com.nuvio.app.features.details.MetaPerson
@@ -95,6 +101,10 @@ fun DetailCastSection(
     }
 }
 
+private class AvatarBounds {
+    var value: Rect? = null
+}
+
 @Composable
 @OptIn(ExperimentalSharedTransitionApi::class)
 private fun CastItem(
@@ -107,6 +117,8 @@ private fun CastItem(
     onClick: (() -> Unit)? = null,
 ) {
     val avatarCacheKey = sharedTransitionKey
+    val onAvatarClickAnchor = LocalPosterClickAnchor.current
+    val avatarBounds = remember { AvatarBounds() }
     val platformContext = LocalPlatformContext.current
     val avatarRequest = if (!person.photo.isNullOrBlank() && !avatarCacheKey.isNullOrBlank()) {
         remember(platformContext, person.photo, avatarCacheKey) {
@@ -141,7 +153,20 @@ private fun CastItem(
     Column(
         modifier = modifier
             .width(sizing.itemWidth)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable {
+                        avatarBounds.value?.let { bounds ->
+                            onAvatarClickAnchor?.invoke(
+                                PosterZoomAnchor(bounds, person.photo, sizing.avatarSize / 2),
+                            )
+                        }
+                        onClick()
+                    }
+                } else {
+                    Modifier
+                },
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -149,6 +174,7 @@ private fun CastItem(
             modifier = Modifier
                 .then(avatarSharedElementModifier)
                 .size(sizing.avatarSize)
+                .onGloballyPositioned { avatarBounds.value = Rect(it.positionInRoot(), it.size.toSize()) }
                 .clip(CircleShape)
                 .background(
                     color = MaterialTheme.colorScheme.surfaceVariant,

@@ -1,63 +1,96 @@
 package com.nuvio.app.navigation
 
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
+import androidx.navigation3.ui.NavDisplay
 import com.nuvio.app.core.ui.PosterOpenMotion
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
+
+private const val CoverFadeInMillis = 280
+private const val CoverFadeOutMillis = 260
+private const val CloseLandProgress = 0.985f
+
+internal val coveringPageTransition: Map<String, Any> =
+    NavDisplay.transitionSpec {
+        fadeIn(tween(CoverFadeInMillis)) togetherWith ExitTransition.KeepUntilTransitionsFinished
+    } + NavDisplay.popTransitionSpec {
+        EnterTransition.None togetherWith fadeOut(tween(CoverFadeOutMillis))
+    }
+
+internal fun posterOpenTransition(request: PosterOpenRequest): Map<String, Any> =
+    NavDisplay.transitionSpec {
+        EnterTransition.None togetherWith
+            if (request.from is TabsRoute) ExitTransition.None else ExitTransition.KeepUntilTransitionsFinished
+    }
+
+internal fun posterCloseTransition(route: AppRoute, state: PosterNavigationState): Map<String, Any> =
+    NavDisplay.popTransitionSpec {
+        EnterTransition.None togetherWith
+            if (state.closing?.route == route) {
+                ExitTransition.KeepUntilTransitionsFinished
+            } else {
+                fadeOut(tween(CoverFadeOutMillis))
+            }
+    }
 
 @Composable
-internal fun PosterNavigationMotion(
-    request: PosterNavigationRequest?,
-    incoming: Boolean,
-    outgoing: Boolean,
-    state: PosterNavigationState,
-) {
-    val transition = LocalNavAnimatedContentScope.current.transition
-    var retainedIncoming by remember { mutableStateOf<Boolean?>(null) }
-    val animationIncoming = if (incoming || outgoing) incoming else retainedIncoming
-    if (animationIncoming == null) return
-
-    val elapsed = transition.animateFloat(
-        transitionSpec = { tween(PosterOpenMotion.DurationMillis, easing = LinearEasing) },
-        label = "posterNavigationElapsed",
-    ) { visibility -> elapsedTarget(animationIncoming, visibility) }
-
-    SideEffect {
-        if (incoming || outgoing) retainedIncoming = incoming
-        if (incoming) request?.clock = elapsed
-    }
-
-    LaunchedEffect(request, incoming) {
-        if (incoming && request != null) {
-            snapshotFlow { request.elapsedMillis }.first { it >= PosterOpenMotion.ContentDelayMillis }
-            request.revealContent()
-        }
-    }
-
-    LaunchedEffect(request, incoming, outgoing, transition.currentState, transition.targetState, transition.isRunning) {
-        val settled = transition.currentState == transition.targetState && !transition.isRunning &&
-            elapsed.value == elapsedTarget(animationIncoming, transition.targetState)
-        if (settled) {
-            if (incoming && transition.targetState == EnterExitState.Visible && request != null) {
-                state.complete(request)
-            }
-            if (!incoming && !outgoing) retainedIncoming = null
-        }
-    }
+internal fun HoldPosterOrigin() {
+    LocalNavAnimatedContentScope.current.transition.animateFloat(
+        transitionSpec = { tween(PosterOpenMotion.OriginHoldMillis, easing = LinearEasing) },
+        label = "posterOriginHold",
+    ) { if (it == EnterExitState.Visible) 0f else 1f }
 }
 
-private fun elapsedTarget(incoming: Boolean, visibility: EnterExitState): Float {
-    val atStart = if (incoming) visibility == EnterExitState.PreEnter else visibility == EnterExitState.Visible
-    return if (atStart) 0f else PosterOpenMotion.DurationMillis.toFloat()
+@Composable
+internal fun rememberPosterOpenContentReady(
+    request: PosterOpenRequest?,
+    state: PosterNavigationState,
+    awaitContent: suspend (DetailRoute) -> Unit,
+): Boolean {
+    var composeContent by remember { mutableStateOf(request == null) }
+    LaunchedEffect(request) {
+        if (request == null) {
+            composeContent = true
+            return@LaunchedEffect
+        }
+        request.lift()
+        composeContent = true
+        withTimeoutOrNull(PosterOpenMotion.MaxHoldMillis.toLong()) { awaitContent(request.to) }
+        repeat(3) { withFrameNanos { } }
+        request.reveal()
+        state.complete(request)
+    }
+    return composeContent
+}
+
+@Composable
+internal fun posterCloseProgress(request: PosterCloseRequest?): State<Float> {
+    val progress = LocalNavAnimatedContentScope.current.transition.animateFloat(
+        transitionSpec = { tween(PosterOpenMotion.CloseMillis, easing = PosterOpenMotion.emphasized) },
+        label = "posterCloseProgress",
+    ) { if (it == EnterExitState.PostExit) 1f else 0f }
+    LaunchedEffect(request) {
+        if (request == null) return@LaunchedEffect
+        snapshotFlow { progress.value }.first { it >= CloseLandProgress }
+        request.finish()
+    }
+    return progress
 }

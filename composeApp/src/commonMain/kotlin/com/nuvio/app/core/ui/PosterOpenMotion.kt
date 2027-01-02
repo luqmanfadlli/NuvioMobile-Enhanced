@@ -1,50 +1,46 @@
 package com.nuvio.app.core.ui
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.lerp
+import kotlin.math.min
 
 internal object PosterOpenMotion {
-    const val DurationMillis = 550
-    const val ContentDelayMillis = 400
-    private val expansion = CubicBezierEasing(0.345f, 0.602f, 0.186f, 1f)
-    private val backgroundRecede = CubicBezierEasing(0.176f, 0.258f, 0.324f, 1f)
-    private val dissolve = CubicBezierEasing(0.146f, 0f, 0.538f, 1f)
-    private val backgroundDissolve = CubicBezierEasing(0.061f, 0f, 0.435f, 1f)
-    private val blur = CubicBezierEasing(0.718f, 0.392f, 0.569f, 1f)
+    const val LiftMillis = 320
+    const val RevealMillis = 300
+    const val MaxHoldMillis = 900
+    const val CloseMillis = 360
+    const val OriginHoldMillis = LiftMillis + MaxHoldMillis + RevealMillis + 180
+    val emphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
-    fun bounds(start: Rect, end: Rect, elapsedMillis: Float): Rect =
-        lerp(start, end, expansionProgress(elapsedMillis))
-
-    fun backgroundScale(elapsedMillis: Float): Float =
-        1f - 0.1f * backgroundRecede.transform((elapsedMillis / DurationMillis).coerceIn(0f, 1f))
-
-    fun artworkAlpha(elapsedMillis: Float): Float =
-        1f - dissolve.transform((elapsedMillis / 260f).coerceIn(0f, 1f))
-
-    fun backgroundAlpha(elapsedMillis: Float): Float =
-        1f - backgroundDissolve.transform((elapsedMillis / 300f).coerceIn(0f, 1f))
-
-    fun artworkBlurFraction(elapsedMillis: Float): Float =
-        0.14f * blur.transform((elapsedMillis / 200f).coerceIn(0f, 1f))
-
-    fun artworkBlurRadius(artwork: Size, bounds: Size, elapsedMillis: Float): Size {
-        val fraction = artworkBlurFraction(elapsedMillis)
-        return Size(
-            blurRadiusForSigma(artwork.width * fraction),
-            blurRadiusForSigma(artwork.height * bounds.width / bounds.height * fraction),
-        )
+    fun restingBounds(start: Rect, viewport: Rect): Rect {
+        if (start.width <= 0f || start.height <= 0f) return start
+        val scale = min(viewport.width * 0.62f / start.width, viewport.height * 0.5f / start.height)
+        val size = Size(start.width * scale, start.height * scale)
+        return Rect(Offset(viewport.center.x - size.width / 2f, viewport.center.y - size.height / 2f), size)
     }
 
-    fun backgroundBlurSigmaDp(elapsedMillis: Float): Float {
-        val progress = (elapsedMillis / 200f).coerceIn(0f, 1f)
-        return 16f * progress * progress
+    fun openBounds(start: Rect, viewport: Rect, lift: Float, reveal: Float): Rect {
+        val bounds = lerp(start, restingBounds(start, viewport), lift)
+        return bounds.scaledAboutCenter(1f + 0.08f * reveal)
     }
 
-    fun blurRadiusForSigma(sigma: Float): Float =
-        ((sigma - 0.5f) / 0.57735f).coerceAtLeast(0f)
+    fun closeBounds(viewport: Rect, end: Rect, progress: Float): Rect = lerp(viewport, end, progress)
 
-    private fun expansionProgress(elapsedMillis: Float): Float =
-        expansion.transform((elapsedMillis / DurationMillis).coerceIn(0f, 1f))
+    fun openDim(lift: Float): Float = 0.72f * lift.coerceIn(0f, 1f)
+
+    fun closeDim(progress: Float): Float = 0.55f * (1f - progress.coerceIn(0f, 1f))
+
+    fun openArtworkAlpha(reveal: Float): Float = 1f - reveal.coerceIn(0f, 1f)
+
+    fun closeArtworkAlpha(progress: Float): Float = ((progress - 0.3f) / 0.5f).coerceIn(0f, 1f)
+
+    fun revealScale(reveal: Float): Float = 0.97f + 0.03f * reveal.coerceIn(0f, 1f)
+
+    private fun Rect.scaledAboutCenter(scale: Float): Rect {
+        val size = Size(width * scale, height * scale)
+        return Rect(Offset(center.x - size.width / 2f, center.y - size.height / 2f), size)
+    }
 }
