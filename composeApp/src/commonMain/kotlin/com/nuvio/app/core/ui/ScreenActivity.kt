@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import kotlinx.coroutines.CoroutineScope
 
 internal val LocalScreenActive = compositionLocalOf { true }
+internal val LocalRootTabsCovered = compositionLocalOf { false }
 
 @Composable
 internal fun ScreenActivityEffect(

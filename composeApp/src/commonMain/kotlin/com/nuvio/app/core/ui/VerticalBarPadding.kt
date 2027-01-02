@@ -10,16 +10,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 val LocalVerticalBarPadding = compositionLocalOf { PaddingValues() }
+val LocalNavigationSideInset = compositionLocalOf { PaddingValues() }
 val LocalVerticalBarWidth = compositionLocalOf { 0.dp }
 
 @Composable
-fun PaddingValues.withVerticalBar(): PaddingValues {
-    val verticalBar = LocalVerticalBarPadding.current
+fun PaddingValues.withVerticalBar(): PaddingValues = withSidePadding(LocalVerticalBarPadding.current)
+
+@Composable
+internal fun PaddingValues.withSidePadding(side: PaddingValues): PaddingValues {
     val layoutDirection = LocalLayoutDirection.current
     return PaddingValues(
-        start = calculateStartPadding(layoutDirection) + verticalBar.calculateStartPadding(layoutDirection),
+        start = calculateStartPadding(layoutDirection) + side.calculateStartPadding(layoutDirection),
         top = calculateTopPadding(),
-        end = calculateEndPadding(layoutDirection) + verticalBar.calculateEndPadding(layoutDirection),
+        end = calculateEndPadding(layoutDirection) + side.calculateEndPadding(layoutDirection),
         bottom = calculateBottomPadding(),
     )
 }

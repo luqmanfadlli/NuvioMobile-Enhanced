@@ -53,7 +53,7 @@ import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
-import com.nuvio.app.supportsPosterNavigationMotion
+import com.nuvio.app.supportsPosterTransitionSetting
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -958,7 +958,7 @@ internal fun settingsSearchEntries(
     )
 
     val detailAppearanceSection = stringResource(Res.string.settings_meta_section_appearance)
-    if (supportsPosterNavigationMotion) {
+    if (supportsPosterTransitionSetting) {
         addRow(
             page = SettingsPage.MetaScreen,
             key = "meta-poster-transition",

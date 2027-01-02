@@ -1172,7 +1172,7 @@
     <string name="settings_meta_background_mode">Mode Latar</string>
     <string name="settings_meta_background_mode_description">Pilih cara artwork tampil di belakang halaman metadata.</string>
     <string name="settings_meta_poster_transition">Transisi Poster</string>
-    <string name="settings_meta_poster_transition_description">Perbesar dan blur poster saat membuka detail.</string>
+    <string name="settings_meta_poster_transition_description">Perbesar poster ke halaman detail, lalu kembalikan ke tempatnya saat keluar.</string>
     <string name="settings_meta_background_mode_normal">Normal</string>
     <string name="settings_meta_background_mode_normal_description">Gunakan latar aplikasi standar.</string>
     <string name="settings_meta_background_mode_cinematic">Sinematik</string>

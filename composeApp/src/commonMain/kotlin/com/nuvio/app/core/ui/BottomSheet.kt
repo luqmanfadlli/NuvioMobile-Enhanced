@@ -107,6 +107,7 @@ fun NuvioModalBottomSheet(
     scrollContent: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (LocalRootTabsCovered.current) return
     val sheetContent: @Composable ColumnScope.() -> Unit = if (scrollContent && !fullHeight) {
         {
             Column(

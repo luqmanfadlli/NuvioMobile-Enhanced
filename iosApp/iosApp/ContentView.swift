@@ -31,6 +31,7 @@ private enum NuvioComposeHost {
         ignoresSideSafeArea: Bool = false,
         verticalBar: VerticalBar? = nil,
         hinge: Hinge? = nil,
+        backAction: (() -> Void)? = nil,
         onTabBarControllerAvailable: ((UITabBarController) -> Void)? = nil
     ) -> RootComposeViewController {
         _ = registerPlayerBridge
@@ -44,6 +45,7 @@ private enum NuvioComposeHost {
             ignoresSideSafeArea: ignoresSideSafeArea,
             verticalBar: verticalBar,
             hinge: hinge,
+            backAction: backAction,
             onTabBarControllerAvailable: onTabBarControllerAvailable
         )
     }
@@ -57,6 +59,7 @@ final class RootComposeViewController: UIViewController {
     private let hidesContainingTabBar: Bool
     private let ignoresSideSafeArea: Bool
     private let hinge: Hinge?
+    private let backAction: (() -> Void)?
     private let onTabBarControllerAvailable: ((UITabBarController) -> Void)?
     private var immersiveSystemUIObserver: NSObjectProtocol?
     private let verticalBar: VerticalBar?
@@ -74,6 +77,7 @@ final class RootComposeViewController: UIViewController {
         ignoresSideSafeArea: Bool,
         verticalBar: VerticalBar?,
         hinge: Hinge?,
+        backAction: (() -> Void)?,
         onTabBarControllerAvailable: ((UITabBarController) -> Void)?
     ) {
         self.contentController = contentController
@@ -84,6 +88,7 @@ final class RootComposeViewController: UIViewController {
         self.ignoresSideSafeArea = ignoresSideSafeArea
         self.verticalBar = verticalBar
         self.hinge = hinge
+        self.backAction = backAction
         self.onTabBarControllerAvailable = onTabBarControllerAvailable
         super.init(nibName: nil, bundle: nil)
     }
@@ -254,6 +259,17 @@ final class RootComposeViewController: UIViewController {
         setInteractiveContentPopGestureEnabled(false)
         setNavigationBarPassthroughEnabled(true)
         removeBarBlur()
+        installBackAction()
+    }
+
+    private func installBackAction() {
+        guard let backAction, let navigationController else { return }
+        var page: UIViewController = self
+        while let parent = page.parent, parent !== navigationController {
+            page = parent
+        }
+        guard page.navigationItem.backAction == nil else { return }
+        page.navigationItem.backAction = UIAction { _ in backAction() }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -262,6 +278,7 @@ final class RootComposeViewController: UIViewController {
         refreshImmersiveSystemUI()
         setInteractiveContentPopGestureEnabled(false)
         removeBarBlur()
+        installBackAction()
         if let tabBarController {
             onTabBarControllerAvailable?(tabBarController)
         }
@@ -482,14 +499,18 @@ final class TabNavigationCoordinator: ObservableObject {
             AppKt.disposeRoute(route: route)
             return
         }
-        path.append(RouteWrapper(route: route))
+        let wrapper = RouteWrapper(route: route)
+        PosterZoomTransition.shared.push(wrapper) { [weak self] in
+            self?.path.append(wrapper)
+        }
     }
 
     func pop() {
-        guard !path.isEmpty else { return }
-        var updatedPath = path
-        updatedPath.removeLast()
-        setPath(updatedPath)
+        guard let last = path.last else { return }
+        PosterZoomTransition.shared.pop(last.id) { [weak self] in
+            guard let self, self.path.last == last else { return }
+            self.setPath(Array(self.path.dropLast()))
+        }
     }
 
     func replace(_ route: AppRoute) {
@@ -512,8 +533,11 @@ final class TabNavigationCoordinator: ObservableObject {
             .filter { !retainedIDs.contains($0.id) }
             .map(\.route)
 
+        let removedIDs = path.map(\.id).filter { !retainedIDs.contains($0) }
+
         let returnedToRoot = !path.isEmpty && newPath.isEmpty
         path = newPath
+        PosterZoomTransition.shared.discard(removedIDs)
         removedRoutes
             .filter { !PlayerPictureInPictureParking.shared.isParked($0) }
             .forEach { AppKt.disposeRoute(route: $0) }
@@ -1403,6 +1427,7 @@ struct AppGateComposeView: UIViewControllerRepresentable {
 @available(iOS 16.0, *)
 struct DetailComposeView: UIViewControllerRepresentable {
     let route: AppRoute
+    let zoomID: UUID?
     let usesNativeTabBar: Bool
     let usesTabletFloatingTabBar: Bool
     let coordinator: TabNavigationCoordinator
@@ -1466,7 +1491,13 @@ struct DetailComposeView: UIViewControllerRepresentable {
             passesThroughEmptyNavigationBarAreas: true,
             ignoresSideSafeArea: route is PlayerRoute,
             verticalBar: verticalBar,
-            hinge: route is PlayerRoute ? hinge : nil
+            hinge: route is PlayerRoute ? hinge : nil,
+            backAction: zoomID.map { id in
+                {
+                    guard coordinator.path.last?.id == id else { return }
+                    coordinator.pop()
+                }
+            }
         )
     }
 
@@ -1642,6 +1673,7 @@ private struct DetailDestinationView: View {
         ZStack(alignment: .top) {
             DetailComposeView(
                 route: wrapper.route,
+                zoomID: PosterZoomTransition.shared.canClose(wrapper.id) ? wrapper.id : nil,
                 usesNativeTabBar: usesNativeTabBar,
                 usesTabletFloatingTabBar: usesTabletFloatingTabBar,
                 coordinator: coordinator,

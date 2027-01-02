@@ -130,12 +130,14 @@ fun NuvioScreen(
     } else {
         tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
     }
+    val sideInset = LocalNavigationSideInset.current
     CompositionLocalProvider(LocalNuvioScreenMetrics provides metrics) {
         NuvioReorderableLazyColumn(
             state = listState,
             onReorder = onReorder,
             itemSpacing = tokens.spacing.listGap,
             modifier = modifier
+                .nuvioHorizontalScrollBleed(sideInset)
                 .fillMaxSize()
                 .background(screenBackground),
             contentPadding = PaddingValues(
@@ -143,7 +145,7 @@ fun NuvioScreen(
                 top = resolvedTopPadding,
                 end = horizontalPadding,
                 bottom = nuvioSafeBottomPadding(tokens.spacing.screenBottom),
-            ).withVerticalBar(),
+            ).withVerticalBar().withSidePadding(sideInset),
             scrollThresholdPadding = PaddingValues(
                 top = statusBarTop + nuvioPlatformExtraTopPadding + NuvioTokens.Space.s64,
                 bottom = nuvioSafeBottomPadding(0.dp),

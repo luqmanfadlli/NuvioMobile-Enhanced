@@ -63,7 +63,7 @@ import com.nuvio.app.features.details.MetaScreenSectionItem
 import com.nuvio.app.features.details.MetaScreenSectionKey
 import com.nuvio.app.features.details.MetaScreenSettingsRepository
 import com.nuvio.app.features.details.MetaScreenSettingsUiState
-import com.nuvio.app.supportsPosterNavigationMotion
+import com.nuvio.app.supportsPosterTransitionSetting
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.action_reorder
 import nuvio.composeapp.generated.resources.action_reset
@@ -157,7 +157,7 @@ internal fun LazyListScope.metaScreenSettingsContent(
                         )
                     }
                 }
-                if (supportsPosterNavigationMotion) {
+                if (supportsPosterTransitionSetting) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsSwitchRow(
                         title = stringResource(Res.string.settings_meta_poster_transition),
